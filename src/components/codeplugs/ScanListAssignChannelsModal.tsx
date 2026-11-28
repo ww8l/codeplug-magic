@@ -42,19 +42,36 @@ export function ScanListAssignChannelsModal({
   const [search, setSearch] = useState("");
   const [pending, setPending] = useState<Set<number>>(new Set());
   const [bulking, setBulking] = useState(false);
+  const scanListId = scanList?.id;
+  // The parent builds `channelListIds` fresh on every render, so key the load
+  // on its contents — otherwise any parent re-render reloads and re-sorts the
+  // list while the dialog is open.
+  const listKey = channelListIds.join(",");
 
   useEffect(() => {
     if (!open) return;
+    let cancelled = false;
     setSearch("");
     setLoading(true);
     (async () => {
-      const pool = await loadCodeplugChannelPool(channelListIds);
+      const ids = listKey ? listKey.split(",").map(Number) : [];
+      const pool = await loadCodeplugChannelPool(ids);
       const rows = await api.getCodeplugChannelScanLists(codeplugId);
-      setChannels(pool);
-      setAssigned(new Map(rows.map((r) => [r.channel_id, r.scan_list_id])));
+      // A newer open (another scan list) owns the dialog now; drop this one.
+      if (cancelled) return;
+      const map = new Map(rows.map((r) => [r.channel_id, r.scan_list_id]));
+      // Channels already launching this list go to the top so they can be
+      // checked without scrolling. The order is fixed when the dialog opens —
+      // re-sorting on every toggle would move a row out from under the cursor.
+      const here = (c: Channel) => map.get(c.id) === scanListId;
+      setChannels([...pool.filter(here), ...pool.filter((c) => !here(c))]);
+      setAssigned(map);
       setLoading(false);
     })();
-  }, [open, codeplugId, channelListIds]);
+    return () => {
+      cancelled = true;
+    };
+  }, [open, codeplugId, listKey, scanListId]);
 
   const listNameById = useMemo(
     () => new Map(scanLists.map((l) => [l.id, l.name])),
