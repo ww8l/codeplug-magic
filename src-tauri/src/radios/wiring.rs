@@ -118,6 +118,26 @@ fn every_seeded_radio_appears_in_the_readme() {
         );
     }
     assert!(checked > 0, "no drivers found — this test would pass vacuously");
+
+    // ⚠ The display-name check above missed one: "Yaesu FTM-400" sat under
+    // Planned for a week after "Yaesu FTM-400DR / XDR" shipped, because the
+    // planned row used the short name. So a planned row may not name a seeded
+    // MODEL either — as a whole token, so the planned ID-5100 is not mistaken for
+    // the shipped ID-51 ("ID-51" is followed by a digit there).
+    for model in crate::seed::model_names() {
+        for row in planned.lines() {
+            let named = row.match_indices(model).any(|(at, _)| {
+                let before = row[..at].chars().next_back();
+                let after = row[at + model.len()..].chars().next();
+                !before.is_some_and(|c| c.is_ascii_alphanumeric())
+                    && !after.is_some_and(|c| c.is_ascii_alphanumeric())
+            });
+            assert!(
+                !named,
+                "the README's Planned table still lists {model}, which is a seeded radio: {row}"
+            );
+        }
+    }
 }
 
 /// The parser itself, against both line endings, because the difference between
