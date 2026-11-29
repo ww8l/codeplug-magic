@@ -44,13 +44,16 @@ including programming several different radios from the same codeplug.
 | **Binteradio BT-9000** | Analog FM/NFM | 18–64 / 136–174 / 200–260 / 400–520 MHz TX, 18–520 MHz RX | Direct USB — read, write, settings | 960 channels in 15 fixed zones; 42 menu settings. Also sold as the Radtel RT-950 Pro, Bajeton BJ-9000 and Tenway TP-900 Pro — the radio reports itself as `RT-950` |
 
 Direct USB and cable programming reads the radio's current image, applies your changes, backs up
-the original, writes, and can verify the result byte-for-byte. The ID-5100 clones its whole
+the original, writes, and can verify the result byte-for-byte. The Kenwood TM-D710 and the Yaesu
+FT-891 have no image to clone: they are programmed live, one memory at a time, and each memory is
+read back after it is written. The ID-5100 clones its whole
 image at once and refuses a clone it cannot accept by resetting itself to factory defaults, so the
 app checks every memory against the radio's receive coverage before anything is sent.
 
 Cable-free radios are programmed through their own microSD card instead: the app patches the file
-the radio itself wrote — the FT5D's `BACKUP.dat`, the ID-52's and ID-51 Plus's `.icf`, the TH-D75's `.d75` — so the
-radio restores it from its own menu with no vendor software involved. Because those files carry
+the radio itself wrote — the FT5D's `BACKUP.dat`, the FTM-300DR's, FTM-400's and FTM-510DR's own backup
+files, the ID-52's and ID-51 Plus's `.icf`, the TH-D75's `.d75` — so the radio restores it from its
+own menu with no vendor software involved. Because those files carry
 the radio's settings as well as its memories, the codeplug and the radio profile travel together.
 
 Channels the radio can hear but not transmit on (GMRS, marine, NOAA, air band, 220) are
@@ -76,7 +79,6 @@ settings together, then verify on the actual radio before shipping.
 | **Icom IC-9100** | HF / VHF / UHF base | [#45](https://github.com/ww8l/codeplug-magic/issues/45) |
 | **Icom IC-7610** | HF / 6 m SDR base | [#46](https://github.com/ww8l/codeplug-magic/issues/46) |
 | **Quansheng UV-K5** | Analog handheld | [#44](https://github.com/ww8l/codeplug-magic/issues/44) |
-| **Yaesu FTM-400** | C4FM + Analog mobile | [#52](https://github.com/ww8l/codeplug-magic/issues/52) |
 
 Adding a radio takes hardware to verify against, so the order these land in follows what's on the
 bench. If you own one of these and want to help measure or test it, say so on its issue — see
@@ -91,13 +93,14 @@ bench. If you own one of these and want to help measure or test it, say so on it
   lat/lon geocoding from a city name.
 - **Zones, scan lists, and talkgroups** with per-channel scan-list assignment.
 - **DMR contacts** — a local mirror of the [radioid.net](https://radioid.net) DMR-ID → callsign
-  database, with prioritized export and direct caller-ID database programming (AnyTone D890UV and
-  D578UV; TYT MD-380 with patched firmware).
-- **Direct radio programming** over USB or a programming cable (AnyTone D890UV and D578UV, Icom
-  ID-5100, Kenwood TM-D710) with backup, write, and byte-level verify.
-- **microSD programming** for radios that take a card instead of a cable (Yaesu FT5D, Icom ID-52,
-  Kenwood TH-D75), patching the radio's own backup/settings file so its menus and memories come
-  back together.
+  database, with prioritized export and direct caller-ID database programming (AnyTone D890UV,
+  D578UV and D868UV; TYT MD-380 with patched firmware).
+- **Direct radio programming** over USB or a programming cable (Baofeng UV-5R, TIDRADIO TD-H3,
+  AnyTone D890UV, D578UV and D868UV, Binteradio BT-9000, Icom ID-5100, Kenwood TH-D72 and TM-D710,
+  TYT MD-380, Yaesu FT-857D / FT-897 and FT-891) with backup, write, and read-back verify.
+- **microSD programming** for radios that take a card instead of a cable (Yaesu FT5D, FTM-300DR,
+  FTM-400 and FTM-510DR, Icom ID-51 Plus and ID-52, Kenwood TH-D75), patching the radio's own
+  backup/settings file so its menus and memories come back together.
 - **D-STAR call signs** — per-channel URCALL / RPT1 / RPT2, so a D-STAR repeater channel carries
   its own routing; left blank, it falls back to deriving them from the repeater's call sign.
 - **Radio profiles** — every radio's menu settings are read out of the radio (or its card file),

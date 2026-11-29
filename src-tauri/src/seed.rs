@@ -222,6 +222,12 @@ pub(crate) fn model_rx_bands(model: &str) -> Option<&'static str> {
     models().into_iter().find(|m| m.model == model)?.rx_bands
 }
 
+/// Every seeded model's short name ("FTM-400", "FT-891"), for the README gate.
+#[cfg(test)]
+pub(crate) fn model_names() -> Vec<&'static str> {
+    models().into_iter().map(|m| m.model).collect()
+}
+
 #[cfg(test)]
 pub(crate) fn model_capability_rows() -> Vec<(&'static str, bool, &'static str)> {
     models()
