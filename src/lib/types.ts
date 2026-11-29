@@ -209,6 +209,9 @@ export interface DriverCapabilities {
   /// The radio IS the USB device (the MD-380): no serial-port picker, and the
   /// driver finds it by its USB id.
   usb_direct: boolean;
+  /// Whether a program empties the memories the codeplug does not fill. False
+  /// for the FT-891, whose CAT cannot erase a memory.
+  clears_unused_slots: boolean;
   /// The card file takes the profile's settings on their own (the card
   /// radios' counterpart of `write_settings`).
   write_card_settings: boolean;
@@ -541,7 +544,8 @@ export interface ExportPreview {
 // Mirror of the Rust `program.rs` structs.
 export interface PortInfo {
   name: string;
-  // "usb" | "bluetooth" | "pci" | "unknown"
+  /** "usb" | "usb-ptt" | "bluetooth" | "pci" | "unknown". "usb-ptt" is a radio's
+   *  built-in PTT/keying port (a CP2105's Standard half) — listed, never the default. */
   kind: string;
   product: string | null;
 }

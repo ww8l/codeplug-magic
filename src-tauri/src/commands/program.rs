@@ -42,8 +42,10 @@ use crate::radios::registry;
 #[derive(Serialize)]
 pub struct PortInfo {
     pub name: String,
-    /// "usb" | "bluetooth" | "pci" | "unknown" — lets the UI highlight the
-    /// likely programming cable (usb).
+    /// "usb" | "usb-ptt" | "bluetooth" | "pci" | "unknown" — lets the UI
+    /// highlight the likely programming cable (usb). "usb-ptt" is a radio's
+    /// built-in PTT/keying port (a CP2105's Standard half, #53): listed so it
+    /// can be seen, never the default.
     pub kind: String,
     /// "Vendor Product" for USB ports, when the OS exposes it.
     pub product: Option<String>,
@@ -70,6 +72,13 @@ pub async fn list_serial_ports() -> Result<Vec<PortInfo>, String> {
                         (Some(m), None) => Some(m.clone()),
                         _ => None,
                     };
+                    // A CP2105's PTT/keying half is never a programming port:
+                    // say so, and `kind` keeps it out of the pickers' "first
+                    // USB port" default (#53).
+                    if crate::radios::usb_ports::is_cp2105_ptt_port(info) {
+                        let label = product.map(|p| format!("{p} — PTT/keying line, not CAT"));
+                        return PortInfo { name: p.port_name, kind: "usb-ptt".to_string(), product: label };
+                    }
                     ("usb", product)
                 }
                 serialport::SerialPortType::BluetoothPort => ("bluetooth", None),

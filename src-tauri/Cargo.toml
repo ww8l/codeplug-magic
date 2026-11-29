@@ -37,7 +37,8 @@ tokio = { version = "1", features = ["full"] }
 chrono = { version = "0.4", features = ["serde"] }
 csv = "1"
 thiserror = "2"
-serialport = "4"
+# usbportinfo-interface: tells a CP2105's CAT half from its PTT half (#53).
+serialport = { version = "4", features = ["usbportinfo-interface"] }
 # The TYT MD-380 has no serial port: the radio itself enumerates as an STM32
 # DFU device and is programmed with USB control transfers. Pure Rust, so there
 # is no libusb to bundle or find at runtime.

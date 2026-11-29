@@ -202,6 +202,7 @@ mod tests {
                 diagnostics: false,
                 after_write: None,
                 usb_direct: false,
+                clears_unused_slots: true,
                 write_card_settings: true,
             }
         );
