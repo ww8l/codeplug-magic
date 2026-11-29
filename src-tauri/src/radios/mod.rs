@@ -61,7 +61,9 @@ pub(crate) mod tyt_md380;
 #[cfg(test)]
 mod wiring;
 pub(crate) mod yaesu_ft5d;
+pub(crate) mod usb_ports;
 pub(crate) mod yaesu_ft857d;
+pub(crate) mod yaesu_ft891;
 pub(crate) mod yaesu_ftm300;
 pub(crate) mod yaesu_ftm400;
 pub(crate) mod yaesu_ftm510;

@@ -465,9 +465,20 @@ export function ProgramRadioDialog({
                     {zones.length > 0
                       ? `into ${zones.length} zone${zones.length === 1 ? "" : "s"}`
                       : `to slots 1–${writeCount}`}{" "}
-                    and <strong>clear the remaining {clearCount}</strong> memor
-                    {clearCount === 1 ? "y" : "ies"} so the radio matches “
-                    {codeplugName}”. A full backup is saved first.
+                    {caps?.clears_unused_slots === false ? (
+                      <>
+                        and <strong>leave the other {clearCount}</strong> memor
+                        {clearCount === 1 ? "y" : "ies"} as the radio holds them — {modelName}{" "}
+                        cannot erase a memory over the cable, so any it still holds are named
+                        afterwards. A full backup is saved first.
+                      </>
+                    ) : (
+                      <>
+                        and <strong>clear the remaining {clearCount}</strong> memor
+                        {clearCount === 1 ? "y" : "ies"} so the radio matches “
+                        {codeplugName}”. A full backup is saved first.
+                      </>
+                    )}
                   </p>
 
                   {filling && (

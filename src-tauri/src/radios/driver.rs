@@ -268,6 +268,17 @@ pub(crate) trait ImageProgrammer: ImageReader {
     fn after_write_instruction(&self) -> Option<&'static str> {
         None
     }
+
+    /// Whether a program empties the memories the codeplug does not fill.
+    ///
+    /// Every clone radio does — the image it uploads is the whole memory. The
+    /// FT-891 cannot: CAT has no command that erases a memory (both zero-
+    /// frequency forms are refused, #53), so its program leaves them and names
+    /// them afterwards. The Program dialog's confirm said "clear the remaining
+    /// 30" for it until this existed — the sentence read before the write.
+    fn clears_unused_slots(&self) -> bool {
+        true
+    }
 }
 
 /// Attach the pre-write backup to an error raised DURING the write phase.
@@ -781,6 +792,9 @@ pub struct DriverCapabilities {
     pub after_write: Option<&'static str>,
     /// [`RadioDriver::usb_direct`]: no port picker; the radio is found by id.
     pub usb_direct: bool,
+    /// [`ImageProgrammer::clears_unused_slots`]; true for a radio with no image
+    /// programmer, whose program paths clear on their own terms.
+    pub clears_unused_slots: bool,
     /// [`CodeplugExporter::as_card_settings_writer`]: the profile's settings
     /// can be written into the radio's own card file without its memories.
     pub write_card_settings: bool,
@@ -815,6 +829,9 @@ impl DriverCapabilities {
                 .as_image_programmer()
                 .and_then(ImageProgrammer::after_write_instruction),
             usb_direct: driver.usb_direct(),
+            clears_unused_slots: driver
+                .as_image_programmer()
+                .is_none_or(ImageProgrammer::clears_unused_slots),
             write_card_settings: driver
                 .as_codeplug_exporter()
                 .is_some_and(|e| e.as_card_settings_writer().is_some()),

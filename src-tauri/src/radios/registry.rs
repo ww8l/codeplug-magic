@@ -23,7 +23,7 @@ use crate::models::RadioModel;
 /// Every driver compiled into the app. Order is not significant — lookups are
 /// by `key()`, which is unique. (A static array rather than a slice literal:
 /// references to statics aren't const-promotable inside a returned temporary.)
-static DRIVERS: [&dyn RadioDriver; 18] = [
+static DRIVERS: [&dyn RadioDriver; 19] = [
     &super::baofeng_uv5r::DRIVER,
     &super::binteradio_bt9000::DRIVER,
     &super::tidradio_tdh3::DRIVER,
@@ -42,6 +42,7 @@ static DRIVERS: [&dyn RadioDriver; 18] = [
     &super::yaesu_ftm400::DRIVER,
     &super::yaesu_ftm510::DRIVER,
     &super::yaesu_ft857d::DRIVER,
+    &super::yaesu_ft891::DRIVER,
 ];
 
 pub(crate) fn all_drivers() -> &'static [&'static dyn RadioDriver] {
@@ -101,6 +102,7 @@ mod tests {
             "yaesu_ftm400",
             "yaesu_ftm510",
             "yaesu_ft857d",
+            "yaesu_ft891",
         ] {
             let d = driver_for_key(key).unwrap_or_else(|| panic!("no driver for '{key}'"));
             assert_eq!(d.key(), key);
@@ -180,6 +182,9 @@ mod tests {
                 // FT-857D/897 (#145): both, out of and into the clone image — a
                 // read-patch-write-read-back of its own, like the BT-9000's.
                 "yaesu_ft857d" => (true, true),
+                // FT-891 (#53): both, over CAT `EX` — a read-back-verified write
+                // of the menus that differ, separate from a codeplug program.
+                "yaesu_ft891" => (true, true),
                 _ => (true, true),
             };
             assert_eq!(
@@ -263,6 +268,7 @@ mod tests {
                     | "binteradio_bt9000"
                     | "icom_id5100"
                     | "yaesu_ft857d"
+                    | "yaesu_ft891"
             );
             assert_eq!(
                 d.as_image_programmer().is_some(),
