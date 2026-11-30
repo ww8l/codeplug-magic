@@ -3,6 +3,9 @@
 //! a real read of Tim's radio — and counted. The DB is copied and seeded on the
 //! copy; the dev DB itself is never written.
 //!
+//! `CPM_MODEL` picks the seeded row (default `UV-K5`; `UV-K5 (egzumer)` runs
+//! the egzumer model through its own driver).
+//!
 //! ```sh
 //! CPM_DEV_DB="$HOME/Library/Application Support/com.ww8l.codeplugmagic.dev/codeplug_manager.sqlite3" \
 //! CPM_CODEPLUG=3 K5_BASE=…/capture-c.bin K5_OUT=../scratchpad/quansheng_uvk5/dev_export.bin \
@@ -18,7 +21,6 @@ use crate::commands::export::{
 use crate::models::RadioModel;
 use crate::radios::driver::ImageProgrammer;
 
-use super::memory::decode_sample;
 use super::DRIVER;
 
 #[tokio::test]
@@ -29,7 +31,9 @@ async fn a_real_codeplug_builds_through_the_app_pipeline() {
         .expect("CPM_CODEPLUG")
         .parse()
         .unwrap();
-    let base = std::fs::read(std::env::var("K5_BASE").expect("K5_BASE")).unwrap();
+    // A CHIRP .img carries a metadata trailer after the 8 KB image.
+    let mut base = std::fs::read(std::env::var("K5_BASE").expect("K5_BASE")).unwrap();
+    base.truncate(0x2000);
 
     let copy = std::env::temp_dir().join("uvk5_dev_export.sqlite3");
     std::fs::copy(&db, &copy).expect("copy dev db");
@@ -37,10 +41,14 @@ async fn a_real_codeplug_builds_through_the_app_pipeline() {
         .await
         .expect("open copy");
     crate::seed::seed_radio_models(&pool).await.expect("seed");
-    let model: RadioModel = sqlx::query_as("SELECT * FROM radio_models WHERE model = 'UV-K5'")
+    let model_name = std::env::var("CPM_MODEL").unwrap_or_else(|_| "UV-K5".into());
+    let model: RadioModel = sqlx::query_as("SELECT * FROM radio_models WHERE model = ?")
+        .bind(&model_name)
         .fetch_one(&pool)
         .await
         .expect("seeded UV-K5 row");
+    let driver = crate::radios::registry::driver_for_model(&model).expect("driver");
+    println!("model {model_name} -> driver {}", driver.key());
 
     let groups = resolve_codeplug_groups(&pool, codeplug_id)
         .await
@@ -87,8 +95,12 @@ async fn a_real_codeplug_builds_through_the_app_pipeline() {
     excluded.iter().for_each(|l| println!("{l}"));
 
     let slots: Vec<SlotChannel> = slots.into_iter().take(200).collect();
-    let image = DRIVER.build_image(&model, &slots, &base).expect("build");
-    let decoded = decode_sample(&image);
+    let image = driver
+        .as_image_programmer()
+        .unwrap()
+        .build_image(&model, &slots, &base)
+        .expect("build");
+    let decoded = driver.as_image_reader().unwrap().decode_sample(&image);
     for d in &decoded {
         println!(
             "{:4} {:<10} {:>10.5} {:>8} {:<16} {:<4} {}",

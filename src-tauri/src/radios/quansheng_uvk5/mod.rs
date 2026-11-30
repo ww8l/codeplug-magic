@@ -1,14 +1,15 @@
-//! Quansheng UV-K5 (#44), stock firmware.
+//! Quansheng UV-K5 (#44), stock firmware — and the shared session code the
+//! egzumer model (`radios/quansheng_uvk5_egzumer`) runs through a [`Variant`].
 //!
 //! Cable clone over a 2-pin Kenwood-style USB-serial lead, 38400 baud, 8 KB
 //! EEPROM image. Protocol and memory map from CHIRP's `uvk5.py` (SQ5BPF),
 //! anchored on Tim's K5 under stock 2.01.32 — see `memory.rs` for what was
 //! checked on the radio and what is still CHIRP's word.
 //!
-//! The hello reply names the firmware, and the memory map depends on it: this
-//! driver backs up and programs stock (`2.01.x`) only: egzumer moves the mode
-//! bits in every memory record and packs the settings page differently, so a
-//! backup taken under it would not restore safely onto stock.
+//! The hello reply names the firmware, and the memory map depends on it, so
+//! each model backs up and programs only its own firmware: egzumer moves the
+//! mode bits in every memory record and packs the settings page differently,
+//! so a backup taken under one would not restore safely onto the other.
 //!
 //! One session does everything: read + back up, patch, write only the changed
 //! 0x80 blocks below 0x1D00, read the whole image back and compare, then reboot
@@ -26,27 +27,86 @@ mod dev_export;
 #[cfg(test)]
 mod hw_probe;
 #[cfg(test)]
-mod oracle;
+pub(crate) mod oracle;
+
+use std::path::Path;
+
+use serde_json::Value;
 
 use crate::commands::export::SlotChannel;
 use crate::models::RadioModel;
 use crate::radios::driver::{
     CodeplugProgramReport, DecodedChannelSample, ImageProgramRequest, ImageProgrammer, ImageReader,
-    ImageRestorer, RadioDriver, RadioIdentity,
+    ImageRestorer, RadioDriver, RadioIdentity, SettingsCapture, SettingsReader, SettingsWriteReport,
+    SettingsWriter,
 };
-use memory::{band_of, decode_sample, is_empty, patch_image, CHANNEL_COUNT};
+use memory::{decode_sample_for, is_empty_for, patch_image_for, Layout, CHANNEL_COUNT};
 use protocol::{
     classify, hello, open_port, read_image, reset, upload, Firmware, Identity, BAUD, BLOCK,
     IMAGE_SIZE, WRITE_END,
 };
 use serialport::SerialPort;
+use settings::SF;
 
 pub(crate) struct QuanshengUvk5;
 
 /// Registry entry (see `radios/registry.rs`).
 pub(crate) static DRIVER: QuanshengUvk5 = QuanshengUvk5;
 
-fn identity(id: &Identity) -> RadioIdentity {
+/// Everything that differs between the K5 models this app programs: which
+/// firmware answers, which memory layout it keeps, and its settings table.
+/// The session — read, back up, patch, write changed blocks, read back,
+/// reboot — is the same code for every variant.
+pub(crate) struct Variant {
+    pub firmware: Firmware,
+    /// The firmware versions this variant's map was taken from. A family member
+    /// outside it is refused rather than assumed to share the map.
+    pub accepts: fn(&str) -> bool,
+    pub layout: Layout,
+    /// The model's display name, for messages.
+    pub name: &'static str,
+    /// Backup file names start with this.
+    pub file_prefix: &'static str,
+    pub fields: &'static [SF],
+    /// A check across fields, given the image before and after the profile
+    /// was patched in, run before anything is written (egzumer: backlight
+    /// min below max).
+    pub validate: fn(&[u8], &[u8]) -> Result<(), String>,
+    /// Packed settings bytes and what the firmware reads a never-saved `FF`
+    /// there as. A field writing a few bits of such a byte starts from this, so
+    /// the bits it leaves alone hold what the radio was already using rather
+    /// than 1s (egzumer).
+    pub ff_reads_as: &'static [(usize, u8)],
+}
+
+/// Stock 2.01.x.
+pub(crate) static STOCK: Variant = Variant {
+    firmware: Firmware::Stock,
+    accepts: |_| true,
+    layout: Layout::Stock,
+    name: "Quansheng UV-K5",
+    file_prefix: "uvk5",
+    fields: &uvk5_settings_table::FIELDS,
+    validate: |_, _| Ok(()),
+    ff_reads_as: &[],
+};
+
+fn family_name(f: Firmware) -> &'static str {
+    match f {
+        Firmware::Stock => "stock",
+        Firmware::Egzumer => "egzumer",
+    }
+}
+
+/// The variant that programs firmware family `f`.
+fn variant_for(f: Firmware) -> &'static Variant {
+    match f {
+        Firmware::Stock => &STOCK,
+        Firmware::Egzumer => &crate::radios::quansheng_uvk5_egzumer::EGZUMER,
+    }
+}
+
+pub(crate) fn identity(id: &Identity) -> RadioIdentity {
     RadioIdentity {
         matched: id.firmware.clone(),
         ident_hex: id
@@ -59,24 +119,49 @@ fn identity(id: &Identity) -> RadioIdentity {
     }
 }
 
-/// The one firmware family this driver writes.
+/// The firmware this variant reads and writes, and nothing else. `refused` is
+/// what did not happen: "read" for a backup, "written" for everything else.
+/// The other model is named only when it would accept this version.
+fn wrong_firmware(v: &Variant, firmware: &str, refused: &str) -> Option<String> {
+    let Some(f) = classify(firmware) else {
+        return Some(format!(
+            "firmware \"{firmware}\" is not one this app can program, so nothing was {refused}."
+        ));
+    };
+    if f == v.firmware && (v.accepts)(firmware) {
+        return None;
+    }
+    let other = variant_for(f);
+    if f != v.firmware && (other.accepts)(firmware) {
+        return Some(format!(
+            "this radio runs {} firmware (\"{firmware}\"), whose memory layout differs from \
+             the {} model's, so nothing was {refused}. Use the {} model instead.",
+            family_name(f),
+            v.name,
+            other.name
+        ));
+    }
+    Some(format!(
+        "this radio runs {} firmware \"{firmware}\", a version whose memory layout this app \
+         has not mapped, so nothing was {refused}.",
+        family_name(f)
+    ))
+}
+
+/// The one firmware family stock writes.
+#[cfg(test)]
 fn require_stock(id: &Identity) -> Result<(), String> {
-    match classify(&id.firmware) {
-        Some(Firmware::Stock) => {}
-        Some(Firmware::Egzumer) => {
-            return Err(format!(
-                "this radio runs egzumer custom firmware (\"{}\"). Its memory layout differs from \
-                 the stock firmware this app writes, so nothing was written. A backup is safe; \
-                 programming needs stock firmware.",
-                id.firmware
-            ))
-        }
-        None => {
-            return Err(format!(
-                "firmware \"{}\" is not one this app can program",
-                id.firmware
-            ))
-        }
+    require(&STOCK, id)
+}
+
+/// Before a write: this variant's firmware, and the radio not locked.
+pub(crate) fn require(v: &Variant, id: &Identity) -> Result<(), String> {
+    require_for(v, id, "written")
+}
+
+fn require_for(v: &Variant, id: &Identity, refused: &str) -> Result<(), String> {
+    if let Some(e) = wrong_firmware(v, &id.firmware, refused) {
+        return Err(e);
     }
     if id.in_lock_screen {
         return Err("the radio is at its password lock screen. Unlock it and try again.".into());
@@ -87,7 +172,7 @@ fn require_stock(id: &Identity) -> Result<(), String> {
 /// Read the image back in the same session and compare everything we may
 /// write. The radio's own reboot comes after this, so what is compared is the
 /// EEPROM itself, not what the running firmware makes of it.
-fn verify(p: &mut dyn SerialPort, expected: &[u8]) -> Result<Option<String>, String> {
+pub(crate) fn verify(p: &mut dyn SerialPort, expected: &[u8]) -> Result<Option<String>, String> {
     let mut back = Vec::with_capacity(WRITE_END);
     for a in (0..WRITE_END).step_by(BLOCK) {
         back.extend(protocol::read_block(p, a as u16, BLOCK as u8)?);
@@ -125,13 +210,313 @@ fn verify_and_reboot(
     check
 }
 
+/// Patch the profile's settings into `image` through the variant's table, then
+/// run its cross-field check. Stops with `image` untouched on any error.
+pub(crate) fn apply_settings(
+    v: &Variant,
+    image: &mut [u8],
+    settings: &Value,
+) -> Result<(usize, Vec<String>), String> {
+    let mut work = image.to_vec();
+    for &(addr, reads_as) in v.ff_reads_as {
+        if work[addr] == 0xFF {
+            work[addr] = reads_as;
+        }
+    }
+    let out = settings::apply_with(v.fields, &mut work, settings)?;
+    // A packed byte no field changed stays as the radio had it.
+    for &(addr, reads_as) in v.ff_reads_as {
+        if image[addr] == 0xFF && work[addr] == reads_as {
+            work[addr] = 0xFF;
+        }
+    }
+    (v.validate)(image, &work)?;
+    image.copy_from_slice(&work);
+    Ok(out)
+}
+
+pub(crate) fn unstorable_frequency(v: &Variant, rx_mhz: f64) -> Option<String> {
+    match v.layout.band_of((rx_mhz * 1e6).round() as u64) {
+        Some(_) => None,
+        None => Some(format!(
+            "{rx_mhz:.4} MHz is outside the UV-K5's memory bands (50-76, 108-600 MHz)"
+        )),
+    }
+}
+
+/// Backups only of the variant's own firmware. A backup is a file Restore will
+/// later write back, and Restore can only check its length: an image accepted
+/// here would one day be restored onto a radio flashed to the other firmware,
+/// which reads the settings page and record bits differently (review finding,
+/// 2026-11-29). Refusing at the source keeps every backup one model's image.
+pub(crate) fn download_image(v: &Variant, port: &str) -> Result<(RadioIdentity, Vec<u8>), String> {
+    let mut p = open_port(port)?;
+    let (id, image) = read_image(&mut *p, &mut |_, _| {})?;
+    if let Some(e) = wrong_firmware(v, &id.firmware, "read") {
+        return Err(format!(
+            "{e} Its backups would not restore safely onto a {} radio.",
+            v.name
+        ));
+    }
+    Ok((identity(&id), image))
+}
+
+/// Exactly 8192 bytes — the K5's EEPROM, and no other radio's backup here.
+/// A CHIRP `.img` carries a metadata trailer and is refused: it may come
+/// from firmware whose layout this model does not write.
+pub(crate) fn check_restore_image(image: &[u8]) -> Result<(), String> {
+    if image.len() != IMAGE_SIZE {
+        return Err(format!(
+            "this file is {} bytes — a UV-K5 backup taken by this app is exactly \
+             {IMAGE_SIZE}. Pick a .img taken from a UV-K5 (radio-backups/ also holds \
+             images for other radios).",
+            image.len()
+        ));
+    }
+    Ok(())
+}
+
+/// The image cannot say which firmware wrote it — stock and egzumer images are
+/// the same 8 KB, calibration and BUILD_OPTIONS included (every capture of
+/// Tim's radio under both carries `89 13` at 0x1FF0, left over from egzumer) —
+/// so the file's NAME does: every egzumer backup this app writes has
+/// "egzumer" in it (`uvk5-egzumer-…`, `quansheng_uvk5_egzumer-…`) and no stock
+/// one does. A stock image restored under egzumer, or the reverse, loads the
+/// memories and settings with the wrong layout (review finding, 2026-11-30).
+pub(crate) fn check_restore_file_name(v: &Variant, name: &str) -> Result<(), String> {
+    let marked = name.to_ascii_lowercase().contains("egzumer");
+    match v.firmware {
+        Firmware::Egzumer if !marked => Err(format!(
+            "\"{name}\" is not marked as an egzumer backup. A UV-K5 image does not record \
+             which firmware wrote it, so this app names every egzumer backup with \"egzumer\" \
+             and restores only those onto an egzumer radio: a stock backup would load with the \
+             wrong memory and settings layout. If you know this file was taken under egzumer \
+             v0.22, put \"egzumer\" in its name."
+        )),
+        Firmware::Stock if marked => Err(format!(
+            "\"{name}\" is an egzumer backup, and a stock radio would load its memories and \
+             settings with the wrong layout. Restore it with the {} model onto a radio \
+             running egzumer v0.22.",
+            variant_for(Firmware::Egzumer).name
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// Writes everything below 0x1D00 (calibration above it stays the radio's
+/// own), reads it back, and reboots the radio.
+pub(crate) fn restore_image(v: &Variant, port: &str, image: &[u8]) -> Result<(), String> {
+    check_restore_image(image)?;
+    let mut p = open_port(port)?;
+    require(v, &hello(&mut *p)?)?;
+    upload(&mut *p, image, None, &mut |_, _| {})?;
+    let check = verify(&mut *p, image);
+    let _ = reset(&mut *p);
+    match check? {
+        None => Ok(()),
+        Some(e) => Err(format!(
+            "{e} Power-cycle the radio and try the restore again."
+        )),
+    }
+}
+
+pub(crate) fn build_image(
+    v: &Variant,
+    model: &RadioModel,
+    channels: &[SlotChannel],
+    base: &[u8],
+) -> Result<Vec<u8>, String> {
+    if base.len() != IMAGE_SIZE {
+        return Err(format!(
+            "base image is {} bytes; a UV-K5 image is {IMAGE_SIZE}",
+            base.len()
+        ));
+    }
+    if channels.len() > CHANNEL_COUNT {
+        return Err(format!(
+            "{} channels exceed the UV-K5's {CHANNEL_COUNT} memories.",
+            channels.len()
+        ));
+    }
+    let mut image = base.to_vec();
+    patch_image_for(v.layout, &mut image, channels, model)?;
+    Ok(image)
+}
+
+pub(crate) fn program_codeplug(
+    v: &Variant,
+    port: &str,
+    req: &ImageProgramRequest,
+) -> Result<CodeplugProgramReport, String> {
+    if req.channels.len() > CHANNEL_COUNT {
+        return Err(format!(
+            "Codeplug has {} programmable channels, but the UV-K5 holds only {CHANNEL_COUNT}.",
+            req.channels.len()
+        ));
+    }
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+    let slug = crate::radios::tidradio_tdh3::slug_label(req.label);
+    let prefix = v.file_prefix;
+    let backup_path = req.backup_dir.join(if slug.is_empty() {
+        format!("{prefix}-prewrite-{stamp}.img")
+    } else {
+        format!("{prefix}-prewrite-{slug}-{stamp}.img")
+    });
+
+    let mut p = open_port(port)?;
+
+    // 1. Read + back up. Refuse before writing anything if the firmware is
+    //    not this variant's or the radio is locked.
+    let (id, base) = read_image(&mut *p, &mut |_, _| {})?;
+    require(v, &id)?;
+    std::fs::write(&backup_path, &base)
+        .map_err(|e| format!("could not write backup {}: {e}", backup_path.display()))?;
+
+    // 2. Patch memories, then the profile's settings. An unstorable channel
+    //    or an invalid setting fails here, with nothing on the wire.
+    let mut image = build_image(v, req.model, req.channels, &base)?;
+    let mut warnings = Vec::new();
+    let settings_written = match req.settings {
+        Some((settings, schema)) => {
+            let mut settings = settings.clone();
+            warnings.extend(crate::radios::settings_bounds::strip_out_of_range(
+                schema,
+                &mut settings,
+            ));
+            let (n, skipped) = apply_settings(v, &mut image, &settings)?;
+            warnings.extend(skipped);
+            Some(n)
+        }
+        None => None,
+    };
+    let was_used = (0..CHANNEL_COUNT)
+        .filter(|&i| !is_empty_for(v.layout, &base, i))
+        .count();
+    let now_used = (0..CHANNEL_COUNT)
+        .filter(|&i| !is_empty_for(v.layout, &image, i))
+        .count();
+
+    let restore_hint = |e: String| {
+        crate::radios::driver::with_restore_hint(
+            e,
+            &backup_path,
+            "Keep that file. It is the only copy of what was on the radio before this write, \
+             and Restore puts it back over the same cable.",
+        )
+    };
+
+    // 3. Write only the blocks that changed, 4. read back, 5. reboot.
+    let blocks = upload(&mut *p, &image, Some(&base), &mut |_, _| {}).map_err(restore_hint)?;
+    let (verified, note) = match verify_and_reboot(&mut *p, &image, &blocks) {
+        Ok(None) => (true, None),
+        Ok(Some(e)) => (false, Some(restore_hint(e))),
+        Err(e) => (
+            false,
+            Some(format!(
+                "Write completed, but the read-back could not run ({e}). Use Download to \
+                 confirm the radio's memories before trusting it."
+            )),
+        ),
+    };
+
+    Ok(CodeplugProgramReport {
+        channels_written: req.channels.len(),
+        slots_cleared: was_used.saturating_sub(now_used),
+        settings_written,
+        verified: Some(verified),
+        note,
+        backup_path: backup_path.to_string_lossy().to_string(),
+        channels: decode_sample_for(v.layout, &image),
+        zones_written: 0,
+        zones_cleared: 0,
+        banks_written: 0,
+        scan_lists_written: 0,
+        scan_lists_cleared: 0,
+        contacts_written: 0,
+        contacts_cleared: 0,
+        expected_path: None,
+        windows_written: blocks.iter().map(|a| format!("0x{a:04X}")).collect(),
+        skipped: Vec::new(),
+        warnings,
+    })
+}
+
+/// Reads the whole image (it is also the session's backup) and decodes it.
+pub(crate) fn read_settings(v: &Variant, port: &str) -> Result<SettingsCapture, String> {
+    let mut p = open_port(port)?;
+    let (id, image) = read_image(&mut *p, &mut |_, _| {})?;
+    require_for(v, &id, "read")?;
+    Ok(SettingsCapture {
+        settings: settings::decode_with(v.fields, &image),
+        backup: image,
+        backup_ext: "img",
+    })
+}
+
+/// Read + back up, patch, write only the changed block(s), read back,
+/// reboot so the radio loads them.
+pub(crate) fn write_settings(
+    v: &Variant,
+    port: &str,
+    settings: &Value,
+    schema_json: &str,
+    backup_dir: &Path,
+) -> Result<SettingsWriteReport, String> {
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+    let backup_path = backup_dir.join(format!("{}-presettings-{stamp}.img", v.file_prefix));
+    let mut p = open_port(port)?;
+    let (id, base) = read_image(&mut *p, &mut |_, _| {})?;
+    require(v, &id)?;
+    std::fs::write(&backup_path, &base)
+        .map_err(|e| format!("could not write backup {}: {e}", backup_path.display()))?;
+
+    let mut settings = settings.clone();
+    let mut notes = crate::radios::settings_bounds::strip_out_of_range(schema_json, &mut settings);
+    let mut image = base.clone();
+    let (fields_written, skipped) = apply_settings(v, &mut image, &settings)?;
+    notes.extend(skipped);
+
+    let blocks = upload(&mut *p, &image, Some(&base), &mut |_, _| {}).map_err(|e| {
+        crate::radios::driver::with_restore_hint(
+            e,
+            &backup_path,
+            "Keep that file. It is the radio as it was before this write, and Restore \
+             puts it back.",
+        )
+    })?;
+    if blocks.is_empty() {
+        notes.push("The radio already held these settings, so nothing was written.".into());
+    }
+    let verified = match verify_and_reboot(&mut *p, &image, &blocks) {
+        Ok(None) => true,
+        Ok(Some(e)) => {
+            notes.push(e);
+            false
+        }
+        Err(e) => {
+            notes.push(format!(
+                "Written, but the read-back could not run ({e}). Use Read to confirm."
+            ));
+            false
+        }
+    };
+    Ok(SettingsWriteReport {
+        fields_written,
+        verified: Some(verified),
+        note: (!notes.is_empty()).then(|| notes.join(" ")),
+        backup_path: backup_path.to_string_lossy().to_string(),
+        expected_path: None,
+        windows_written: blocks.iter().map(|a| format!("0x{a:04X}")).collect(),
+    })
+}
+
 impl RadioDriver for QuanshengUvk5 {
     fn key(&self) -> &'static str {
         "quansheng_uvk5"
     }
 
     fn display_name(&self) -> &'static str {
-        "Quansheng UV-K5"
+        STOCK.name
     }
 
     /// Ladder 1-5 run on Tim's K5 under stock 2.01.32 (2026-11-29): identity
@@ -152,16 +537,11 @@ impl RadioDriver for QuanshengUvk5 {
     }
 
     fn analog_modes(&self) -> &'static [&'static str] {
-        &["FM", "NFM", "AM"]
+        STOCK.layout.modes()
     }
 
     fn unstorable_frequency(&self, rx_mhz: f64) -> Option<String> {
-        match band_of((rx_mhz * 1e6).round() as u64) {
-            Some(_) => None,
-            None => Some(format!(
-                "{rx_mhz:.4} MHz is outside the UV-K5's memory bands (50-76, 108-600 MHz)"
-            )),
-        }
+        unstorable_frequency(&STOCK, rx_mhz)
     }
 
     fn as_image_programmer(&self) -> Option<&dyn ImageProgrammer> {
@@ -176,72 +556,37 @@ impl RadioDriver for QuanshengUvk5 {
         Some(self)
     }
 
-    fn as_settings_reader(&self) -> Option<&dyn crate::radios::driver::SettingsReader> {
+    fn as_settings_reader(&self) -> Option<&dyn SettingsReader> {
         Some(self)
     }
 
-    fn as_settings_writer(&self) -> Option<&dyn crate::radios::driver::SettingsWriter> {
+    fn as_settings_writer(&self) -> Option<&dyn SettingsWriter> {
         Some(self)
     }
 }
 
 impl ImageReader for QuanshengUvk5 {
-    /// Stock firmware only, like every write. A backup is a file Restore will
-    /// later write back, and Restore can only check its length: an egzumer
-    /// image accepted here would one day be restored onto a radio flashed back
-    /// to stock, whose firmware reads egzumer's settings page and record bits
-    /// differently (review finding, 2026-11-29). Refusing at the source keeps
-    /// every K5 backup this app makes a stock image.
+    /// Stock firmware only, like every write; see [`download_image`].
     fn download_image(&self, port: &str) -> Result<(RadioIdentity, Vec<u8>), String> {
-        let mut p = open_port(port)?;
-        let (id, image) = read_image(&mut *p, &mut |_, _| {})?;
-        if classify(&id.firmware) != Some(Firmware::Stock) {
-            return Err(format!(
-                "this radio runs \"{}\", not stock firmware. Its backups would not restore \
-                 safely onto a stock radio, so this app only backs up and programs stock \
-                 (2.01.x). Use the programmer made for that firmware.",
-                id.firmware
-            ));
-        }
-        Ok((identity(&id), image))
+        download_image(&STOCK, port)
     }
 
     fn decode_sample(&self, image: &[u8]) -> Vec<DecodedChannelSample> {
-        decode_sample(image)
+        decode_sample_for(STOCK.layout, image)
     }
 }
 
 impl ImageRestorer for QuanshengUvk5 {
-    /// Exactly 8192 bytes — the K5's EEPROM, and no other radio's backup here.
-    /// A CHIRP `.img` carries a metadata trailer and is refused: it may come
-    /// from custom firmware, whose layout this driver does not write.
     fn check_restore_image(&self, image: &[u8]) -> Result<(), String> {
-        if image.len() != IMAGE_SIZE {
-            return Err(format!(
-                "this file is {} bytes — a UV-K5 backup taken by this app is exactly \
-                 {IMAGE_SIZE}. Pick a .img taken from a UV-K5 (radio-backups/ also holds \
-                 images for other radios).",
-                image.len()
-            ));
-        }
-        Ok(())
+        check_restore_image(image)
     }
 
-    /// Writes everything below 0x1D00 (calibration above it stays the radio's
-    /// own), reads it back, and reboots the radio.
+    fn check_restore_file_name(&self, file_name: &str) -> Result<(), String> {
+        check_restore_file_name(&STOCK, file_name)
+    }
+
     fn restore_image(&self, port: &str, image: &[u8]) -> Result<(), String> {
-        self.check_restore_image(image)?;
-        let mut p = open_port(port)?;
-        require_stock(&hello(&mut *p)?)?;
-        upload(&mut *p, image, None, &mut |_, _| {})?;
-        let check = verify(&mut *p, image);
-        let _ = reset(&mut *p);
-        match check? {
-            None => Ok(()),
-            Some(e) => Err(format!(
-                "{e} Power-cycle the radio and try the restore again."
-            )),
-        }
+        restore_image(&STOCK, port, image)
     }
 }
 
@@ -254,7 +599,7 @@ impl ImageProgrammer for QuanshengUvk5 {
     }
 
     fn upload_image(&self, port: &str, image: &[u8]) -> Result<(), String> {
-        self.restore_image(port, image)
+        restore_image(&STOCK, port, image)
     }
 
     fn build_image(
@@ -263,21 +608,7 @@ impl ImageProgrammer for QuanshengUvk5 {
         channels: &[SlotChannel],
         base: &[u8],
     ) -> Result<Vec<u8>, String> {
-        if base.len() != IMAGE_SIZE {
-            return Err(format!(
-                "base image is {} bytes; a UV-K5 image is {IMAGE_SIZE}",
-                base.len()
-            ));
-        }
-        if channels.len() > CHANNEL_COUNT {
-            return Err(format!(
-                "{} channels exceed the UV-K5's {CHANNEL_COUNT} memories.",
-                channels.len()
-            ));
-        }
-        let mut image = base.to_vec();
-        patch_image(&mut image, channels, model)?;
-        Ok(image)
+        build_image(&STOCK, model, channels, base)
     }
 
     fn program_codeplug(
@@ -285,92 +616,25 @@ impl ImageProgrammer for QuanshengUvk5 {
         port: &str,
         req: &ImageProgramRequest,
     ) -> Result<CodeplugProgramReport, String> {
-        if req.channels.len() > CHANNEL_COUNT {
-            return Err(format!(
-                "Codeplug has {} programmable channels, but the UV-K5 holds only {CHANNEL_COUNT}.",
-                req.channels.len()
-            ));
-        }
-        let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
-        let slug = crate::radios::tidradio_tdh3::slug_label(req.label);
-        let backup_path = req.backup_dir.join(if slug.is_empty() {
-            format!("uvk5-prewrite-{stamp}.img")
-        } else {
-            format!("uvk5-prewrite-{slug}-{stamp}.img")
-        });
+        program_codeplug(&STOCK, port, req)
+    }
+}
 
-        let mut p = open_port(port)?;
+impl SettingsReader for QuanshengUvk5 {
+    fn read_settings(&self, port: &str, _schema_json: &str) -> Result<SettingsCapture, String> {
+        read_settings(&STOCK, port)
+    }
+}
 
-        // 1. Read + back up. Refuse before writing anything if the firmware is
-        //    not stock or the radio is locked.
-        let (id, base) = read_image(&mut *p, &mut |_, _| {})?;
-        require_stock(&id)?;
-        std::fs::write(&backup_path, &base)
-            .map_err(|e| format!("could not write backup {}: {e}", backup_path.display()))?;
-
-        // 2. Patch memories, then the profile's settings. An unstorable channel
-        //    or an invalid setting fails here, with nothing on the wire.
-        let mut image = self.build_image(req.model, req.channels, &base)?;
-        let mut warnings = Vec::new();
-        let settings_written = match req.settings {
-            Some((settings, schema)) => {
-                let mut settings = settings.clone();
-                warnings.extend(crate::radios::settings_bounds::strip_out_of_range(
-                    schema,
-                    &mut settings,
-                ));
-                let (n, skipped) = settings::apply_profile_settings(&mut image, &settings)?;
-                warnings.extend(skipped);
-                Some(n)
-            }
-            None => None,
-        };
-        let was_used = (0..CHANNEL_COUNT).filter(|&i| !is_empty(&base, i)).count();
-        let now_used = (0..CHANNEL_COUNT).filter(|&i| !is_empty(&image, i)).count();
-
-        let restore_hint = |e: String| {
-            crate::radios::driver::with_restore_hint(
-                e,
-                &backup_path,
-                "Keep that file. It is the only copy of what was on the radio before this write, \
-                 and Restore puts it back over the same cable.",
-            )
-        };
-
-        // 3. Write only the blocks that changed, 4. read back, 5. reboot.
-        let blocks = upload(&mut *p, &image, Some(&base), &mut |_, _| {}).map_err(restore_hint)?;
-        let (verified, note) = match verify_and_reboot(&mut *p, &image, &blocks) {
-            Ok(None) => (true, None),
-            Ok(Some(e)) => (false, Some(restore_hint(e))),
-            Err(e) => (
-                false,
-                Some(format!(
-                    "Write completed, but the read-back could not run ({e}). Use Download to \
-                     confirm the radio's memories before trusting it."
-                )),
-            ),
-        };
-
-        Ok(CodeplugProgramReport {
-            channels_written: req.channels.len(),
-            slots_cleared: was_used.saturating_sub(now_used),
-            settings_written,
-            verified: Some(verified),
-            note,
-            backup_path: backup_path.to_string_lossy().to_string(),
-            channels: decode_sample(&image),
-            zones_written: 0,
-            zones_cleared: 0,
-            banks_written: 0,
-            scan_lists_written: 0,
-            scan_lists_cleared: 0,
-            contacts_written: 0,
-            contacts_cleared: 0,
-            expected_path: None,
-            windows_written: blocks.iter().map(|a| format!("0x{a:04X}")).collect(),
-            skipped: Vec::new(),
-            warnings,
-        })
+impl SettingsWriter for QuanshengUvk5 {
+    fn write_settings(
+        &self,
+        port: &str,
+        settings: &Value,
+        schema_json: &str,
+        backup_dir: &Path,
+    ) -> Result<SettingsWriteReport, String> {
+        write_settings(&STOCK, port, settings, schema_json, backup_dir)
     }
 }
 
@@ -413,9 +677,11 @@ mod tests {
             in_lock_screen: false,
         };
         assert!(require_stock(&id("2.01.32")).is_ok());
-        assert!(require_stock(&id("EGZUMER v0.22"))
-            .unwrap_err()
-            .contains("egzumer"));
+        let e = require_stock(&id("EGZUMER v0.22")).unwrap_err();
+        assert!(e.contains("egzumer") && e.contains("UV-K5 (egzumer)"), "{e}");
+        // Another egzumer version is not sent to a model that refuses it too.
+        let e = require_stock(&id("EGZUMER v0.23")).unwrap_err();
+        assert!(e.contains("not mapped") && !e.contains("model instead"), "{e}");
         assert!(require_stock(&id("F4HWN v4.3")).is_err());
         let mut locked = id("2.01.32");
         locked.in_lock_screen = true;

@@ -1,4 +1,5 @@
-//! UV-K5 stock-firmware channel memory (#44).
+//! UV-K5 channel memory (#44), for stock firmware and — as [`Layout::Egzumer`] —
+//! for egzumer v0.22, which keeps the same three tables and moves a few bits.
 //!
 //! Layout from CHIRP's `uvk5.py` (SQ5BPF), anchored on Tim's K5 under stock
 //! 2.01.32 (docs/radios/quansheng-uvk5-findings.md): CHIRP's stock driver decodes
@@ -28,6 +29,22 @@
 //!
 //! Nothing here writes at or above 0x0D60 except the attribute and name tables,
 //! and nothing at all at or above [`PROG_END`] — calibration lives at 0x1E00.
+//!
+//! ## egzumer (v0.22)
+//!
+//! From egzumer's own source at tag `v0.22` (`radio.c` RADIO_ConfigureChannel,
+//! `settings.c`, `misc.h`, `frequencies.c`) cross-checked with CHIRP's
+//! `uvk5_egzumer.py`; hardware-proven on Tim's K5 under v0.22 (USB, NUL names,
+//! the 137 MHz band boundary — ladder L2-L4, 2026-11-30). Where it differs:
+//!
+//! | What | Stock | egzumer |
+//! |---|---|---|
+//! | 0x0B | bit4 AM, bits1-0 shift | high nibble modulation (0 FM, 1 AM, 2 USB), low nibble shift |
+//! | attribute | bit3 is_free, bits2-0 band | bits3-0 band; empty when band > 6 |
+//! | band 1/2 boundary | 136.0 | 137.0 |
+//! | name padding | spaces, then six 0x00 (CHIRP) | 0x00 (`SETTINGS_SaveChannelName`) |
+//!
+//! FM and AM records are byte-identical between the two (AM = 0x10 either way).
 
 use crate::commands::export::{self, SlotChannel};
 use crate::models::{Channel, RadioModel};
@@ -74,6 +91,54 @@ pub(crate) fn band_of(hz: u64) -> Option<u8> {
         .iter()
         .position(|&(lo, hi)| (lo..=hi).contains(&hz))
         .map(|b| b as u8)
+}
+
+/// egzumer v0.22's band table (`frequencies.c`, the non-WIDE_RX build), in Hz.
+/// The firmware picks the band as the highest one whose lower edge is at or
+/// below the frequency, then clamps to that band's upper edge — so a frequency
+/// above its band's upper edge (76-108, above 600) is not storable.
+///
+/// ⚠ A WIDE_RX build (BUILD_OPTIONS bit at 0x1FF1) widens band 0 to 18-108 and
+/// band 6 to 1300 MHz. This model keeps the standard table: the export filter is
+/// per model, and refusing a memory the radio could hold is the safe direction.
+const EGZ_BANDS_HZ: [(u64, u64); 7] = [
+    (50_000_000, 76_000_000),
+    (108_000_000, 137_000_000),
+    (137_000_000, 174_000_000),
+    (174_000_000, 350_000_000),
+    (350_000_000, 400_000_000),
+    (400_000_000, 470_000_000),
+    (470_000_000, 600_000_000),
+];
+
+/// Which firmware's memory layout an image follows. The hello string decides,
+/// and each model's driver only ever writes its own.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Layout {
+    Stock,
+    Egzumer,
+}
+
+impl Layout {
+    /// The attribute band for an RX frequency under this firmware, or `None`
+    /// where it cannot store one.
+    pub(crate) fn band_of(self, hz: u64) -> Option<u8> {
+        match self {
+            Layout::Stock => band_of(hz),
+            Layout::Egzumer => {
+                let b = EGZ_BANDS_HZ.iter().rposition(|&(lo, _)| lo <= hz)?;
+                (hz <= EGZ_BANDS_HZ[b].1).then_some(b as u8)
+            }
+        }
+    }
+
+    /// The modes a memory can hold. egzumer adds USB (its SSB demodulator).
+    pub(crate) fn modes(self) -> &'static [&'static str] {
+        match self {
+            Layout::Stock => &["FM", "NFM", "AM"],
+            Layout::Egzumer => &["FM", "NFM", "AM", "USB"],
+        }
+    }
 }
 
 const TONE_NONE: u8 = 0;
@@ -153,10 +218,18 @@ fn power_bits(c: &Channel) -> u8 {
     }
 }
 
+/// Encode one stock memory record. See [`encode_record_for`].
+#[cfg(test)]
+pub(crate) fn encode_record(c: &Channel, tx_enable: bool) -> [u8; RECORD_LEN] {
+    encode_record_for(Layout::Stock, c, tx_enable)
+}
+
 /// Encode one memory record. `tx_enable == false` is CHIRP's receive-only form:
 /// shift minus with offset == frequency, i.e. a TX frequency of 0 Hz.
 /// ⚠ That form is CHIRP's, not yet seen refusing a PTT on this radio.
-pub(crate) fn encode_record(c: &Channel, tx_enable: bool) -> [u8; RECORD_LEN] {
+///
+/// The mode must be one of `layout.modes()` — [`patch_image_for`] checks.
+pub(crate) fn encode_record_for(layout: Layout, c: &Channel, tx_enable: bool) -> [u8; RECORD_LEN] {
     let mut m = [0u8; RECORD_LEN];
     let rx = (c.rx_freq * 100_000.0).round() as u32;
     let tx = (export::tx_frequency(c) * 100_000.0).round() as u32;
@@ -180,25 +253,47 @@ pub(crate) fn encode_record(c: &Channel, tx_enable: bool) -> [u8; RECORD_LEN] {
 
     let mode = c.mode.as_deref().unwrap_or("FM");
     let am = mode.eq_ignore_ascii_case("AM");
-    let narrow = mode.eq_ignore_ascii_case("NFM");
-    m[0x0B] = ((am as u8) << 4) | shift;
+    let usb = layout == Layout::Egzumer && mode.eq_ignore_ascii_case("USB");
+    // CHIRP's egzumer driver sets narrow on USB; the firmware filters it either way.
+    let narrow = mode.eq_ignore_ascii_case("NFM") || usb;
+    // Stock's AM bit (bit 4) is egzumer's modulation nibble = 1, so FM and AM
+    // encode the same under both; only USB (modulation 2) is egzumer's own.
+    let modulation: u8 = if usb { 2 } else { am as u8 };
+    m[0x0B] = (modulation << 4) | shift;
     m[0x0C] = (power_bits(c) << 2) | ((narrow as u8) << 1);
     m[0x0E] = STEP_INDEX;
     m
 }
 
-/// The attribute byte for a programmed memory: in scan lists 1 AND 2 (as the
-/// radio's own factory memories are — a programmed memory a scan skips is the
-/// surprising default), compander off, in use, band from the RX frequency.
+/// The stock attribute byte for a programmed memory.
+#[cfg(test)]
 pub(crate) fn encode_attr(rx_hz: u64) -> Option<u8> {
-    Some(0b1100_0000 | band_of(rx_hz)?)
+    Some(SCAN_BOTH | band_of(rx_hz)?)
 }
 
-/// A name cell, CHIRP's way: ASCII padded with spaces to 10, then six 0x00.
-/// ⚠ What STOCK writes for a front-panel name is not yet observed.
+/// The attribute byte for a programmed memory is this plus the band: in scan
+/// lists 1 AND 2 (as the radio's own factory memories are — a programmed memory
+/// a scan skips is the surprising default), compander off, in use. Bits 7 and 6
+/// are the scan lists under both firmwares (egzumer `misc.h`
+/// ChannelAttributes_t), and stock's is_free bit 3 is clear for every band.
+const SCAN_BOTH: u8 = 0b1100_0000;
+
+/// A stock name cell. See [`encode_name_for`].
+#[cfg(test)]
 pub(crate) fn encode_name(name: &str) -> [u8; NAME_CELL] {
+    encode_name_for(Layout::Stock, name)
+}
+
+/// A name cell. Stock, CHIRP's way: ASCII padded with spaces to 10, then six
+/// 0x00 (⚠ what STOCK writes for a front-panel name is not yet observed).
+/// egzumer, the firmware's own way (`SETTINGS_SaveChannelName`): NUL-padded.
+/// Both firmwares stop a name at the first byte outside 0x20..0x7F and trim
+/// trailing spaces, so either reads back the same.
+pub(crate) fn encode_name_for(layout: Layout, name: &str) -> [u8; NAME_CELL] {
     let mut out = [0u8; NAME_CELL];
-    out[..NAME_LEN].fill(b' ');
+    if layout == Layout::Stock {
+        out[..NAME_LEN].fill(b' ');
+    }
     for (i, ch) in name.chars().take(NAME_LEN).enumerate() {
         out[i] = if ch.is_ascii_graphic() || ch == ' ' {
             ch as u8
@@ -209,13 +304,26 @@ pub(crate) fn encode_name(name: &str) -> [u8; NAME_CELL] {
     out
 }
 
+/// [`patch_image_for`] with the stock layout.
+#[cfg(test)]
+pub(crate) fn patch_image(
+    image: &mut [u8],
+    slots: &[SlotChannel],
+    model: &RadioModel,
+) -> Result<(), String> {
+    patch_image_for(Layout::Stock, image, slots, model)
+}
+
 /// Write `slots` into the memory area of `image`, leaving every other byte as
 /// read. Slots not in the codeplug become empty — the radio's own empty form,
-/// all `FF` (what a RESET leaves), not CHIRP's `0x0F` attribute.
+/// all `FF` (what a RESET leaves), not CHIRP's `0x0F` attribute. Both
+/// firmwares read an `FF` attribute as an empty memory.
 ///
-/// Errors before touching the image if a slot is out of range or a frequency
-/// has no band, so a refused codeplug never produces a half-patched image.
-pub(crate) fn patch_image(
+/// Errors before touching the image if a slot is out of range, a frequency
+/// has no band, or a mode is one this firmware cannot store, so a refused
+/// codeplug never produces a half-patched image.
+pub(crate) fn patch_image_for(
+    layout: Layout,
     image: &mut [u8],
     slots: &[SlotChannel],
     model: &RadioModel,
@@ -236,20 +344,34 @@ pub(crate) fn patch_image(
             ));
         }
         let rx_hz = (s.channel.rx_freq * 1e6).round() as u64;
-        let attr = encode_attr(rx_hz).ok_or_else(|| {
-            format!(
-                "{:.4} MHz is outside every UV-K5 band (50-76, 108-600 MHz)",
-                s.channel.rx_freq
-            )
-        })?;
+        let attr = layout
+            .band_of(rx_hz)
+            .map(|b| SCAN_BOTH | b)
+            .ok_or_else(|| {
+                format!(
+                    "{:.4} MHz is outside every UV-K5 band (50-76, 108-600 MHz)",
+                    s.channel.rx_freq
+                )
+            })?;
+        // `channel_fit` already excludes these; this keeps the encoder from
+        // writing a USB memory as FM if anything reaches it another way. Other
+        // mode strings fall through to FM as they always have.
+        let mode = s.channel.mode.as_deref().unwrap_or("FM");
+        let known = ["USB", "LSB", "CW"].iter().any(|m| m.eq_ignore_ascii_case(mode));
+        if known && !layout.modes().iter().any(|m| m.eq_ignore_ascii_case(mode)) {
+            return Err(format!(
+                "memory {}: this firmware cannot store mode {mode}",
+                s.slot + 1
+            ));
+        }
         let tx_enable = !matches!(
             export::channel_fit(&s.channel, model),
             export::ChannelFit::ReceiveOnly(_)
         );
         planned[s.slot] = Some((
-            encode_record(&s.channel, tx_enable),
+            encode_record_for(layout, &s.channel, tx_enable),
             attr,
-            encode_name(&s.name),
+            encode_name_for(layout, &s.name),
         ));
     }
     for (i, p) in planned.into_iter().enumerate() {
@@ -261,10 +383,19 @@ pub(crate) fn patch_image(
     Ok(())
 }
 
-/// CHIRP's empty test: frequency all-FF or zero.
-pub(crate) fn is_empty(image: &[u8], slot: usize) -> bool {
-    let f = &image[slot * RECORD_LEN..slot * RECORD_LEN + 4];
-    f == [0xFF; 4] || f == [0; 4] || image[ATTR_BASE + slot] & 0x08 != 0
+/// Stock: CHIRP's test, frequency all-FF or zero, or the is_free bit.
+/// egzumer: the firmware's own (`RADIO_CheckValidChannel`) — the attribute's
+/// 4-bit band is above 6. That covers the radio's FF and CHIRP's 0x0F; egzumer
+/// has no is_free bit, and a frequency of FF loads as the band's lower edge.
+pub(crate) fn is_empty_for(layout: Layout, image: &[u8], slot: usize) -> bool {
+    let attr = image[ATTR_BASE + slot];
+    match layout {
+        Layout::Stock => {
+            let f = &image[slot * RECORD_LEN..slot * RECORD_LEN + 4];
+            f == [0xFF; 4] || f == [0; 4] || attr & 0x08 != 0
+        }
+        Layout::Egzumer => attr & 0x0F > 6,
+    }
 }
 
 fn tone_label(kind: u8, code: u8) -> String {
@@ -283,20 +414,30 @@ fn tone_label(kind: u8, code: u8) -> String {
     .unwrap_or_default()
 }
 
-/// Decode the programmed memories, for the download sample and for tests.
+/// Decode the programmed stock memories, for the download sample and for tests.
+#[cfg(test)]
 pub(crate) fn decode_sample(image: &[u8]) -> Vec<DecodedChannelSample> {
+    decode_sample_for(Layout::Stock, image)
+}
+
+/// [`decode_sample`] for either firmware's layout.
+pub(crate) fn decode_sample_for(layout: Layout, image: &[u8]) -> Vec<DecodedChannelSample> {
     let mut out = Vec::new();
     if image.len() < PROG_END {
         return out;
     }
+    let shift_mask = match layout {
+        Layout::Stock => 0x03,
+        Layout::Egzumer => 0x0F,
+    };
     for i in 0..CHANNEL_COUNT {
-        if is_empty(image, i) {
+        if is_empty_for(layout, image, i) {
             continue;
         }
         let r = &image[i * RECORD_LEN..(i + 1) * RECORD_LEN];
         let rx = u32::from_le_bytes(r[0..4].try_into().unwrap());
         let off = u32::from_le_bytes(r[4..8].try_into().unwrap());
-        let shift = match r[0x0B] & 0x03 {
+        let shift = match r[0x0B] & shift_mask {
             _ if off == 0 => String::new(),
             2 if off == rx => "RX-only".into(),
             1 => format!("+{:.3}", off as f64 / 100_000.0),
@@ -313,11 +454,20 @@ pub(crate) fn decode_sample(image: &[u8]) -> Vec<DecodedChannelSample> {
             (false, false) => format!("{tx} / {rxt}"),
         };
         let power = ["Low", "Med", "High", "High"][((r[0x0C] >> 2) & 3) as usize].to_string();
-        let mode = match (r[0x0B] & 0x10 != 0, r[0x0C] & 0x02 != 0) {
-            (true, true) => "NAM",
-            (true, false) => "AM",
-            (false, true) => "NFM",
-            (false, false) => "FM",
+        let narrow = r[0x0C] & 0x02 != 0;
+        let modulation = match layout {
+            Layout::Stock => (r[0x0B] >> 4) & 1,
+            Layout::Egzumer => r[0x0B] >> 4,
+        };
+        let mode = match (modulation, narrow) {
+            (1, true) => "NAM",
+            (1, false) => "AM",
+            (0, true) => "NFM",
+            (0, false) => "FM",
+            (2, _) => "USB",
+            // egzumer's BYP / RAW demodulators: diagnostic modes, shown as is.
+            (3, _) => "BYP",
+            _ => "RAW",
         };
         let cell = &image[NAME_BASE + i * NAME_CELL..NAME_BASE + i * NAME_CELL + NAME_LEN];
         let end = cell

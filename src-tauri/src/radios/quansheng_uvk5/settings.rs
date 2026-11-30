@@ -25,14 +25,10 @@
 //! "language" at 0x0EA1 (the firmware never reads it), and radio-owned state
 //! (key lock, TX VFO, the 0x0E80 screen-channel journal).
 
-use std::path::Path;
-
 use serde_json::{json, Value};
 
-use super::protocol::{read_image, upload};
+#[cfg(test)]
 use super::uvk5_settings_table::FIELDS;
-use super::{require_stock, verify_and_reboot, QuanshengUvk5};
-use crate::radios::driver::{SettingsCapture, SettingsReader, SettingsWriteReport, SettingsWriter};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum Charset {
@@ -62,6 +58,43 @@ pub(crate) enum Kind {
     },
     /// FM broadcast preset: LE16 in 100 kHz units, 760-1080.
     FmPreset,
+    /// One bit of a packed byte (egzumer). A byte of `FF` is a page the radio
+    /// never saved, so it decodes as `null` rather than as a set bit.
+    BitBool { bit: u8 },
+    /// `width` bits at `shift` of a packed byte, indexing `opts` (egzumer).
+    /// `FF` decodes as `null`, as for [`Kind::BitBool`].
+    BitEnum {
+        shift: u8,
+        width: u8,
+        opts: &'static [&'static str],
+    },
+    /// `width` bits at `shift` holding a code, where only some codes are
+    /// offered: `(stored value, label)`. For an option list the firmware build
+    /// leaves gaps in (egzumer's side-key actions without Alarm and 1750 Hz).
+    /// A code not on the list decodes as `null` and is never written.
+    Coded {
+        shift: u8,
+        width: u8,
+        codes: &'static [(u8, &'static str)],
+    },
+    /// A number in one nibble of a shared byte (egzumer backlight min / max).
+    Nibble { high: bool, lo: u8, hi: u8 },
+    /// egzumer's RxMode menu, stored as TWO bytes: cross band at `addr`, dual
+    /// watch at `dual`, each 0 (off) or the TX VFO + 1, the TX VFO read from
+    /// `tx_vfo` (`app/menu.c` MENU_TDR). Options index = dual + 2 × cross.
+    RxMode { dual: usize, tx_vfo: usize },
+}
+
+impl Kind {
+    /// How many bytes from `addr` this field may write.
+    #[cfg(test)]
+    pub(crate) fn len(&self) -> usize {
+        match *self {
+            Kind::Vox | Kind::FmPreset => 2,
+            Kind::Text { len, .. } => len,
+            _ => 1,
+        }
+    }
 }
 
 pub(crate) struct SF {
@@ -129,12 +162,50 @@ fn decode_field(f: &SF, img: &[u8]) -> Value {
                 Value::Null
             }
         }
+        _ if b == 0xFF && !matches!(f.kind, Kind::RxMode { .. }) => Value::Null,
+        Kind::BitBool { bit } => json!(b >> bit & 1 == 1),
+        Kind::BitEnum { shift, width, opts } => opts
+            .get(usize::from(b >> shift & ((1 << width) - 1)))
+            .map_or(Value::Null, |o| json!(o)),
+        Kind::Coded { shift, width, codes } => {
+            let c = if width == 8 { b } else { b >> shift & ((1 << width) - 1) };
+            codes
+                .iter()
+                .find(|&&(v, _)| v == c)
+                .map_or(Value::Null, |&(_, l)| json!(l))
+        }
+        Kind::Nibble { high, lo, hi } => {
+            let n = if high { b >> 4 } else { b & 0x0F };
+            if (lo..=hi).contains(&n) {
+                json!(n)
+            } else {
+                Value::Null
+            }
+        }
+        Kind::RxMode { dual, .. } => match (b, img[dual]) {
+            (c, d) if c < 3 && d < 3 => json!(RX_MODES[usize::from(d != 0) + 2 * usize::from(c != 0)]),
+            _ => Value::Null,
+        },
     }
 }
 
+/// egzumer's RxMode options, in the firmware's order (`ui/menu.c` gSubMenu_RXMode).
+pub(crate) const RX_MODES: [&str; 4] = [
+    "Main only",
+    "Dual RX, respond",
+    "Cross band",
+    "Main TX, dual RX",
+];
+
+#[cfg(test)]
 pub(crate) fn decode_settings(image: &[u8]) -> Value {
+    decode_with(&FIELDS, image)
+}
+
+/// Decode `fields` out of an image.
+pub(crate) fn decode_with(fields: &[SF], image: &[u8]) -> Value {
     Value::Object(
-        FIELDS
+        fields
             .iter()
             .map(|f| (f.key.to_string(), decode_field(f, image)))
             .collect(),
@@ -232,6 +303,59 @@ fn encode_field(f: &SF, v: &Value, img: &mut [u8]) -> Result<(), Reject> {
             }
             img[f.addr..f.addr + 2].copy_from_slice(&(v as u16).to_le_bytes());
         }
+        Kind::BitBool { bit } => {
+            let on = v
+                .as_bool()
+                .ok_or_else(|| bad(format!("expected true/false, got {v}")))?;
+            img[f.addr] = img[f.addr] & !(1 << bit) | u8::from(on) << bit;
+        }
+        Kind::BitEnum { shift, width, opts } => {
+            let s = label()?;
+            let i = opts.iter().position(|o| *o == s).ok_or_else(|| {
+                Reject::Unnameable(format!(
+                    "{} [{}] holds {s:?}, which this app cannot name; left as the radio had it",
+                    f.label, f.menu
+                ))
+            })? as u8;
+            let mask = ((1u8 << width) - 1) << shift;
+            img[f.addr] = img[f.addr] & !mask | i << shift;
+        }
+        Kind::Coded { shift, width, codes } => {
+            let s = label()?;
+            let code = codes.iter().find(|&&(_, l)| l == s).map(|&(c, _)| c).ok_or_else(|| {
+                Reject::Unnameable(format!(
+                    "{} [{}] holds {s:?}, which this app cannot name; left as the radio had it",
+                    f.label, f.menu
+                ))
+            })?;
+            let mask = if width == 8 { 0xFF } else { ((1u8 << width) - 1) << shift };
+            img[f.addr] = img[f.addr] & !mask | code << shift;
+        }
+        Kind::Nibble { high, lo, hi } => {
+            let n = v
+                .as_i64()
+                .ok_or_else(|| bad(format!("expected a number, got {v}")))?;
+            if !(i64::from(lo)..=i64::from(hi)).contains(&n) {
+                return Err(bad(format!("{n} is outside {lo}..={hi}")));
+            }
+            let n = n as u8;
+            img[f.addr] = if high {
+                img[f.addr] & 0x0F | n << 4
+            } else {
+                img[f.addr] & 0xF0 | n
+            };
+        }
+        Kind::RxMode { dual, tx_vfo } => {
+            let s = label()?;
+            let i = RX_MODES
+                .iter()
+                .position(|o| *o == s)
+                .ok_or_else(|| bad(format!("{s:?} is not one of {RX_MODES:?}")))?;
+            // As the menu does it: each side is off, or "on" as the TX VFO + 1.
+            let on = if img[tx_vfo] < 2 { img[tx_vfo] + 1 } else { 1 };
+            img[dual] = if i & 1 != 0 { on } else { 0 };
+            img[f.addr] = if i & 2 != 0 { on } else { 0 };
+        }
     }
     Ok(())
 }
@@ -239,7 +363,17 @@ fn encode_field(f: &SF, v: &Value, img: &mut [u8]) -> Result<(), Reject> {
 /// Patch the profile's settings into `image`. Returns how many fields were
 /// written and a note for each one deliberately left alone. Stops — with the
 /// image untouched — on the first invalid value.
+#[cfg(test)]
 pub(crate) fn apply_profile_settings(
+    image: &mut [u8],
+    settings: &Value,
+) -> Result<(usize, Vec<String>), String> {
+    apply_with(&FIELDS, image, settings)
+}
+
+/// [`apply_profile_settings`] over any field table.
+pub(crate) fn apply_with(
+    fields: &[SF],
     image: &mut [u8],
     settings: &Value,
 ) -> Result<(usize, Vec<String>), String> {
@@ -248,7 +382,7 @@ pub(crate) fn apply_profile_settings(
         .ok_or("profile settings are not a JSON object")?;
     let mut work = image.to_vec();
     let (mut written, mut notes) = (0, Vec::new());
-    for f in &FIELDS {
+    for f in fields {
         let Some(v) = obj.get(f.key) else { continue };
         if v.is_null() || v.as_str().is_some_and(|s| s.trim().is_empty()) {
             continue;
@@ -263,82 +397,8 @@ pub(crate) fn apply_profile_settings(
     Ok((written, notes))
 }
 
-impl SettingsReader for QuanshengUvk5 {
-    /// Reads the whole image (it is also the session's backup) and decodes it.
-    fn read_settings(&self, port: &str, _schema_json: &str) -> Result<SettingsCapture, String> {
-        let mut p = super::protocol::open_port(port)?;
-        let (id, image) = read_image(&mut *p, &mut |_, _| {})?;
-        require_stock(&id)?;
-        Ok(SettingsCapture {
-            settings: decode_settings(&image),
-            backup: image,
-            backup_ext: "img",
-        })
-    }
-}
-
-impl SettingsWriter for QuanshengUvk5 {
-    /// Read + back up, patch, write only the changed block(s), read back,
-    /// reboot so the radio loads them.
-    fn write_settings(
-        &self,
-        port: &str,
-        settings: &Value,
-        schema_json: &str,
-        backup_dir: &Path,
-    ) -> Result<SettingsWriteReport, String> {
-        let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
-        let backup_path = backup_dir.join(format!("uvk5-presettings-{stamp}.img"));
-        let mut p = super::protocol::open_port(port)?;
-        let (id, base) = read_image(&mut *p, &mut |_, _| {})?;
-        require_stock(&id)?;
-        std::fs::write(&backup_path, &base)
-            .map_err(|e| format!("could not write backup {}: {e}", backup_path.display()))?;
-
-        let mut settings = settings.clone();
-        let mut notes =
-            crate::radios::settings_bounds::strip_out_of_range(schema_json, &mut settings);
-        let mut image = base.clone();
-        let (fields_written, skipped) = apply_profile_settings(&mut image, &settings)?;
-        notes.extend(skipped);
-
-        let blocks = upload(&mut *p, &image, Some(&base), &mut |_, _| {}).map_err(|e| {
-            crate::radios::driver::with_restore_hint(
-                e,
-                &backup_path,
-                "Keep that file. It is the radio as it was before this write, and Restore \
-                 puts it back.",
-            )
-        })?;
-        if blocks.is_empty() {
-            notes.push("The radio already held these settings, so nothing was written.".into());
-        }
-        let verified = match verify_and_reboot(&mut *p, &image, &blocks) {
-            Ok(None) => true,
-            Ok(Some(e)) => {
-                notes.push(e);
-                false
-            }
-            Err(e) => {
-                notes.push(format!(
-                    "Written, but the read-back could not run ({e}). Use Read to confirm."
-                ));
-                false
-            }
-        };
-        Ok(SettingsWriteReport {
-            fields_written,
-            verified: Some(verified),
-            note: (!notes.is_empty()).then(|| notes.join(" ")),
-            backup_path: backup_path.to_string_lossy().to_string(),
-            expected_path: None,
-            windows_written: blocks.iter().map(|a| format!("0x{a:04X}")).collect(),
-        })
-    }
-}
-
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::radios::quansheng_uvk5::protocol::WRITE_END;
 
@@ -350,19 +410,41 @@ mod tests {
 
     #[test]
     fn table_and_schema_describe_the_same_fields() {
-        let schema: Vec<Value> = serde_json::from_str(SCHEMA).unwrap();
+        assert_table_matches_schema(&FIELDS, SCHEMA);
+    }
+
+    /// The form type a field must be drawn as.
+    pub(crate) fn schema_type(k: &Kind) -> &'static str {
+        match k {
+            Kind::Bool | Kind::BitBool { .. } => "boolean",
+            Kind::Enum(_)
+            | Kind::Char(_)
+            | Kind::Vox
+            | Kind::BitEnum { .. }
+            | Kind::Coded { .. }
+            | Kind::RxMode { .. } => "select",
+            Kind::Int { .. } | Kind::Nibble { .. } => "integer",
+            Kind::Text { .. } | Kind::FmPreset => "text",
+        }
+    }
+
+    /// A field table and the profile schema generated beside it describe the
+    /// same fields, in order, with the same options and ranges.
+    pub(crate) fn assert_table_matches_schema(table: &[SF], schema_json: &str) {
+        let schema: Vec<Value> = serde_json::from_str(schema_json).unwrap();
         let fields: Vec<&Value> = schema.iter().filter(|e| e["type"] != "section").collect();
-        assert_eq!(fields.len(), FIELDS.len());
-        for (e, f) in fields.iter().zip(FIELDS.iter()) {
+        assert_eq!(fields.len(), table.len());
+        for (e, f) in fields.iter().zip(table.iter()) {
             assert_eq!(e["key"], f.key);
-            let ty = match f.kind {
-                Kind::Bool => "boolean",
-                Kind::Enum(_) | Kind::Char(_) | Kind::Vox => "select",
-                Kind::Int { .. } => "integer",
-                Kind::Text { .. } | Kind::FmPreset => "text",
-            };
+            let ty = schema_type(&f.kind);
             assert_eq!(e["type"], ty, "{}", f.key);
-            if let Kind::Enum(o) | Kind::Char(o) = f.kind {
+            let opts: Option<Vec<&str>> = match f.kind {
+                Kind::Enum(o) | Kind::Char(o) | Kind::BitEnum { opts: o, .. } => Some(o.to_vec()),
+                Kind::Coded { codes, .. } => Some(codes.iter().map(|&(_, l)| l).collect()),
+                Kind::RxMode { .. } => Some(RX_MODES.to_vec()),
+                _ => None,
+            };
+            if let Some(o) = opts {
                 let opts: Vec<&str> = e["options"]
                     .as_array()
                     .unwrap()
@@ -371,7 +453,7 @@ mod tests {
                     .collect();
                 assert_eq!(opts, o, "{}", f.key);
             }
-            if let Kind::Int { lo, hi, .. } = f.kind {
+            if let Kind::Int { lo, hi, .. } | Kind::Nibble { lo, hi, .. } = f.kind {
                 assert_eq!(
                     (e["min"].as_i64(), e["max"].as_i64()),
                     (Some(lo.into()), Some(hi.into())),
@@ -390,12 +472,7 @@ mod tests {
     #[test]
     fn every_field_stays_in_the_settings_page() {
         for f in &FIELDS {
-            let len = match f.kind {
-                Kind::Vox | Kind::FmPreset => 2,
-                Kind::Text { len, .. } => len,
-                _ => 1,
-            };
-            let r = f.addr..f.addr + len;
+            let r = f.addr..f.addr + f.kind.len();
             assert!(
                 r.start >= 0x0E40 && r.end <= 0x0F20 && r.end <= WRITE_END,
                 "{}",
@@ -465,6 +542,7 @@ mod tests {
                     ..
                 } => json!("1A#*".chars().cycle().take(max).collect::<String>()),
                 Kind::FmPreset => json!("98.1"),
+                _ => unreachable!("stock has no packed fields"),
             };
             let mut img = blank();
             let (n, notes) =

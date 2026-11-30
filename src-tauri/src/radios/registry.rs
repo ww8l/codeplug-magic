@@ -23,7 +23,7 @@ use crate::models::RadioModel;
 /// Every driver compiled into the app. Order is not significant — lookups are
 /// by `key()`, which is unique. (A static array rather than a slice literal:
 /// references to statics aren't const-promotable inside a returned temporary.)
-static DRIVERS: [&dyn RadioDriver; 20] = [
+static DRIVERS: [&dyn RadioDriver; 21] = [
     &super::baofeng_uv5r::DRIVER,
     &super::binteradio_bt9000::DRIVER,
     &super::tidradio_tdh3::DRIVER,
@@ -44,6 +44,7 @@ static DRIVERS: [&dyn RadioDriver; 20] = [
     &super::yaesu_ft857d::DRIVER,
     &super::yaesu_ft891::DRIVER,
     &super::quansheng_uvk5::DRIVER,
+    &super::quansheng_uvk5_egzumer::DRIVER,
 ];
 
 pub(crate) fn all_drivers() -> &'static [&'static dyn RadioDriver] {
@@ -189,6 +190,8 @@ mod tests {
                 // UV-K5 (#44): both, out of and into the EEPROM image; only the
                 // changed block(s) of the settings page are written.
                 "quansheng_uvk5" => (true, true),
+                // UV-K5 egzumer: the same, through the egzumer settings table.
+                "quansheng_uvk5_egzumer" => (true, true),
                 _ => (true, true),
             };
             assert_eq!(
@@ -274,6 +277,7 @@ mod tests {
                     | "yaesu_ft857d"
                     | "yaesu_ft891"
                     | "quansheng_uvk5"
+                    | "quansheng_uvk5_egzumer"
             );
             assert_eq!(
                 d.as_image_programmer().is_some(),

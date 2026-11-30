@@ -637,6 +637,15 @@ pub(crate) trait ImageRestorer: Send + Sync {
     /// normal thing to do, and this is the path reached for after a bad write.
     fn check_restore_image(&self, image: &[u8]) -> Result<(), String>;
 
+    /// Whether the backup's FILE NAME fits this model. Only for models whose
+    /// images carry nothing to tell them apart from a sibling's: a UV-K5 image
+    /// is the same 8 KB under stock and egzumer firmware, and each loads the
+    /// other's memories and settings wrongly. Every other radio's image says
+    /// what it is, so the default has no opinion.
+    fn check_restore_file_name(&self, _file_name: &str) -> Result<(), String> {
+        Ok(())
+    }
+
     /// Write a whole backup image back, in ONE session — handshake included.
     /// Not composed from `identify` + `upload_image` by the caller: the clone
     /// protocols hand the ident straight to the block writer, and a proven

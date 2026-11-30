@@ -62,7 +62,7 @@ mod tests {
         // original set): currently the Baofeng UV-5R, TIDRADIO TD-H3, AnyTone
         // AT-D890UV, AT-D578UV and AT-D868UV, Yaesu FT5D, Icom ID-52, Kenwood TH-D75, Kenwood TH-D72
         // the Binteradio BT-9000, Kenwood TM-D710, Icom ID-5100, TYT MD-380 and Yaesu
-        // FTM-300DR, FTM-400 and FTM-510DR, the FT-857D, FT-897D and FT-891, the Icom ID-51 Plus and the Quansheng UV-K5. (0015
+        // FTM-300DR, FTM-400 and FTM-510DR, the FT-857D, FT-897D and FT-891, the Icom ID-51 Plus and the Quansheng UV-K5 (stock and egzumer). (0015
         // removed the Vero VR-N76 placeholder.) None of the last five has a
         // migration of its own — seeding INSERTs new (manufacturer, model)
         // rows, so a new model reaches existing databases on the next startup
@@ -72,9 +72,9 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(
-            count.0, 21,
+            count.0, 22,
             "expected the UV-5R, TD-H3, AT-D890UV, AT-D578UV, AT-D868UV, FT5D, ID-52, TH-D75, TH-D72, BT-9000, \
-             TM-D710, ID-5100, MD-380, FTM-300DR, FTM-400, FTM-510DR, FT-857D, FT-897D, FT-891, ID-51 Plus and UV-K5 seeded models"
+             TM-D710, ID-5100, MD-380, FTM-300DR, FTM-400, FTM-510DR, FT-857D, FT-897D, FT-891, ID-51 Plus, UV-K5 and UV-K5 (egzumer) seeded models"
         );
 
         let models: Vec<(String,)> =
@@ -87,7 +87,7 @@ mod tests {
             names,
             vec![
                 "AT-D578UV", "AT-D868UV", "AT-D890UV", "BT-9000", "FT-857D", "FT-891", "FT-897D", "FT5D", "FTM-300DR", "FTM-400", "FTM-510DR", "ID-51 Plus", "ID-5100", "ID-52",
-                "MD-380", "TD-H3", "TH-D72", "TH-D75", "TM-D710", "UV-5R", "UV-K5"
+                "MD-380", "TD-H3", "TH-D72", "TH-D75", "TM-D710", "UV-5R", "UV-K5", "UV-K5 (egzumer)"
             ]
         );
 
@@ -97,7 +97,7 @@ mod tests {
             .fetch_one(&pool)
             .await
             .unwrap();
-        assert_eq!(count2.0, 21, "seeding should be idempotent");
+        assert_eq!(count2.0, 22, "seeding should be idempotent");
 
         // A new database starts with NO talkgroups. The BrandMeister list used
         // to be compiled in and seeded here; it is downloaded on request now,
