@@ -82,6 +82,10 @@ impl RadioDriver for KenwoodThd72 {
         "Kenwood TH-D72"
     }
 
+    fn hardware_verified(&self) -> bool {
+        true
+    }
+
     /// The rate the radio answers `ID` on. The clone itself runs at
     /// [`protocol::BAUD_CLONE`] — `0M PROGRAM` is acknowledged at this speed and
     /// the port is re-rated immediately afterwards, so the two are not

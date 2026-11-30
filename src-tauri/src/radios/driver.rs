@@ -103,6 +103,18 @@ pub(crate) trait RadioDriver: Send + Sync {
     /// Human-readable label for logs and error messages.
     fn display_name(&self) -> &'static str;
 
+    /// Whether this driver has been proven on a real radio: the hardware
+    /// ladder climbed through a write and a read-back. `false` marks a driver
+    /// built from research alone (a CHIRP port, a published format), which the
+    /// app labels "Experimental" and warns about before any write.
+    ///
+    /// Deliberately has no default, so every new driver has to answer it. It
+    /// flips to `true` only when someone runs the ladder on the radio — never
+    /// because a test, a CHIRP comparison or a second tool agreed. The README's
+    /// Supported radios table states the same thing, and `wiring.rs` holds the
+    /// two together.
+    fn hardware_verified(&self) -> bool;
+
     /// Serial baud rate for the handshake and bulk transfer.
     fn baud(&self) -> u32;
 
@@ -798,6 +810,9 @@ pub struct DriverCapabilities {
     /// [`CodeplugExporter::as_card_settings_writer`]: the profile's settings
     /// can be written into the radio's own card file without its memories.
     pub write_card_settings: bool,
+    /// [`RadioDriver::hardware_verified`]: `false` puts an "Experimental" notice
+    /// above every write button for this radio.
+    pub hardware_verified: bool,
 }
 
 impl DriverCapabilities {
@@ -835,6 +850,7 @@ impl DriverCapabilities {
             write_card_settings: driver
                 .as_codeplug_exporter()
                 .is_some_and(|e| e.as_card_settings_writer().is_some()),
+            hardware_verified: driver.hardware_verified(),
         }
     }
 }

@@ -15,6 +15,7 @@ import clsx from "clsx";
 import { toast } from "sonner";
 import { api, withToast } from "../../lib/api";
 import { OperatorStepBox } from "../OperatorStepBox";
+import { ExperimentalBadge, ExperimentalWriteNotice } from "../Verification";
 import {
   mediaWriteForFormat,
   useDriverCapabilities,
@@ -1076,6 +1077,7 @@ export function ProfileEditor({
             <Badge className="bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300">
               {model?.display_name ?? "Unknown model"}
             </Badge>
+            <ExperimentalBadge driverKey={model?.driver_key} />
             {model && <span>{modelModes(model).join(" · ")}</span>}
           </div>
         </div>
@@ -1117,6 +1119,10 @@ export function ProfileEditor({
           <Capabilities model={model} />
         ) : (
           <div className="max-w-2xl space-y-5">
+            {/* An experimental radio: said above the read/write bars and the
+                card write, before any of their buttons. Draws nothing for a
+                hardware-verified radio. */}
+            <ExperimentalWriteNotice driverKey={model.driver_key} />
             {/* Read-from-radio is offered when the DRIVER says it can read
                 settings (3.7), not when the model name is on a list — a new
                 radio picks this up the moment it implements SettingsReader. */}

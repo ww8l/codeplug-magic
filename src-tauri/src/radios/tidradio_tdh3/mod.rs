@@ -104,6 +104,10 @@ impl RadioDriver for TidradioTdh3 {
         "TIDRADIO TD-H3"
     }
 
+    fn hardware_verified(&self) -> bool {
+        true
+    }
+
     fn baud(&self) -> u32 {
         BAUD
     }

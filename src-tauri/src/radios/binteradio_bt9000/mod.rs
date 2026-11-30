@@ -853,6 +853,10 @@ impl RadioDriver for BinteradioBt9000 {
         "Binteradio BT-9000"
     }
 
+    fn hardware_verified(&self) -> bool {
+        true
+    }
+
     fn baud(&self) -> u32 {
         BAUD
     }

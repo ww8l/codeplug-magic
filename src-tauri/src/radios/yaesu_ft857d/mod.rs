@@ -52,6 +52,10 @@ impl RadioDriver for YaesuFt857d {
         "Yaesu FT-857D / FT-897"
     }
 
+    fn hardware_verified(&self) -> bool {
+        true
+    }
+
     fn baud(&self) -> u32 {
         protocol::BAUD
     }

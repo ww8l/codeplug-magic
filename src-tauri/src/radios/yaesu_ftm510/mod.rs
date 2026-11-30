@@ -81,6 +81,10 @@ impl RadioDriver for YaesuFtm510 {
         "Yaesu FTM-510DR"
     }
 
+    fn hardware_verified(&self) -> bool {
+        true
+    }
+
     /// Unused: nothing here opens a port. ADMS-18 also reaches the radio over
     /// an SCU-20 cable, but the card needs no cable and no driver.
     fn baud(&self) -> u32 {

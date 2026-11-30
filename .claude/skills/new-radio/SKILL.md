@@ -271,6 +271,39 @@ Verify in dev, commit, push. No PR — releases batch the accumulated branches.
 Update `PROJECT_STATE.md` with where things stand and what is still open, and
 record anything that would otherwise have to be re-taught next session.
 
+## 9. A radio nobody here owns — the experimental track
+
+Tim, 2026-11-29: there are two classes of radio support, **Hardware verified**
+and **Experimental** (the name Tim chose over "unverified"). An experimental driver is built from research and CHIRP's driver
+(GPLv3, so it can be ported into this GPL-3.0-only codebase; credit CHIRP in
+the file header) with no radio on the desk. It ships with
+`RadioDriver::hardware_verified()` returning `false` and the README's
+Verified cell reading `Experimental (CHIRP-based)`. `wiring.rs` fails CI if
+those two disagree. The app then labels the model and puts a notice above
+every write button, and shows the approved "Experimental radio" popup
+(`src/components/Verification.tsx`) once per model at first profile open and
+once before the first program. Tim wants **high confidence it works** anyway, so steps
+1–6 still apply, with these substitutions:
+
+- **Pick the radio by transport risk.** The ranked list lives in one GitHub
+  tracking issue; open a radio's own `new-radio` issue only when work starts.
+  - SD-card or file-based radios first: there's no cable conversation to get wrong.
+  - Then families whose protocol is already hardware-proven here (the UV-5R/BT-9000 clone protocol, Icom clone, Kenwood MU).
+  - A novel serial protocol comes last. The handshake and its timing are the one thing only a radio can prove.
+- **Step 1, triage:** read the CHIRP driver and its issue tracker for known bugs and firmware variants. Get a second independent source wherever one exists: the manual, the vendor CPS, qdmr, hamlib, OpenGD77. CHIRP's maps have been wrong before (the FT-857), so CHIRP alone is one source, not proof.
+- **Step 2, the anchor:** CHIRP's `tests/images/*.img` are radio-authored, and so are files the vendor CPS saves in the VM. Decode every one sensibly.
+- **Step 3, two oracles:**
+  - CHIRP itself, run headless. Decode the same images and encode the same channel lists, and require our image to match CHIRP's byte for byte. This proves the port, not the map.
+  - The vendor CPS. It must open our image and show the same channels. This is the check that can catch CHIRP being wrong.
+- **Step 5, settings:** measure with the vendor CPS in the VM, which needs no radio (the FTM-300's were). Where no CPS exists, take only what CHIRP exposes plus anything the manual's default table anchors. Never infer an offset by analogy.
+- **Transport:** test the session logic against a mock radio that serves a test image and records the writes. Write down that this proves the port matches CHIRP, not the radio.
+- **Safeguards built in:**
+  - require a backup read before the first write
+  - refuse an identify string that isn't on the known list
+  - read back and compare after every write
+- **Step 7 is skipped. Say so,** in the commit and in the README notes.
+- **Promotion to `true`** happens only when someone (Tim, a friend or a user who opens an issue) runs the ladder through at least a write plus read-back on a real radio. Name who ran it in the commit. Never flip it because tests, CHIRP or a second tool agreed.
+
 ---
 
 ## Worked examples

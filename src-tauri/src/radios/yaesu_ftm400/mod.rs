@@ -71,6 +71,10 @@ impl RadioDriver for YaesuFtm400 {
         "Yaesu FTM-400DR / XDR"
     }
 
+    fn hardware_verified(&self) -> bool {
+        true
+    }
+
     /// Unused: nothing here opens a port. ADMS-7 also reaches the radio over
     /// a cable, but the card needs no cable and no driver.
     fn baud(&self) -> u32 {

@@ -55,6 +55,10 @@ impl RadioDriver for YaesuFtm300 {
         "Yaesu FTM-300DR"
     }
 
+    fn hardware_verified(&self) -> bool {
+        true
+    }
+
     /// Unused: nothing here opens a port. CHIRP's figure for the radio's DATA
     /// jack clone is quoted so the number is not invented.
     fn baud(&self) -> u32 {

@@ -1309,34 +1309,52 @@
  },
  {
   "key": "cw-memory-1",
-  "label": "CW Memory 1 [04-07]",
+  "label": "CW Memory 1 Type [04-07]",
   "type": "select",
   "options": [
    "Text",
    "Message"
   ]
+ },
+ {
+  "key": "keyer-memory-1",
+  "label": "CW Memory 1 Text (KM1)",
+  "type": "text",
+  "max_length": 49
  },
  {
   "key": "cw-memory-2",
-  "label": "CW Memory 2 [04-08]",
+  "label": "CW Memory 2 Type [04-08]",
   "type": "select",
   "options": [
    "Text",
    "Message"
   ]
+ },
+ {
+  "key": "keyer-memory-2",
+  "label": "CW Memory 2 Text (KM2)",
+  "type": "text",
+  "max_length": 49
  },
  {
   "key": "cw-memory-3",
-  "label": "CW Memory 3 [04-09]",
+  "label": "CW Memory 3 Type [04-09]",
   "type": "select",
   "options": [
    "Text",
    "Message"
   ]
+ },
+ {
+  "key": "keyer-memory-3",
+  "label": "CW Memory 3 Text (KM3)",
+  "type": "text",
+  "max_length": 49
  },
  {
   "key": "cw-memory-4",
-  "label": "CW Memory 4 [04-10]",
+  "label": "CW Memory 4 Type [04-10]",
   "type": "select",
   "options": [
    "Text",
@@ -1344,13 +1362,25 @@
   ]
  },
  {
+  "key": "keyer-memory-4",
+  "label": "CW Memory 4 Text (KM4)",
+  "type": "text",
+  "max_length": 49
+ },
+ {
   "key": "cw-memory-5",
-  "label": "CW Memory 5 [04-11]",
+  "label": "CW Memory 5 Type [04-11]",
   "type": "select",
   "options": [
    "Text",
    "Message"
   ]
+ },
+ {
+  "key": "keyer-memory-5",
+  "label": "CW Memory 5 Text (KM5)",
+  "type": "text",
+  "max_length": 49
  },
  {
   "key": "section-general-0501",
@@ -8375,41 +8405,5 @@
   "key": "emergency-freq",
   "label": "Emergency Frequency (Alaska 5167.5 kHz) [16-23]",
   "type": "boolean"
- },
- {
-  "key": "section-keyer-memories",
-  "label": "Keyer Memories (KM)",
-  "type": "section",
-  "group": "Transmit & Receive"
- },
- {
-  "key": "keyer-memory-1",
-  "label": "Keyer Memory 1",
-  "type": "text",
-  "max_length": 49
- },
- {
-  "key": "keyer-memory-2",
-  "label": "Keyer Memory 2",
-  "type": "text",
-  "max_length": 49
- },
- {
-  "key": "keyer-memory-3",
-  "label": "Keyer Memory 3",
-  "type": "text",
-  "max_length": 49
- },
- {
-  "key": "keyer-memory-4",
-  "label": "Keyer Memory 4",
-  "type": "text",
-  "max_length": 49
- },
- {
-  "key": "keyer-memory-5",
-  "label": "Keyer Memory 5",
-  "type": "text",
-  "max_length": 49
  }
 ]

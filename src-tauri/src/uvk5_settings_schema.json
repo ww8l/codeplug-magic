@@ -1,0 +1,610 @@
+[
+ {
+  "key": "section-transmit-and-receive",
+  "label": "Transmit & Receive",
+  "type": "section",
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "squelch",
+  "label": "Squelch [1 SQL]",
+  "type": "integer",
+  "min": 0,
+  "max": 9
+ },
+ {
+  "key": "tot",
+  "label": "TX Timeout [TOT]",
+  "type": "select",
+  "options": [
+   "OFF",
+   "1 min",
+   "2 min",
+   "3 min",
+   "4 min",
+   "5 min",
+   "6 min",
+   "7 min",
+   "8 min",
+   "9 min",
+   "10 min"
+  ]
+ },
+ {
+  "key": "vox",
+  "label": "VOX [VOX]",
+  "type": "select",
+  "options": [
+   "OFF",
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9",
+   "10"
+  ]
+ },
+ {
+  "key": "mic-gain",
+  "label": "Mic Gain [MIC]",
+  "type": "integer",
+  "min": 0,
+  "max": 4
+ },
+ {
+  "key": "cross-band",
+  "label": "Cross-Band TX [WX]",
+  "type": "select",
+  "options": [
+   "OFF",
+   "CHAN A",
+   "CHAN B"
+  ]
+ },
+ {
+  "key": "dual-watch",
+  "label": "Dual Watch [TDR]",
+  "type": "select",
+  "options": [
+   "OFF",
+   "CHAN A",
+   "CHAN B"
+  ]
+ },
+ {
+  "key": "ste",
+  "label": "Squelch Tail Elimination [STE]",
+  "type": "boolean"
+ },
+ {
+  "key": "rp-ste",
+  "label": "Repeater Tail Elimination [RP-STE]",
+  "type": "select",
+  "options": [
+   "OFF",
+   "100 ms",
+   "200 ms",
+   "300 ms",
+   "400 ms",
+   "500 ms",
+   "600 ms",
+   "700 ms",
+   "800 ms",
+   "900 ms",
+   "1000 ms"
+  ]
+ },
+ {
+  "key": "section-general",
+  "label": "General",
+  "type": "section",
+  "group": "General"
+ },
+ {
+  "key": "battery-save",
+  "label": "Battery Save [SAVE]",
+  "type": "select",
+  "options": [
+   "OFF",
+   "1:1",
+   "1:2",
+   "1:3",
+   "1:4"
+  ]
+ },
+ {
+  "key": "alarm-mode",
+  "label": "Alarm Mode [AL-MOD]",
+  "type": "select",
+  "options": [
+   "SITE",
+   "TONE"
+  ]
+ },
+ {
+  "key": "section-display",
+  "label": "Display",
+  "type": "section",
+  "group": "Display"
+ },
+ {
+  "key": "channel-display",
+  "label": "Channel Display [MDF]",
+  "type": "select",
+  "options": [
+   "FREQ",
+   "CHAN",
+   "NAME"
+  ]
+ },
+ {
+  "key": "backlight",
+  "label": "Backlight [ABR]",
+  "type": "select",
+  "options": [
+   "OFF",
+   "1",
+   "2",
+   "3",
+   "4",
+   "5"
+  ]
+ },
+ {
+  "key": "power-on-display",
+  "label": "Power-On Display [PONMSG]",
+  "type": "select",
+  "options": [
+   "FULL",
+   "MSG",
+   "VOL"
+  ]
+ },
+ {
+  "key": "power-on-message-1",
+  "label": "Power-On Message 1",
+  "type": "text",
+  "max_length": 12
+ },
+ {
+  "key": "power-on-message-2",
+  "label": "Power-On Message 2",
+  "type": "text",
+  "max_length": 12
+ },
+ {
+  "key": "section-sounds",
+  "label": "Sounds",
+  "type": "section",
+  "group": "Sounds"
+ },
+ {
+  "key": "beep",
+  "label": "Key Beep [BEEP]",
+  "type": "boolean"
+ },
+ {
+  "key": "voice",
+  "label": "Voice Prompt [VOICE]",
+  "type": "select",
+  "options": [
+   "OFF",
+   "Chinese",
+   "English"
+  ]
+ },
+ {
+  "key": "roger",
+  "label": "Roger Beep [ROGER]",
+  "type": "select",
+  "options": [
+   "OFF",
+   "ROGER",
+   "MDC"
+  ]
+ },
+ {
+  "key": "section-memory-and-vfo",
+  "label": "Memory & VFO",
+  "type": "section",
+  "group": "Memory & VFO"
+ },
+ {
+  "key": "one-key-call",
+  "label": "One-Key Call Memory [1-CALL]",
+  "type": "integer",
+  "min": 1,
+  "max": 200
+ },
+ {
+  "key": "vfo-mode-allowed",
+  "label": "VFO Mode Allowed",
+  "type": "boolean"
+ },
+ {
+  "key": "section-scan",
+  "label": "Scan",
+  "type": "section",
+  "group": "Scan"
+ },
+ {
+  "key": "scan-resume",
+  "label": "Scan Resume [SC-REV]",
+  "type": "select",
+  "options": [
+   "TO",
+   "CO",
+   "SE"
+  ]
+ },
+ {
+  "key": "noaa-auto-scan",
+  "label": "NOAA Auto Scan [NOAA_S]",
+  "type": "boolean"
+ },
+ {
+  "key": "scan-list",
+  "label": "Default Scan List [S-LIST]",
+  "type": "select",
+  "options": [
+   "LIST1",
+   "LIST2"
+  ]
+ },
+ {
+  "key": "scan-list-1-priority",
+  "label": "List 1 Priority Scan [SLIST1]",
+  "type": "boolean"
+ },
+ {
+  "key": "scan-list-1-priority-1",
+  "label": "List 1 Priority Memory 1",
+  "type": "integer",
+  "min": 1,
+  "max": 200
+ },
+ {
+  "key": "scan-list-1-priority-2",
+  "label": "List 1 Priority Memory 2",
+  "type": "integer",
+  "min": 1,
+  "max": 200
+ },
+ {
+  "key": "scan-list-2-priority",
+  "label": "List 2 Priority Scan [SLIST2]",
+  "type": "boolean"
+ },
+ {
+  "key": "scan-list-2-priority-1",
+  "label": "List 2 Priority Memory 1",
+  "type": "integer",
+  "min": 1,
+  "max": 200
+ },
+ {
+  "key": "scan-list-2-priority-2",
+  "label": "List 2 Priority Memory 2",
+  "type": "integer",
+  "min": 1,
+  "max": 200
+ },
+ {
+  "key": "section-keys",
+  "label": "Keys",
+  "type": "section",
+  "group": "Keys"
+ },
+ {
+  "key": "auto-keypad-lock",
+  "label": "Auto Keypad Lock [AUTOLK]",
+  "type": "boolean"
+ },
+ {
+  "key": "side-key-1-short",
+  "label": "Side Key 1 Short Press",
+  "type": "select",
+  "options": [
+   "None",
+   "Flashlight",
+   "Power select",
+   "Monitor",
+   "Scan",
+   "VOX",
+   "Alarm",
+   "FM radio",
+   "1750 Hz tone"
+  ]
+ },
+ {
+  "key": "side-key-1-long",
+  "label": "Side Key 1 Long Press",
+  "type": "select",
+  "options": [
+   "None",
+   "Flashlight",
+   "Power select",
+   "Monitor",
+   "Scan",
+   "VOX",
+   "Alarm",
+   "FM radio",
+   "1750 Hz tone"
+  ]
+ },
+ {
+  "key": "side-key-2-short",
+  "label": "Side Key 2 Short Press",
+  "type": "select",
+  "options": [
+   "None",
+   "Flashlight",
+   "Power select",
+   "Monitor",
+   "Scan",
+   "VOX",
+   "Alarm",
+   "FM radio",
+   "1750 Hz tone"
+  ]
+ },
+ {
+  "key": "side-key-2-long",
+  "label": "Side Key 2 Long Press",
+  "type": "select",
+  "options": [
+   "None",
+   "Flashlight",
+   "Power select",
+   "Monitor",
+   "Scan",
+   "VOX",
+   "Alarm",
+   "FM radio",
+   "1750 Hz tone"
+  ]
+ },
+ {
+  "key": "section-dtmf",
+  "label": "DTMF",
+  "type": "section",
+  "group": "DTMF & Signaling"
+ },
+ {
+  "key": "dtmf-side-tone",
+  "label": "DTMF Side Tone [D-ST]",
+  "type": "boolean"
+ },
+ {
+  "key": "dtmf-separator",
+  "label": "DTMF Separator Code",
+  "type": "select",
+  "options": [
+   "A",
+   "B",
+   "C",
+   "D",
+   "*",
+   "#"
+  ]
+ },
+ {
+  "key": "dtmf-group-code",
+  "label": "DTMF Group Call Code",
+  "type": "select",
+  "options": [
+   "A",
+   "B",
+   "C",
+   "D",
+   "*",
+   "#"
+  ]
+ },
+ {
+  "key": "dtmf-decode-response",
+  "label": "DTMF Decode Response [D-RSP]",
+  "type": "select",
+  "options": [
+   "NULL",
+   "RING",
+   "REPLY",
+   "BOTH"
+  ]
+ },
+ {
+  "key": "dtmf-auto-reset",
+  "label": "DTMF Auto Reset (s) [D-HOLD]",
+  "type": "integer",
+  "min": 5,
+  "max": 60
+ },
+ {
+  "key": "dtmf-preload",
+  "label": "DTMF Preload (×10 ms) [D-PRE]",
+  "type": "integer",
+  "min": 3,
+  "max": 99
+ },
+ {
+  "key": "dtmf-first-code-persist",
+  "label": "DTMF First Code Persist (×10 ms)",
+  "type": "integer",
+  "min": 0,
+  "max": 100
+ },
+ {
+  "key": "dtmf-hash-persist",
+  "label": "DTMF # Persist (×10 ms)",
+  "type": "integer",
+  "min": 0,
+  "max": 100
+ },
+ {
+  "key": "dtmf-code-persist",
+  "label": "DTMF Code Persist (×10 ms)",
+  "type": "integer",
+  "min": 0,
+  "max": 100
+ },
+ {
+  "key": "dtmf-code-interval",
+  "label": "DTMF Code Interval (×10 ms)",
+  "type": "integer",
+  "min": 0,
+  "max": 100
+ },
+ {
+  "key": "dtmf-permit-remote-kill",
+  "label": "Permit Remote Kill",
+  "type": "boolean"
+ },
+ {
+  "key": "dtmf-id",
+  "label": "DTMF ID (ANI) [ANI-ID]",
+  "type": "text",
+  "max_length": 3
+ },
+ {
+  "key": "dtmf-up-code",
+  "label": "DTMF Up Code [UPCODE]",
+  "type": "text",
+  "max_length": 15
+ },
+ {
+  "key": "dtmf-down-code",
+  "label": "DTMF Down Code [DWCODE]",
+  "type": "text",
+  "max_length": 15
+ },
+ {
+  "key": "section-fm-radio",
+  "label": "FM Radio",
+  "type": "section",
+  "group": "General"
+ },
+ {
+  "key": "fm-preset-1",
+  "label": "FM Preset 1 (MHz)",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "fm-preset-2",
+  "label": "FM Preset 2 (MHz)",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "fm-preset-3",
+  "label": "FM Preset 3 (MHz)",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "fm-preset-4",
+  "label": "FM Preset 4 (MHz)",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "fm-preset-5",
+  "label": "FM Preset 5 (MHz)",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "fm-preset-6",
+  "label": "FM Preset 6 (MHz)",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "fm-preset-7",
+  "label": "FM Preset 7 (MHz)",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "fm-preset-8",
+  "label": "FM Preset 8 (MHz)",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "fm-preset-9",
+  "label": "FM Preset 9 (MHz)",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "fm-preset-10",
+  "label": "FM Preset 10 (MHz)",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "fm-preset-11",
+  "label": "FM Preset 11 (MHz)",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "fm-preset-12",
+  "label": "FM Preset 12 (MHz)",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "fm-preset-13",
+  "label": "FM Preset 13 (MHz)",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "fm-preset-14",
+  "label": "FM Preset 14 (MHz)",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "fm-preset-15",
+  "label": "FM Preset 15 (MHz)",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "fm-preset-16",
+  "label": "FM Preset 16 (MHz)",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "fm-preset-17",
+  "label": "FM Preset 17 (MHz)",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "fm-preset-18",
+  "label": "FM Preset 18 (MHz)",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "fm-preset-19",
+  "label": "FM Preset 19 (MHz)",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "fm-preset-20",
+  "label": "FM Preset 20 (MHz)",
+  "type": "text",
+  "max_length": 5
+ }
+]

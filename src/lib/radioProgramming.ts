@@ -319,36 +319,56 @@ const capsCache = new Map<string, DriverCapabilities>();
 export function useDriverCapabilities(
   driverKey: string | null,
 ): DriverCapabilities | null {
-  const [caps, setCaps] = useState<DriverCapabilities | null>(() =>
-    driverKey ? (capsCache.get(driverKey) ?? null) : null,
+  return useDriverCapabilitiesState(driverKey).caps;
+}
+
+/**
+ * `useDriverCapabilities` plus whether the answer is still on its way.
+ * `loading` is true only while a fetch for a real driver key is in flight; a
+ * failed fetch ends it with `caps: null`, so a caller gating on `loading`
+ * never waits forever.
+ */
+export function useDriverCapabilitiesState(driverKey: string | null): {
+  caps: DriverCapabilities | null;
+  loading: boolean;
+} {
+  const cachedNow = driverKey ? (capsCache.get(driverKey) ?? null) : null;
+  const [state, setState] = useState<{ key: string | null; caps: DriverCapabilities | null; done: boolean }>(
+    () => ({ key: driverKey, caps: cachedNow, done: !driverKey || cachedNow !== null }),
   );
 
   useEffect(() => {
     if (!driverKey) {
-      setCaps(null);
+      setState({ key: null, caps: null, done: true });
       return;
     }
     const cached = capsCache.get(driverKey);
     if (cached) {
-      setCaps(cached);
+      setState({ key: driverKey, caps: cached, done: true });
       return;
     }
+    setState({ key: driverKey, caps: null, done: false });
     let live = true;
     api
       .driverCapabilities(driverKey)
       .then((c) => {
         capsCache.set(driverKey, c);
-        if (live) setCaps(c);
+        if (live) setState({ key: driverKey, caps: c, done: true });
       })
       // A missing driver is not an error the user can act on here — the
       // dialog's own actions report it when they are actually invoked.
       .catch(() => {
-        if (live) setCaps(null);
+        if (live) setState({ key: driverKey, caps: null, done: true });
       });
     return () => {
       live = false;
     };
   }, [driverKey]);
 
-  return caps;
+  // Until the effect catches up with a new key, answer from the cache or say
+  // "loading" — never the previous key's capabilities.
+  if (state.key !== driverKey) {
+    return { caps: cachedNow, loading: !!driverKey && cachedNow === null };
+  }
+  return { caps: state.caps, loading: !state.done };
 }
