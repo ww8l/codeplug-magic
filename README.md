@@ -41,6 +41,7 @@ including programming several different radios from the same codeplug.
 | **TYT MD-380** | ✓ | DMR + Analog | UHF (400–480 MHz) | Direct USB — read, write | 1000 channels in zones of 16, talkgroup contacts and scan lists. No serial port and, on macOS, no driver: the radio itself is the USB device. On Windows it uses the driver TYT's CPS installs |
 | **Yaesu FT-857D / FT-897** | ✓ | Analog FM/AM/SSB/CW | HF / 6 m / 2 m / 70 cm TX, 0.1–56 / 76–108 / 118–164 / 420–470 MHz RX | Data cable to the CAT/LINEAR jack — read, write, settings | 200 memories, including USB, LSB, CW and AM channels; 46 menu settings, from mic gains and per-band RF power to the CW keyer, DSP, programmable keys and beacon texts. The clone is started from the radio's own front panel, and the app tells you when to press SEND and RCV. Measured on an FT-897; the FT-857D shares its protocol and memory map |
 | **Yaesu FT-891** | ✓ | Analog FM/AM/SSB/CW | HF / 6 m TX, 0.03–56 MHz RX | Direct USB — read, write, settings | 99 memories with 12-character tags, including USB, LSB, CW, AM and FM repeater channels with their CTCSS or DCS tones; 151 of the radio's 159 menu settings, from AGC, DSP filters and the mic EQ to per-band RF power, the CW keyer, PTT and tuner selects and the repeater offsets, plus the five CW keyer memory texts. Programmed live over the radio's own CAT commands, so a backup is a record of the radio's own answers. The CAT link's own menus and the frequency calibration are left to the radio's front panel. The radio cannot erase a memory over CAT: slots the codeplug leaves empty are named for you to delete on the radio |
+| **Quansheng UV-K5** | ✓ | Analog FM/NFM/AM | 2 m / 70 cm TX, 50–76 / 108–600 MHz RX | Programming cable — read, write, settings | 200 memories with 10-character names; all 30 global menu settings plus the side-key actions, power-on message, DTMF setup, scan-list priorities and FM broadcast presets. Stock firmware only (2.01.x): a radio running egzumer or other custom firmware is refused, for backups as well as writes, because its memory layout differs and a backup taken under it would not restore safely onto stock. The radio's calibration is never written |
 | **Binteradio BT-9000** | ✓ | Analog FM/NFM | 18–64 / 136–174 / 200–260 / 400–520 MHz TX, 18–520 MHz RX | Direct USB — read, write, settings | 960 channels in 15 fixed zones; 42 menu settings. Also sold as the Radtel RT-950 Pro, Bajeton BJ-9000 and Tenway TP-900 Pro — the radio reports itself as `RT-950` |
 
 **Verified** ✓ means the radio's support is hardware verified: programmed on a real radio, then
@@ -84,7 +85,6 @@ settings together, then verify on the actual radio before shipping.
 |-------|-------|-------|
 | **Icom IC-9100** | HF / VHF / UHF base | [#45](https://github.com/ww8l/codeplug-magic/issues/45) |
 | **Icom IC-7610** | HF / 6 m SDR base | [#46](https://github.com/ww8l/codeplug-magic/issues/46) |
-| **Quansheng UV-K5** | Analog handheld | [#44](https://github.com/ww8l/codeplug-magic/issues/44) |
 
 Adding a radio takes hardware to verify against, so the order these land in follows what's on the
 bench. If you own one of these and want to help measure or test it, say so on its issue — see
@@ -103,7 +103,8 @@ bench. If you own one of these and want to help measure or test it, say so on it
   D578UV and D868UV; TYT MD-380 with patched firmware).
 - **Direct radio programming** over USB or a programming cable (Baofeng UV-5R, TIDRADIO TD-H3,
   AnyTone D890UV, D578UV and D868UV, Binteradio BT-9000, Icom ID-5100, Kenwood TH-D72 and TM-D710,
-  TYT MD-380, Yaesu FT-857D / FT-897 and FT-891) with backup, write, and read-back verify.
+  Quansheng UV-K5, TYT MD-380, Yaesu FT-857D / FT-897 and FT-891) with backup, write, and
+  read-back verify.
 - **microSD programming** for radios that take a card instead of a cable (Yaesu FT5D, FTM-300DR,
   FTM-400 and FTM-510DR, Icom ID-51 Plus and ID-52, Kenwood TH-D75), patching the radio's own
   backup/settings file so its menus and memories come back together.

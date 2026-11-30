@@ -54,6 +54,7 @@ pub(crate) mod kenwood_tmd710;
 mod kenwood_tmd710_probe;
 pub(crate) mod operator;
 pub(crate) mod port_lock;
+pub(crate) mod quansheng_uvk5;
 pub(crate) mod registry;
 pub(crate) mod settings_bounds;
 pub(crate) mod tidradio_tdh3;
