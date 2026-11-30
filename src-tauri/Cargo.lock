@@ -6323,7 +6323,7 @@ dependencies = [
 
 [[package]]
 name = "ww8l-codeplug-magic"
-version = "26.11.28"
+version = "26.11.29"
 dependencies = [
  "chrono",
  "csv",
