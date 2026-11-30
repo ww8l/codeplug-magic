@@ -330,13 +330,18 @@ mod tests {
     fn the_table_and_the_schema_describe_the_same_fields() {
         let schema: Vec<Value> =
             serde_json::from_str(include_str!("../../ft891_settings_schema.json")).unwrap();
-        let fields: Vec<&Value> = schema.iter().filter(|f| f["type"] != "section").collect();
-        assert_eq!(fields.len(), FIELDS.len() + 5, "151 menus + 5 keyer texts");
+        let all: Vec<&Value> = schema.iter().filter(|f| f["type"] != "section").collect();
+        assert_eq!(all.len(), FIELDS.len() + 5, "151 menus + 5 keyer texts");
+        // Each keyer text sits directly under its 04-07…04-11 TEXT/MESSAGE menu:
+        // a separate section at the bottom of the tab read as "no text at all".
         for n in 1..=5u8 {
-            let k = &fields[FIELDS.len() + n as usize - 1];
+            let at = all.iter().position(|f| f["key"] == format!("cw-memory-{n}").as_str()).unwrap();
+            let k = all[at + 1];
             assert_eq!((k["key"].as_str(), k["type"].as_str()), (Some(keyer_key(n).as_str()), Some("text")));
             assert_eq!(k["max_length"].as_u64(), Some(KEYER_LEN as u64));
         }
+        let fields: Vec<&Value> =
+            all.into_iter().filter(|f| !f["key"].as_str().unwrap().starts_with("keyer-memory-")).collect();
         for (s, f) in fields.iter().zip(FIELDS.iter()) {
             assert_eq!(s["key"], f.key);
             match f.kind {
