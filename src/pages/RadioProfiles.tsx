@@ -7,6 +7,11 @@ import { PageHeader, Button, Spinner, EmptyState } from "../components/ui";
 import { HandheldRadio } from "../components/icons/HandheldRadio";
 import { NewProfileModal } from "../components/profiles/NewProfileModal";
 import { ProfileEditor } from "../components/profiles/ProfileEditor";
+import {
+  ExperimentalBadge,
+  ExperimentalRadioDialog,
+  useExperimentalAck,
+} from "../components/Verification";
 
 export function RadioProfiles() {
   const [profiles, setProfiles] = useState<RadioProfile[]>([]);
@@ -43,6 +48,10 @@ export function RadioProfiles() {
   }, [models]);
 
   const selected = profiles.find((p) => p.id === selectedId) ?? null;
+  const selectedModel = selected ? modelById.get(selected.radio_model_id) : undefined;
+  // An Experimental radio gets the approved warning popup the first time one
+  // of its profiles is opened; the editor waits behind it.
+  const profileAck = useExperimentalAck(selectedModel, "profile");
 
   const onCreated = (profile: RadioProfile) => {
     setProfiles((prev) =>
@@ -121,8 +130,9 @@ export function RadioProfiles() {
                   <div className="truncate text-xs font-medium text-slate-800 dark:text-slate-100">
                     {p.display_name}
                   </div>
-                  <div className="truncate text-[11px] text-slate-400">
-                    {m?.display_name ?? "Unknown model"}
+                  <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                    <span className="truncate">{m?.display_name ?? "Unknown model"}</span>
+                    <ExperimentalBadge driverKey={m?.driver_key} />
                   </div>
                 </button>
               );
@@ -131,7 +141,7 @@ export function RadioProfiles() {
 
           {/* Editor */}
           <div className="min-w-0 flex-1">
-            {selected && (
+            {selected && profileAck.ready && !profileAck.needed && (
               <ProfileEditor
                 key={selected.id}
                 profile={selected}
@@ -143,6 +153,13 @@ export function RadioProfiles() {
           </div>
         </div>
       )}
+
+      <ExperimentalRadioDialog
+        open={profileAck.needed}
+        model={selectedModel}
+        onCancel={() => setSelectedId(null)}
+        onContinue={profileAck.acknowledge}
+      />
 
       <NewProfileModal
         open={newOpen}

@@ -8,18 +8,23 @@ import { fmtFreq } from "../../lib/constants";
 import { Modal } from "../overlays";
 import { Button, Spinner, Badge } from "../ui";
 import { mediaWriteForFormat } from "../../lib/radioProgramming";
+import { ExperimentalWriteNotice } from "../Verification";
 
 export function ExportDialog({
   open,
   onClose,
   codeplugId,
   codeplugName,
+  driverKey,
   onExported,
 }: {
   open: boolean;
   onClose: () => void;
   codeplugId: number;
   codeplugName: string;
+  /// The profile's radio driver, for the "Experimental radio" notice: what this
+  /// dialog writes ends up on the radio, card file or not.
+  driverKey: string | null | undefined;
   onExported: () => void;
 }) {
   const [preview, setPreview] = useState<ExportPreview | null>(null);
@@ -229,6 +234,7 @@ export function ExportDialog({
           </>
         ) : null}
 
+        <ExperimentalWriteNotice driverKey={driverKey} className="mx-4 mb-3" />
         <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-4 py-3 dark:border-slate-700">
           <Button variant="ghost" onClick={onClose}>
             Cancel

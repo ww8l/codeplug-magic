@@ -284,6 +284,10 @@ impl RadioDriver for KenwoodTmD710 {
         "Kenwood TM-D710"
     }
 
+    fn hardware_verified(&self) -> bool {
+        true
+    }
+
     fn baud(&self) -> u32 {
         BAUD
     }

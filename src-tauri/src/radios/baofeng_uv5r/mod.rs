@@ -136,6 +136,10 @@ impl RadioDriver for BaofengUv5r {
         "Baofeng UV-5R"
     }
 
+    fn hardware_verified(&self) -> bool {
+        true
+    }
+
     fn baud(&self) -> u32 {
         BAUD
     }

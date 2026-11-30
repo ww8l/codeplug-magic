@@ -123,6 +123,10 @@ impl RadioDriver for IcomId51 {
         "Icom ID-51 Plus"
     }
 
+    fn hardware_verified(&self) -> bool {
+        true
+    }
+
     /// Unused: there is no cable session. The family's CI-V default is quoted
     /// so the number is not invented.
     fn baud(&self) -> u32 {

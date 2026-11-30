@@ -215,6 +215,10 @@ export interface DriverCapabilities {
   /// The card file takes the profile's settings on their own (the card
   /// radios' counterpart of `write_settings`).
   write_card_settings: boolean;
+  /// Proven on a real radio (the hardware ladder through a write and a
+  /// read-back). False = built from research alone, e.g. a CHIRP port: the UI
+  /// labels it "Experimental" and warns above every write button.
+  hardware_verified: boolean;
 }
 
 // One field definition inside non_channel_settings_schema (JSON).

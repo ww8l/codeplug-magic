@@ -6,6 +6,7 @@ import type { RadioModel, RadioProfile } from "../../lib/types";
 import { modelBands, modelModes } from "../../lib/profiles";
 import { Modal } from "../overlays";
 import { Button, TextInput, Badge } from "../ui";
+import { ExperimentalBadge } from "../Verification";
 
 export function NewProfileModal({
   open,
@@ -104,6 +105,7 @@ export function NewProfileModal({
                   <div className="flex items-center gap-1.5 text-xs font-medium text-slate-800 dark:text-slate-100">
                     <Radio size={13} className="shrink-0 text-slate-400" />
                     {m.display_name}
+                    <ExperimentalBadge driverKey={m.driver_key} />
                   </div>
                   <div className="mt-1 flex flex-wrap gap-1">
                     {modelBands(m).map((b) => (

@@ -41,6 +41,7 @@ import {
 import { NewCodeplugModal } from "../components/codeplugs/NewCodeplugModal";
 import { EditCodeplugModal } from "../components/codeplugs/EditCodeplugModal";
 import { ExportDialog } from "../components/codeplugs/ExportDialog";
+import { ExperimentalRadioDialog, useExperimentalAck } from "../components/Verification";
 import { programDialogFor } from "../components/codeplugs/programDialogs";
 import { AssignModal, type AssignItem } from "../components/codeplugs/AssignModal";
 import { ScanListAssignChannelsModal } from "../components/codeplugs/ScanListAssignChannelsModal";
@@ -256,6 +257,18 @@ export function CodeplugDetail() {
   const ProgramDialog = programDialogFor(model?.programming_ui ?? null);
   // The radio's one user memory group (the FTM-300's M-GRP), if it has one.
   const memoryGroup = memoryGroupFor(model ?? null);
+  // An Experimental radio gets the approved warning popup once per model
+  // before the first Program or Export (both end up on the radio).
+  const programAck = useExperimentalAck(model, "program");
+  const [ackFor, setAckFor] = useState<"program" | "export" | null>(null);
+  const openGated = (which: "program" | "export") => {
+    // Not until the capabilities say whether the popup is owed: the buttons
+    // are disabled meanwhile, and this is the backstop.
+    if (!programAck.ready) return;
+    if (programAck.needed) setAckFor(which);
+    else if (which === "program") setProgramOpen(true);
+    else setExportOpen(true);
+  };
   // Loaded only for a radio that has one. Re-read when the channel lists change:
   // the count is of members still in the codeplug.
   const listIdsKey = channelLists.map((l) => l.id).join(",");
@@ -421,16 +434,16 @@ export function CodeplugDetail() {
               <Trash2 size={14} />
             </Button>
             <Button
-              onClick={() => setExportOpen(true)}
-              disabled={profileId == null}
+              onClick={() => openGated("export")}
+              disabled={profileId == null || !programAck.ready}
               title={profileId == null ? "Assign a radio profile first" : undefined}
             >
               <Download size={14} /> Export
             </Button>
             <Button
               variant="primary"
-              onClick={() => setProgramOpen(true)}
-              disabled={profileId == null}
+              onClick={() => openGated("program")}
+              disabled={profileId == null || !programAck.ready}
               title={
                 profileId == null
                   ? "Assign a radio profile first"
@@ -668,11 +681,23 @@ export function CodeplugDetail() {
         codeplug={codeplug}
         onSaved={setCodeplug}
       />
+      <ExperimentalRadioDialog
+        open={ackFor != null}
+        model={model}
+        onCancel={() => setAckFor(null)}
+        onContinue={() => {
+          programAck.acknowledge();
+          if (ackFor === "program") setProgramOpen(true);
+          else setExportOpen(true);
+          setAckFor(null);
+        }}
+      />
       <ExportDialog
         open={exportOpen}
         onClose={() => setExportOpen(false)}
         codeplugId={codeplugId}
         codeplugName={codeplug.name}
+        driverKey={model?.driver_key}
         onExported={() =>
           api.getCodeplug(codeplugId).then(setCodeplug)
         }

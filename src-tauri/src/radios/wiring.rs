@@ -80,6 +80,15 @@ fn readme_tables(readme: &str) -> (String, String) {
     (supported, planned)
 }
 
+/// The trimmed Verified cell (the second column) of the Supported radios row
+/// whose first cell is `cell` (`**Name**`), or None if there is no such row.
+fn verified_cell<'a>(supported: &'a str, cell: &str) -> Option<&'a str> {
+    supported.lines().find_map(|row| {
+        let mut cells = row.split('|').skip(1).map(str::trim);
+        (cells.next()? == cell).then(|| cells.next()).flatten()
+    })
+}
+
 /// Every radio the app can actually program must be listed in the README's
 /// "Supported radios" table, and must NOT still be listed under "Planned".
 ///
@@ -116,6 +125,25 @@ fn every_seeded_radio_appears_in_the_readme() {
             !planned.contains(&cell),
             "{name} ships AND is still listed under Planned"
         );
+
+        // The Verified column must say what the driver says. A radio nobody has
+        // run the ladder on, shown with a ✓, tells an owner it is safe to write
+        // to on evidence that does not exist; a proven one shown as Experimental
+        // scares them off for nothing.
+        let verified_cell = verified_cell(&supported, &cell)
+            .unwrap_or_else(|| panic!("{name}'s README row has no Verified column"));
+        if d.hardware_verified() {
+            assert!(
+                verified_cell == "✓",
+                "{name} is hardware-verified but its README Verified cell is {verified_cell:?}, not ✓"
+            );
+        } else {
+            assert!(
+                verified_cell.starts_with("Experimental"),
+                "{name} is NOT hardware-verified but its README Verified cell is {verified_cell:?} \
+                 — it must say Experimental until someone runs the ladder on a real radio"
+            );
+        }
     }
     assert!(checked > 0, "no drivers found — this test would pass vacuously");
 

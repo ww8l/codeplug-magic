@@ -74,3 +74,10 @@ inherited from another model, a value read back from the tool that wrote it, and
 two samples that happen to agree are all unverified — each of those three has
 been wrong here. Say plainly which parts of a change were confirmed on hardware
 and which were not.
+
+Radios come in two classes (Tim, 2026-11-29): **Hardware verified** and
+**Experimental** — a driver built from research and CHIRP alone, for a radio
+nobody here owns. `RadioDriver::hardware_verified()` says which (it has no
+default), the README's Verified column must agree (`wiring.rs` enforces it), and
+the app labels experimental radios and warns before every write. The `new-radio`
+skill §9 is how an experimental driver is built and how it gets promoted.

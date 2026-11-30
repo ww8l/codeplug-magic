@@ -66,6 +66,10 @@ impl RadioDriver for IcomId5100 {
         "Icom ID-5100"
     }
 
+    fn hardware_verified(&self) -> bool {
+        true
+    }
+
     /// The rate the radio answers its ID query on. The clone itself switches
     /// to [`protocol::BAUD_CLONE`] mid-session.
     fn baud(&self) -> u32 {

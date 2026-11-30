@@ -114,6 +114,10 @@ impl RadioDriver for AnytoneAtd578uv {
         "AnyTone AT-D578UV"
     }
 
+    fn hardware_verified(&self) -> bool {
+        true
+    }
+
     fn baud(&self) -> u32 {
         BAUD
     }

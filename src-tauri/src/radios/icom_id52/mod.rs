@@ -145,6 +145,10 @@ impl RadioDriver for IcomId52 {
         "Icom ID-52"
     }
 
+    fn hardware_verified(&self) -> bool {
+        true
+    }
+
     /// Unused: this radio has no cable session to open. Icom's CI-V default for
     /// the family is quoted so the number is not invented, but nothing here
     /// opens a port.
@@ -204,6 +208,7 @@ mod tests {
                 usb_direct: false,
                 clears_unused_slots: true,
                 write_card_settings: true,
+                hardware_verified: true,
             }
         );
     }

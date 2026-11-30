@@ -75,6 +75,10 @@ impl RadioDriver for AnytoneAtd890uv {
         "AnyTone AT-D890UV"
     }
 
+    fn hardware_verified(&self) -> bool {
+        true
+    }
+
     fn baud(&self) -> u32 {
         BAUD
     }

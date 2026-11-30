@@ -55,6 +55,10 @@ impl RadioDriver for YaesuFt891 {
         "Yaesu FT-891"
     }
 
+    fn hardware_verified(&self) -> bool {
+        true
+    }
+
     /// The menu default; the real rate is probed (Tim's radio is at 9600).
     fn baud(&self) -> u32 {
         4800

@@ -145,6 +145,10 @@ impl RadioDriver for YaesuFt5d {
         "Yaesu FT5D"
     }
 
+    fn hardware_verified(&self) -> bool {
+        true
+    }
+
     fn baud(&self) -> u32 {
         BAUD
     }
@@ -300,6 +304,7 @@ mod tests {
                 usb_direct: false,
                 clears_unused_slots: true,
                 write_card_settings: true,
+                hardware_verified: true,
             }
         );
     }

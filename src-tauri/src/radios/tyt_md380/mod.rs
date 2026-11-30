@@ -64,6 +64,10 @@ impl RadioDriver for TytMd380 {
         "TYT MD-380"
     }
 
+    fn hardware_verified(&self) -> bool {
+        true
+    }
+
     /// Not a serial radio; there is no baud rate.
     fn baud(&self) -> u32 {
         0

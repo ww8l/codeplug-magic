@@ -28,6 +28,7 @@ import type {
 } from "../../lib/types";
 import { FooterClose, Modal } from "../overlays";
 import { OperatorStepBox } from "../OperatorStepBox";
+import { ExperimentalWriteNotice } from "../Verification";
 import { PortSelect, usePortChoice } from "../radioPort";
 import { WarningList } from "./ReportWarnings";
 import { Button, Spinner } from "../ui";
@@ -399,6 +400,10 @@ export function ProgramRadioDialog({
         // TH-D72. The buttons an operator must reach at any moment, and the
         // confirm that answers them, belong in the footer.
         <>
+              {/* An experimental radio: said above every write button, in every
+                  mode, before the operator reaches any of them. */}
+              <ExperimentalWriteNotice driverKey={driverKey} className="mb-3" />
+
               {/* Confirm a user DB write (the User DB payload) */}
               {confirming && userDbMode && (
                 <div className="mb-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-900/50 dark:bg-amber-950/40">

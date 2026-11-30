@@ -83,6 +83,10 @@ impl RadioDriver for KenwoodThd75 {
         "Kenwood TH-D75"
     }
 
+    fn hardware_verified(&self) -> bool {
+        true
+    }
+
     /// Unused: nothing here opens a port. Kenwood's own figure for the D74/D75
     /// clone session is quoted so the number is not invented — CHIRP handshakes
     /// at 9600 and switches to 57600 for the transfer.
@@ -140,6 +144,7 @@ mod tests {
                 usb_direct: false,
                 clears_unused_slots: true,
                 write_card_settings: true,
+                hardware_verified: true,
             }
         );
     }
