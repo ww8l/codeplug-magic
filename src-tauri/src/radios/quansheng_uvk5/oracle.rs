@@ -16,7 +16,7 @@ use super::memory::patch_image;
 use crate::commands::export::SlotChannel;
 use crate::models::{Channel, RadioModel};
 
-fn ch(rx: f64) -> Channel {
+pub(crate) fn ch(rx: f64) -> Channel {
     Channel {
         rx_freq: rx,
         mode: Some("FM".into()),
@@ -28,7 +28,7 @@ fn ch(rx: f64) -> Channel {
 }
 
 /// (our channel, its name, CHIRP's description of the same memory)
-fn matrix() -> Vec<(Channel, &'static str, serde_json::Value)> {
+pub(crate) fn matrix() -> Vec<(Channel, &'static str, serde_json::Value)> {
     let mut v = Vec::new();
     let base = |f: f64| {
         json!({"freq": (f * 1e6).round() as u64, "duplex": "", "offset": 0,

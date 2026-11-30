@@ -1503,6 +1503,13 @@ where
         restorer
             .check_restore_image(&image)
             .map_err(|e| format!("{path}: {e}"))?;
+        let file_name = std::path::Path::new(&path)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        restorer
+            .check_restore_file_name(&file_name)
+            .map_err(|e| format!("{path}: {e}"))?;
         match sink {
             Some(make) => crate::radios::operator::with_sink(make(), || {
                 restorer.restore_image(&port, &image)
@@ -1572,6 +1579,26 @@ mod tests {
         .unwrap_err();
         assert!(err.contains("a UV-5R backup is"), "{err}");
         assert!(err.contains("cpm-restore-dispatch-test.img"), "{err}");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// A UV-K5 image does not say which firmware wrote it, so the egzumer
+    /// model's restore goes by the name every egzumer backup is given, and a
+    /// stock backup is refused before any port is opened (review finding,
+    /// 2026-11-30).
+    #[tokio::test]
+    async fn a_stock_k5_backup_is_not_restored_onto_the_egzumer_model() {
+        let path = std::env::temp_dir().join("uvk5-prewrite-restore-test.img");
+        std::fs::write(&path, vec![0xFFu8; 0x2000]).unwrap();
+        let err = restore_image_from(
+            NO_SINK,
+            "quansheng_uvk5_egzumer".into(),
+            "/dev/cu.nonesuch".into(),
+            path.to_string_lossy().into_owned(),
+        )
+        .await
+        .unwrap_err();
+        assert!(err.contains("not marked as an egzumer backup"), "{err}");
         let _ = std::fs::remove_file(&path);
     }
 
