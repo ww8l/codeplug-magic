@@ -86,6 +86,13 @@ fn label_for(key: &str) -> String {
         "ft5d" | "yaesu_ft5d" => "Yaesu FT5D",
         "id52" | "icom_id52" => "Icom ID-52",
         "thd75" | "kenwood_thd75" => "Kenwood TH-D75",
+        "uv82" | "baofeng_uv82" => "Baofeng UV-82",
+        "uv82hp" | "baofeng_uv82hp" => "Baofeng UV-82HP",
+        "uv82x3" | "radioddity_uv82x3" => "Radioddity UV-82X3",
+        "bff8hp" | "baofeng_bff8hp" => "Baofeng BF-F8HP",
+        "uv6" | "baofeng_uv6" => "Baofeng UV-6",
+        "gt5r" | "baofeng_gt5r" => "Baofeng GT-5R",
+        "uv5g" | "radioddity_uv5g" => "Radioddity UV-5G",
         other => return other.to_string(),
     }
     .to_string()

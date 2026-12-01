@@ -1,0 +1,1126 @@
+[
+ {
+  "key": "section-general",
+  "label": "General",
+  "type": "section",
+  "group": "General"
+ },
+ {
+  "key": "save",
+  "label": "Battery Saver",
+  "type": "select",
+  "options": [
+   "Off",
+   "1:1",
+   "1:2",
+   "1:3",
+   "1:4"
+  ]
+ },
+ {
+  "key": "autolk",
+  "label": "Automatic Key Lock",
+  "type": "boolean"
+ },
+ {
+  "key": "keylock",
+  "label": "Keypad Lock",
+  "type": "boolean"
+ },
+ {
+  "key": "almod",
+  "label": "Alarm Mode",
+  "type": "select",
+  "options": [
+   "Site",
+   "Tone",
+   "Code"
+  ]
+ },
+ {
+  "key": "fmradio",
+  "label": "Broadcast FM Radio",
+  "type": "boolean"
+ },
+ {
+  "key": "reset",
+  "label": "RESET Menu Enabled",
+  "type": "boolean"
+ },
+ {
+  "key": "menu",
+  "label": "All Menus Enabled",
+  "type": "boolean"
+ },
+ {
+  "key": "vfomrlock",
+  "label": "VFO/MR Switching (UV-82C only)",
+  "type": "boolean"
+ },
+ {
+  "key": "singleptt",
+  "label": "Single PTT (UV-82C only)",
+  "type": "boolean"
+ },
+ {
+  "key": "section-display",
+  "label": "Display",
+  "type": "section",
+  "group": "Display"
+ },
+ {
+  "key": "abr",
+  "label": "Backlight Timeout (s)",
+  "type": "integer",
+  "min": 0,
+  "max": 24
+ },
+ {
+  "key": "mdfa",
+  "label": "Display Mode (A)",
+  "type": "select",
+  "options": [
+   "Channel",
+   "Name",
+   "Frequency"
+  ]
+ },
+ {
+  "key": "mdfb",
+  "label": "Display Mode (B)",
+  "type": "select",
+  "options": [
+   "Channel",
+   "Name",
+   "Frequency"
+  ]
+ },
+ {
+  "key": "displayab",
+  "label": "Display Side",
+  "type": "select",
+  "options": [
+   "A",
+   "B"
+  ]
+ },
+ {
+  "key": "wtled",
+  "label": "Standby LED Color",
+  "type": "select",
+  "options": [
+   "Off",
+   "Blue",
+   "Orange",
+   "Purple"
+  ]
+ },
+ {
+  "key": "rxled",
+  "label": "RX LED Color",
+  "type": "select",
+  "options": [
+   "Off",
+   "Blue",
+   "Orange",
+   "Purple"
+  ]
+ },
+ {
+  "key": "txled",
+  "label": "TX LED Color",
+  "type": "select",
+  "options": [
+   "Off",
+   "Blue",
+   "Orange",
+   "Purple"
+  ]
+ },
+ {
+  "key": "poweron_msg.line1",
+  "label": "Power-On Message Line 1",
+  "type": "text",
+  "max_length": 7
+ },
+ {
+  "key": "poweron_msg.line2",
+  "label": "Power-On Message Line 2",
+  "type": "text",
+  "max_length": 7
+ },
+ {
+  "key": "section-sounds",
+  "label": "Sounds",
+  "type": "section",
+  "group": "Sounds"
+ },
+ {
+  "key": "beep",
+  "label": "Key Beep",
+  "type": "boolean"
+ },
+ {
+  "key": "roger",
+  "label": "Roger Beep (TX)",
+  "type": "boolean"
+ },
+ {
+  "key": "rogerrx",
+  "label": "Roger Beep (RX)",
+  "type": "select",
+  "options": [
+   "Off",
+   "A",
+   "B"
+  ]
+ },
+ {
+  "key": "voice",
+  "label": "Voice Prompt",
+  "type": "select",
+  "options": [
+   "Off",
+   "English",
+   "Chinese"
+  ]
+ },
+ {
+  "key": "section-transmit-and-receive",
+  "label": "Transmit & Receive",
+  "type": "section",
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "squelch",
+  "label": "Carrier Squelch Level",
+  "type": "integer",
+  "min": 0,
+  "max": 9
+ },
+ {
+  "key": "timeout",
+  "label": "Timeout Timer",
+  "type": "select",
+  "options": [
+   "15 sec",
+   "30 sec",
+   "45 sec",
+   "60 sec",
+   "75 sec",
+   "90 sec",
+   "105 sec",
+   "120 sec",
+   "135 sec",
+   "150 sec",
+   "165 sec",
+   "180 sec",
+   "195 sec",
+   "210 sec",
+   "225 sec",
+   "240 sec",
+   "255 sec",
+   "270 sec",
+   "285 sec",
+   "300 sec",
+   "315 sec",
+   "330 sec",
+   "345 sec",
+   "360 sec",
+   "375 sec",
+   "390 sec",
+   "405 sec",
+   "420 sec",
+   "435 sec",
+   "450 sec",
+   "465 sec",
+   "480 sec",
+   "495 sec",
+   "510 sec",
+   "525 sec",
+   "540 sec",
+   "555 sec",
+   "570 sec",
+   "585 sec",
+   "600 sec",
+   "Off (if supported by radio)"
+  ]
+ },
+ {
+  "key": "vox",
+  "label": "VOX Sensitivity",
+  "type": "select",
+  "options": [
+   "OFF",
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9",
+   "10"
+  ]
+ },
+ {
+  "key": "tdr",
+  "label": "Dual Watch",
+  "type": "boolean"
+ },
+ {
+  "key": "tdrab",
+  "label": "Dual Watch TX Priority",
+  "type": "select",
+  "options": [
+   "Off",
+   "A",
+   "B"
+  ]
+ },
+ {
+  "key": "bcl",
+  "label": "Busy Channel Lockout",
+  "type": "boolean"
+ },
+ {
+  "key": "ste",
+  "label": "Squelch Tail Eliminate (HT to HT)",
+  "type": "boolean"
+ },
+ {
+  "key": "rpste",
+  "label": "Squelch Tail Eliminate (repeater)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9",
+   "10"
+  ]
+ },
+ {
+  "key": "rptrl",
+  "label": "STE Repeater Delay",
+  "type": "select",
+  "options": [
+   "OFF",
+   "100 ms",
+   "200 ms",
+   "300 ms",
+   "400 ms",
+   "500 ms",
+   "600 ms",
+   "700 ms",
+   "800 ms",
+   "900 ms",
+   "1000 ms"
+  ]
+ },
+ {
+  "key": "section-band-limits",
+  "label": "Band Limits",
+  "type": "section",
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "limits.vhf.lower",
+  "label": "VHF Lower Limit (MHz)",
+  "type": "integer",
+  "min": 1,
+  "max": 1000
+ },
+ {
+  "key": "limits.vhf.upper",
+  "label": "VHF Upper Limit (MHz)",
+  "type": "integer",
+  "min": 1,
+  "max": 1000
+ },
+ {
+  "key": "limits.vhf.enable",
+  "label": "VHF TX Enabled",
+  "type": "boolean"
+ },
+ {
+  "key": "limits.uhf.lower",
+  "label": "UHF Lower Limit (MHz)",
+  "type": "integer",
+  "min": 1,
+  "max": 1000
+ },
+ {
+  "key": "limits.uhf.upper",
+  "label": "UHF Upper Limit (MHz)",
+  "type": "integer",
+  "min": 1,
+  "max": 1000
+ },
+ {
+  "key": "limits.uhf.enable",
+  "label": "UHF TX Enabled",
+  "type": "boolean"
+ },
+ {
+  "key": "section-memory-and-vfo",
+  "label": "Memory & VFO",
+  "type": "section",
+  "group": "Memory & VFO"
+ },
+ {
+  "key": "workmode",
+  "label": "VFO/MR Mode",
+  "type": "select",
+  "options": [
+   "Frequency",
+   "Channel"
+  ]
+ },
+ {
+  "key": "wmchannel.mrcha",
+  "label": "MR A Channel",
+  "type": "integer",
+  "min": 0,
+  "max": 127
+ },
+ {
+  "key": "wmchannel.mrchb",
+  "label": "MR B Channel",
+  "type": "integer",
+  "min": 0,
+  "max": 127
+ },
+ {
+  "key": "section-vfo",
+  "label": "VFO A / B",
+  "type": "section",
+  "group": "Memory & VFO"
+ },
+ {
+  "key": "vfoa.freq",
+  "label": "VFO A Frequency (MHz)",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "vfob.freq",
+  "label": "VFO B Frequency (MHz)",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "vfoa.sftd",
+  "label": "VFO A Shift",
+  "type": "select",
+  "options": [
+   "Off",
+   "+",
+   "-"
+  ]
+ },
+ {
+  "key": "vfob.sftd",
+  "label": "VFO B Shift",
+  "type": "select",
+  "options": [
+   "Off",
+   "+",
+   "-"
+  ]
+ },
+ {
+  "key": "vfoa.offset",
+  "label": "VFO A Offset (0.0-999.999)",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "vfob.offset",
+  "label": "VFO B Offset (0.0-999.999)",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "vfoa.txpower",
+  "label": "VFO A Power",
+  "type": "select",
+  "options": [
+   "High",
+   "Low"
+  ]
+ },
+ {
+  "key": "vfob.txpower",
+  "label": "VFO B Power",
+  "type": "select",
+  "options": [
+   "High",
+   "Low"
+  ]
+ },
+ {
+  "key": "vfoa.widenarr",
+  "label": "VFO A Bandwidth",
+  "type": "select",
+  "options": [
+   "Wide",
+   "Narrow"
+  ]
+ },
+ {
+  "key": "vfob.widenarr",
+  "label": "VFO B Bandwidth",
+  "type": "select",
+  "options": [
+   "Wide",
+   "Narrow"
+  ]
+ },
+ {
+  "key": "vfoa.scode",
+  "label": "VFO A PTT-ID",
+  "type": "select",
+  "options": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9",
+   "10",
+   "11",
+   "12",
+   "13",
+   "14",
+   "15"
+  ]
+ },
+ {
+  "key": "vfob.scode",
+  "label": "VFO B PTT-ID",
+  "type": "select",
+  "options": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9",
+   "10",
+   "11",
+   "12",
+   "13",
+   "14",
+   "15"
+  ]
+ },
+ {
+  "key": "vfoa.step",
+  "label": "VFO A Tuning Step",
+  "type": "select",
+  "options": [
+   "2.5",
+   "5.0",
+   "6.25",
+   "10.0",
+   "12.5",
+   "20.0",
+   "25.0",
+   "50.0"
+  ]
+ },
+ {
+  "key": "vfob.step",
+  "label": "VFO B Tuning Step",
+  "type": "select",
+  "options": [
+   "2.5",
+   "5.0",
+   "6.25",
+   "10.0",
+   "12.5",
+   "20.0",
+   "25.0",
+   "50.0"
+  ]
+ },
+ {
+  "key": "section-scan",
+  "label": "Scan",
+  "type": "section",
+  "group": "Scan"
+ },
+ {
+  "key": "screv",
+  "label": "Scan Resume",
+  "type": "select",
+  "options": [
+   "TO",
+   "CO",
+   "SE"
+  ]
+ },
+ {
+  "key": "section-dtmf",
+  "label": "DTMF & ANI",
+  "type": "section",
+  "group": "DTMF & Signaling"
+ },
+ {
+  "key": "dtmfst",
+  "label": "DTMF Sidetone",
+  "type": "select",
+  "options": [
+   "OFF",
+   "DT-ST",
+   "ANI-ST",
+   "DT+ANI"
+  ]
+ },
+ {
+  "key": "ani.dtmfon",
+  "label": "DTMF Speed (on)",
+  "type": "select",
+  "options": [
+   "50 ms",
+   "60 ms",
+   "70 ms",
+   "80 ms",
+   "90 ms",
+   "100 ms",
+   "110 ms",
+   "120 ms",
+   "130 ms",
+   "140 ms",
+   "150 ms",
+   "160 ms",
+   "170 ms",
+   "180 ms",
+   "190 ms",
+   "200 ms",
+   "210 ms",
+   "220 ms",
+   "230 ms",
+   "240 ms",
+   "250 ms",
+   "260 ms",
+   "270 ms",
+   "280 ms",
+   "290 ms",
+   "300 ms",
+   "310 ms",
+   "320 ms",
+   "330 ms",
+   "340 ms",
+   "350 ms",
+   "360 ms",
+   "370 ms",
+   "380 ms",
+   "390 ms",
+   "400 ms",
+   "410 ms",
+   "420 ms",
+   "430 ms",
+   "440 ms",
+   "450 ms",
+   "460 ms",
+   "470 ms",
+   "480 ms",
+   "490 ms",
+   "500 ms",
+   "510 ms",
+   "520 ms",
+   "530 ms",
+   "540 ms",
+   "550 ms",
+   "560 ms",
+   "570 ms",
+   "580 ms",
+   "590 ms",
+   "600 ms",
+   "610 ms",
+   "620 ms",
+   "630 ms",
+   "640 ms",
+   "650 ms",
+   "660 ms",
+   "670 ms",
+   "680 ms",
+   "690 ms",
+   "700 ms",
+   "710 ms",
+   "720 ms",
+   "730 ms",
+   "740 ms",
+   "750 ms",
+   "760 ms",
+   "770 ms",
+   "780 ms",
+   "790 ms",
+   "800 ms",
+   "810 ms",
+   "820 ms",
+   "830 ms",
+   "840 ms",
+   "850 ms",
+   "860 ms",
+   "870 ms",
+   "880 ms",
+   "890 ms",
+   "900 ms",
+   "910 ms",
+   "920 ms",
+   "930 ms",
+   "940 ms",
+   "950 ms",
+   "960 ms",
+   "970 ms",
+   "980 ms",
+   "990 ms",
+   "1000 ms",
+   "1010 ms",
+   "1020 ms",
+   "1030 ms",
+   "1040 ms",
+   "1050 ms",
+   "1060 ms",
+   "1070 ms",
+   "1080 ms",
+   "1090 ms",
+   "1100 ms",
+   "1110 ms",
+   "1120 ms",
+   "1130 ms",
+   "1140 ms",
+   "1150 ms",
+   "1160 ms",
+   "1170 ms",
+   "1180 ms",
+   "1190 ms",
+   "1200 ms",
+   "1210 ms",
+   "1220 ms",
+   "1230 ms",
+   "1240 ms",
+   "1250 ms",
+   "1260 ms",
+   "1270 ms",
+   "1280 ms",
+   "1290 ms",
+   "1300 ms",
+   "1310 ms",
+   "1320 ms",
+   "1330 ms",
+   "1340 ms",
+   "1350 ms",
+   "1360 ms",
+   "1370 ms",
+   "1380 ms",
+   "1390 ms",
+   "1400 ms",
+   "1410 ms",
+   "1420 ms",
+   "1430 ms",
+   "1440 ms",
+   "1450 ms",
+   "1460 ms",
+   "1470 ms",
+   "1480 ms",
+   "1490 ms",
+   "1500 ms",
+   "1510 ms",
+   "1520 ms",
+   "1530 ms",
+   "1540 ms",
+   "1550 ms",
+   "1560 ms",
+   "1570 ms",
+   "1580 ms",
+   "1590 ms",
+   "1600 ms",
+   "1610 ms",
+   "1620 ms",
+   "1630 ms",
+   "1640 ms",
+   "1650 ms",
+   "1660 ms",
+   "1670 ms",
+   "1680 ms",
+   "1690 ms",
+   "1700 ms",
+   "1710 ms",
+   "1720 ms",
+   "1730 ms",
+   "1740 ms",
+   "1750 ms",
+   "1760 ms",
+   "1770 ms",
+   "1780 ms",
+   "1790 ms",
+   "1800 ms",
+   "1810 ms",
+   "1820 ms",
+   "1830 ms",
+   "1840 ms",
+   "1850 ms",
+   "1860 ms",
+   "1870 ms",
+   "1880 ms",
+   "1890 ms",
+   "1900 ms",
+   "1910 ms",
+   "1920 ms",
+   "1930 ms",
+   "1940 ms",
+   "1950 ms",
+   "1960 ms",
+   "1970 ms",
+   "1980 ms",
+   "1990 ms",
+   "2000 ms"
+  ]
+ },
+ {
+  "key": "ani.dtmfoff",
+  "label": "DTMF Speed (off)",
+  "type": "select",
+  "options": [
+   "50 ms",
+   "60 ms",
+   "70 ms",
+   "80 ms",
+   "90 ms",
+   "100 ms",
+   "110 ms",
+   "120 ms",
+   "130 ms",
+   "140 ms",
+   "150 ms",
+   "160 ms",
+   "170 ms",
+   "180 ms",
+   "190 ms",
+   "200 ms",
+   "210 ms",
+   "220 ms",
+   "230 ms",
+   "240 ms",
+   "250 ms",
+   "260 ms",
+   "270 ms",
+   "280 ms",
+   "290 ms",
+   "300 ms",
+   "310 ms",
+   "320 ms",
+   "330 ms",
+   "340 ms",
+   "350 ms",
+   "360 ms",
+   "370 ms",
+   "380 ms",
+   "390 ms",
+   "400 ms",
+   "410 ms",
+   "420 ms",
+   "430 ms",
+   "440 ms",
+   "450 ms",
+   "460 ms",
+   "470 ms",
+   "480 ms",
+   "490 ms",
+   "500 ms",
+   "510 ms",
+   "520 ms",
+   "530 ms",
+   "540 ms",
+   "550 ms",
+   "560 ms",
+   "570 ms",
+   "580 ms",
+   "590 ms",
+   "600 ms",
+   "610 ms",
+   "620 ms",
+   "630 ms",
+   "640 ms",
+   "650 ms",
+   "660 ms",
+   "670 ms",
+   "680 ms",
+   "690 ms",
+   "700 ms",
+   "710 ms",
+   "720 ms",
+   "730 ms",
+   "740 ms",
+   "750 ms",
+   "760 ms",
+   "770 ms",
+   "780 ms",
+   "790 ms",
+   "800 ms",
+   "810 ms",
+   "820 ms",
+   "830 ms",
+   "840 ms",
+   "850 ms",
+   "860 ms",
+   "870 ms",
+   "880 ms",
+   "890 ms",
+   "900 ms",
+   "910 ms",
+   "920 ms",
+   "930 ms",
+   "940 ms",
+   "950 ms",
+   "960 ms",
+   "970 ms",
+   "980 ms",
+   "990 ms",
+   "1000 ms",
+   "1010 ms",
+   "1020 ms",
+   "1030 ms",
+   "1040 ms",
+   "1050 ms",
+   "1060 ms",
+   "1070 ms",
+   "1080 ms",
+   "1090 ms",
+   "1100 ms",
+   "1110 ms",
+   "1120 ms",
+   "1130 ms",
+   "1140 ms",
+   "1150 ms",
+   "1160 ms",
+   "1170 ms",
+   "1180 ms",
+   "1190 ms",
+   "1200 ms",
+   "1210 ms",
+   "1220 ms",
+   "1230 ms",
+   "1240 ms",
+   "1250 ms",
+   "1260 ms",
+   "1270 ms",
+   "1280 ms",
+   "1290 ms",
+   "1300 ms",
+   "1310 ms",
+   "1320 ms",
+   "1330 ms",
+   "1340 ms",
+   "1350 ms",
+   "1360 ms",
+   "1370 ms",
+   "1380 ms",
+   "1390 ms",
+   "1400 ms",
+   "1410 ms",
+   "1420 ms",
+   "1430 ms",
+   "1440 ms",
+   "1450 ms",
+   "1460 ms",
+   "1470 ms",
+   "1480 ms",
+   "1490 ms",
+   "1500 ms",
+   "1510 ms",
+   "1520 ms",
+   "1530 ms",
+   "1540 ms",
+   "1550 ms",
+   "1560 ms",
+   "1570 ms",
+   "1580 ms",
+   "1590 ms",
+   "1600 ms",
+   "1610 ms",
+   "1620 ms",
+   "1630 ms",
+   "1640 ms",
+   "1650 ms",
+   "1660 ms",
+   "1670 ms",
+   "1680 ms",
+   "1690 ms",
+   "1700 ms",
+   "1710 ms",
+   "1720 ms",
+   "1730 ms",
+   "1740 ms",
+   "1750 ms",
+   "1760 ms",
+   "1770 ms",
+   "1780 ms",
+   "1790 ms",
+   "1800 ms",
+   "1810 ms",
+   "1820 ms",
+   "1830 ms",
+   "1840 ms",
+   "1850 ms",
+   "1860 ms",
+   "1870 ms",
+   "1880 ms",
+   "1890 ms",
+   "1900 ms",
+   "1910 ms",
+   "1920 ms",
+   "1930 ms",
+   "1940 ms",
+   "1950 ms",
+   "1960 ms",
+   "1970 ms",
+   "1980 ms",
+   "1990 ms",
+   "2000 ms"
+  ]
+ },
+ {
+  "key": "pttlt",
+  "label": "PTT ID Delay",
+  "type": "integer",
+  "min": 0,
+  "max": 50
+ },
+ {
+  "key": "ani.code",
+  "label": "ANI Code",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "ani.aniid",
+  "label": "ANI ID",
+  "type": "select",
+  "options": [
+   "Off",
+   "BOT",
+   "EOT",
+   "Both"
+  ]
+ },
+ {
+  "key": "ani.alarmcode",
+  "label": "Alarm Code",
+  "type": "text",
+  "max_length": 3
+ },
+ {
+  "key": "section-ptt-id-codes",
+  "label": "PTT ID Codes",
+  "type": "section",
+  "group": "DTMF & Signaling"
+ },
+ {
+  "key": "pttid/0.code",
+  "label": "PTT ID Code 1",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/1.code",
+  "label": "PTT ID Code 2",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/2.code",
+  "label": "PTT ID Code 3",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/3.code",
+  "label": "PTT ID Code 4",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/4.code",
+  "label": "PTT ID Code 5",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/5.code",
+  "label": "PTT ID Code 6",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/6.code",
+  "label": "PTT ID Code 7",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/7.code",
+  "label": "PTT ID Code 8",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/8.code",
+  "label": "PTT ID Code 9",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/9.code",
+  "label": "PTT ID Code 10",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/10.code",
+  "label": "PTT ID Code 11",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/11.code",
+  "label": "PTT ID Code 12",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/12.code",
+  "label": "PTT ID Code 13",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/13.code",
+  "label": "PTT ID Code 14",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/14.code",
+  "label": "PTT ID Code 15",
+  "type": "text",
+  "max_length": 5
+ }
+]
