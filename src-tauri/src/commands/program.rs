@@ -1544,7 +1544,7 @@ mod tests {
         let err = restore_image_from(
             NO_SINK,
             "kenwood_thd75".into(),
-            "/dev/cu.nonesuch".into(),
+            "/dev/cu.nonesuch-restore-thd75".into(),
             "/nonexistent.img".into(),
         )
         .await
@@ -1572,7 +1572,10 @@ mod tests {
         let err = restore_image_from(
             NO_SINK,
             "baofeng_uv5r".into(),
-            "/dev/cu.nonesuch".into(),
+            // A port name of this test's own. `port_lock` is process-wide and
+            // tests run in parallel, so two restore tests on one fake port
+            // can find it "already running" (it failed on Ubuntu CI once).
+            "/dev/cu.nonesuch-restore-uv5r".into(),
             path.to_string_lossy().into_owned(),
         )
         .await
@@ -1593,7 +1596,7 @@ mod tests {
         let err = restore_image_from(
             NO_SINK,
             "quansheng_uvk5_egzumer".into(),
-            "/dev/cu.nonesuch".into(),
+            "/dev/cu.nonesuch-restore-egzumer".into(),
             path.to_string_lossy().into_owned(),
         )
         .await
