@@ -23,8 +23,15 @@ use crate::models::RadioModel;
 /// Every driver compiled into the app. Order is not significant — lookups are
 /// by `key()`, which is unique. (A static array rather than a slice literal:
 /// references to statics aren't const-promotable inside a returned temporary.)
-static DRIVERS: [&dyn RadioDriver; 21] = [
+static DRIVERS: [&dyn RadioDriver; 28] = [
     &super::baofeng_uv5r::DRIVER,
+    &super::baofeng_uv82::DRIVER,
+    &super::baofeng_uv82hp::DRIVER,
+    &super::radioddity_uv82x3::DRIVER,
+    &super::baofeng_bff8hp::DRIVER,
+    &super::baofeng_uv6::DRIVER,
+    &super::baofeng_gt5r::DRIVER,
+    &super::radioddity_uv5g::DRIVER,
     &super::binteradio_bt9000::DRIVER,
     &super::tidradio_tdh3::DRIVER,
     &super::anytone_atd890uv::DRIVER,
@@ -270,6 +277,13 @@ mod tests {
             let expect_image = matches!(
                 d.key(),
                 "baofeng_uv5r"
+                    | "baofeng_uv82"
+                    | "baofeng_uv82hp"
+                    | "radioddity_uv82x3"
+                    | "baofeng_bff8hp"
+                    | "baofeng_uv6"
+                    | "baofeng_gt5r"
+                    | "radioddity_uv5g"
                     | "tidradio_tdh3"
                     | "kenwood_thd72"
                     | "binteradio_bt9000"

@@ -27,20 +27,16 @@ use serde_json::Value;
 
 use crate::radios::driver::{SettingsCapture, SettingsReader, SettingsWriteReport, SettingsWriter};
 
-use super::{backup_filename, download, ident_radio, open_port, upload_and_verify, BaofengUv5r};
+use super::{backup_filename_for, download, upload_and_verify, BaofengUv5r, Variant};
 
 impl SettingsReader for BaofengUv5r {
     /// Download the full image and decode the profile's settings out of it. One
     /// session: the image doubles as the backup the command layer saves, so the
     /// port is never opened twice for a single read.
     fn read_settings(&self, port: &str, schema_json: &str) -> Result<SettingsCapture, String> {
-        let mut p = open_port(port)?;
-        let (magic, ident) = ident_radio(&mut *p)?;
-        if !magic.starts_with("UV5R") {
-            return Err("the connected radio did not identify as a UV-5R".into());
-        }
-        let image = download(&mut *p, &ident)?;
-        let settings = decode_settings_from_image(&image, schema_json)?;
+        let (mut p, _magic, ident) = self.connect(port)?;
+        let image = download(&mut *p, &ident, self.0.aux_block)?;
+        let settings = decode_settings_from_image_for(self.0, &image, schema_json)?;
         Ok(SettingsCapture {
             settings,
             backup: image,
@@ -63,20 +59,17 @@ impl SettingsWriter for BaofengUv5r {
         backup_dir: &std::path::Path,
     ) -> Result<SettingsWriteReport, String> {
         let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
-        let backup_path = backup_dir.join(backup_filename("presettings", "", &stamp));
-        let mut p = open_port(port)?;
-        let (magic, ident) = ident_radio(&mut *p)?;
-        if !magic.starts_with("UV5R") {
-            return Err("the connected radio did not identify as a UV-5R".into());
-        }
-        let base = download(&mut *p, &ident)?;
+        let v = self.0;
+        let backup_path = backup_dir.join(backup_filename_for(v, "presettings", "", &stamp));
+        let (mut p, _magic, ident) = self.connect(port)?;
+        let base = download(&mut *p, &ident, v.aux_block)?;
         std::fs::write(&backup_path, &base)
             .map_err(|e| format!("could not write backup {}: {e}", backup_path.display()))?;
 
         let mut image = base.clone();
         let settings_json =
             serde_json::to_string(settings).map_err(|e| format!("invalid profile settings: {e}"))?;
-        let fields_written = apply_profile_settings(&mut image, schema_json, &settings_json)?;
+        let fields_written = apply_profile_settings_for(v, &mut image, schema_json, &settings_json)?;
         let report = |verified, note| SettingsWriteReport {
             fields_written,
             verified: Some(verified),
@@ -97,7 +90,7 @@ impl SettingsWriter for BaofengUv5r {
         // re-sending them: a dropped cable would leave channels half-rewritten
         // that were never meant to change.
         let main = changed_runs(&base, &image, SETTINGS_MAIN_RANGES, super::main_offset);
-        let aux = changed_runs(&base, &image, SETTINGS_AUX_RANGES, super::aux_offset);
+        let aux = changed_runs(&base, &image, aux_ranges(v, &base), super::aux_offset);
 
         std::thread::sleep(std::time::Duration::from_secs(1));
         let restore_hint = |e: String| {
@@ -107,7 +100,7 @@ impl SettingsWriter for BaofengUv5r {
                 "Restore it with \"Restore backup…\" in the Program dialog and pick that file.",
             )
         };
-        let checked = upload_and_verify(&mut *p, &image, &main, &aux).map_err(restore_hint)?;
+        let checked = upload_and_verify(&mut *p, v, &image, &main, &aux).map_err(restore_hint)?;
         Ok(match checked {
             Ok((ok, note, _)) => report(ok, note),
             Err(e) => report(
@@ -166,8 +159,79 @@ pub const SETTINGS_MAIN_RANGES: &[(u16, u16)] =
 /// limits (0x1FC0). Written in addition to the main ranges.
 pub const SETTINGS_AUX_RANGES: &[(u16, u16)] = &[(0x1EE0, 0x1EF0), (0x1FC0, 0x1FD0)];
 
+/// The same for firmware before BFB291 (CHIRP `_do_upload`, `_image_is_orig`):
+/// its band limits are the "old" block, which runs to radio 0x1FE0.
+pub const ORIG_AUX_RANGES: &[(u16, u16)] = &[(0x1EE0, 0x1EF0), (0x1FC0, 0x1FE0)];
+
+/// The aux ranges a settings write sends for this model and image: none for a
+/// radio without the aux block (the UV-6), which CHIRP never writes there
+/// either, and the old band-limit block's range on pre-BFB291 firmware.
+pub(crate) fn aux_ranges(v: &Variant, image: &[u8]) -> &'static [(u16, u16)] {
+    if !v.aux_block {
+        &[]
+    } else if is_orig(v, image) {
+        ORIG_AUX_RANGES
+    } else {
+        SETTINGS_AUX_RANGES
+    }
+}
+
+/// CHIRP's `_is_orig()`: firmware before BFB291, read from the image's
+/// firmware string (image 0x1838). Only models whose CHIRP class leaves it to
+/// the firmware ask (the UV-5R, GT-5R and UV-5G); the others are never orig.
+///
+/// It decides two things on those radios: which band-limit block the firmware
+/// uses, and which VFO step list. Tim's UV-5R (BFB251) is orig, and its backups
+/// show it: `limits_old` holds the radio's factory 136-174 / 400-479 in all 40,
+/// while `limits_new` reads zeros in 39 of them.
+pub(crate) fn is_orig(v: &Variant, image: &[u8]) -> bool {
+    v.orig_by_firmware && image_is_orig(image)
+}
+
+/// The firmware half of [`is_orig`]: `BFB` followed by a version below 291.
+fn image_is_orig(image: &[u8]) -> bool {
+    let Some(tag) = image.get(0x1838..0x1846) else {
+        return false;
+    };
+    let Some(at) = tag.windows(3).position(|w| w == b"BFB") else {
+        return false;
+    };
+    std::str::from_utf8(tag.get(at + 3..at + 6).unwrap_or_default())
+        .ok()
+        .and_then(|n| n.parse::<u32>().ok())
+        .is_some_and(|n| n < 291)
+}
+
+/// CHIRP's VFO step lists: `STEP_LIST` (6) on orig firmware, `STEP291_LIST` (8)
+/// after. A schema whose step options are the other list's would write the
+/// wrong step, so a step field is only written or read when they agree.
+const STEP_KEYS: [&str; 2] = ["vfoa.step", "vfob.step"];
+fn step_list_len(orig: bool) -> usize {
+    if orig {
+        6
+    } else {
+        8
+    }
+}
+
 /// DTMF code character set used by CHIRP to map code digits to byte values.
 const DTMF_CHARS: &[u8] = b"0123456789 *#ABCD";
+
+/// The same map on `HN5RV01` firmware (CHIRP `_get_settings`: the Radioddity
+/// UV-5G and UV-82X3 images carry it), where A-D come before * and #.
+const DTMF_CHARS_HN5RV01: &[u8] = b"0123456789ABCD*#";
+
+/// Which DTMF map this image's firmware uses — CHIRP decides it from the
+/// firmware message's first line (image 0x1838), so it is a property of the
+/// radio, not of the model picked. The digits 0-9 are the same in both, so the
+/// ANI code (digits only) is unaffected.
+fn dtmf_chars(image: &[u8]) -> &'static [u8] {
+    if image.get(0x1838..0x1838 + 7) == Some(b"HN5RV01".as_slice()) {
+        DTMF_CHARS_HN5RV01
+    } else {
+        DTMF_CHARS
+    }
+}
 
 /// How one setting key is stored in the image.
 enum Loc {
@@ -200,10 +264,31 @@ const ANI: usize = 0x0C88; // `ani`
 const PTTID: usize = 0x0B08; // `pttid[0]`
 const PONMSG: usize = 0x1828; // `poweron_msg`
 const LIMITS: usize = 0x1908; // `limits_new`
+const LIMITS_OLD: usize = 0x1910; // `limits_old`
 
 /// Resolve a setting key to its storage location. Returns `None` for keys we
 /// don't write (unknown / read-only), which are skipped.
+#[cfg(test)]
 fn loc(key: &str) -> Option<Loc> {
+    loc_for(key, false)
+}
+
+/// [`loc`] on firmware that may be orig: the band limits move to `limits_old`
+/// (`unknown1[2]`, then vhf `enable, lower[2], upper[2]` at +2, then 11 unknown
+/// bytes, then uhf at +0x12).
+fn loc_for(key: &str, orig: bool) -> Option<Loc> {
+    if orig {
+        let (vhf, uhf) = (LIMITS_OLD + 2, LIMITS_OLD + 0x12);
+        match key {
+            "limits.vhf.enable" => return Some(Loc::Byte(vhf)),
+            "limits.vhf.lower" => return Some(Loc::Bbcd(vhf + 1)),
+            "limits.vhf.upper" => return Some(Loc::Bbcd(vhf + 3)),
+            "limits.uhf.enable" => return Some(Loc::Byte(uhf)),
+            "limits.uhf.lower" => return Some(Loc::Bbcd(uhf + 1)),
+            "limits.uhf.upper" => return Some(Loc::Bbcd(uhf + 3)),
+            _ => {}
+        }
+    }
     // pttid/<n>.code — 15 DTMF codes, 16 bytes apart, 5-byte codes.
     if let Some(rest) = key.strip_prefix("pttid/") {
         if let Some(idx) = rest.strip_suffix(".code").and_then(|n| n.parse::<usize>().ok()) {
@@ -240,6 +325,13 @@ fn loc(key: &str) -> Option<Loc> {
         "rpste" => Loc::Byte(SETTINGS + 0x24),
         "rptrl" => Loc::Byte(SETTINGS + 0x25),
         "roger" => Loc::Byte(SETTINGS + 0x27),
+        // UV-82 family (CHIRP: `isinstance(self, BaofengUV82Radio)`): roger beep
+        // on receive, Off / A / B.
+        "rogerrx" => Loc::Byte(SETTINGS + 0x28),
+        // One byte, three meanings by model, as CHIRP's own comment on the
+        // struct says: the UV-6's dual-watch channel, the UV-82HP's tone-burst
+        // frequency. Each model's schema gives it that model's options.
+        "tdrch" => Loc::Byte(SETTINGS + 0x29),
         "workmode" => Loc::Byte(SETTINGS + 0x2C),
         "keylock" => Loc::Byte(SETTINGS + 0x2D),
         // ---- packed flag byte at settings+0x2A (image 0x0E5A) ----
@@ -247,6 +339,12 @@ fn loc(key: &str) -> Option<Loc> {
         "fmradio" => Loc::Bits(SETTINGS + 0x2A, 4, 1),
         "reset" => Loc::Bits(SETTINGS + 0x2A, 1, 1),
         "menu" => Loc::Bits(SETTINGS + 0x2A, 0, 1),
+        // UV-6 only: alarm sound.
+        "alarm" => Loc::Bits(SETTINGS + 0x2A, 3, 1),
+        // ---- second flag byte at settings+0x2B: unknown9:6, singleptt:1,
+        //      vfomrlock:1 (UV-82 family, UV-82HP) ----
+        "singleptt" => Loc::Bits(SETTINGS + 0x2B, 1, 1),
+        "vfomrlock" => Loc::Bits(SETTINGS + 0x2B, 0, 1),
         // ---- work-mode channels ----
         "wmchannel.mrcha" => Loc::Bits(WMCH, 0, 7),
         "wmchannel.mrchb" => Loc::Bits(WMCH + 1, 0, 7),
@@ -263,6 +361,10 @@ fn loc(key: &str) -> Option<Loc> {
         "vfob.step" => Loc::Bits(VFOB + 0x16, 4, 3),
         "vfoa.txpower" => Loc::Bits(VFOA + 0x17, 7, 1),
         "vfob.txpower" => Loc::Bits(VFOB + 0x17, 7, 1),
+        // Tri-power models (CHIRP `_tri_power`): High / Mid / Low in the low two
+        // bits of the same byte.
+        "vfoa.txpower3" => Loc::Bits(VFOA + 0x17, 0, 2),
+        "vfob.txpower3" => Loc::Bits(VFOB + 0x17, 0, 2),
         "vfoa.widenarr" => Loc::Bits(VFOA + 0x17, 6, 1),
         "vfob.widenarr" => Loc::Bits(VFOB + 0x17, 6, 1),
         // ---- DTMF / ANI ----
@@ -324,11 +426,23 @@ impl SelectOptions {
 /// leave the round-tripped bytes untouched). Never panics: out-of-range offsets
 /// and unresolvable values are skipped so a partial/odd profile can't corrupt
 /// the write.
+#[cfg(test)]
 pub fn apply_profile_settings(
     image: &mut [u8],
     schema_json: &str,
     settings_json: &str,
 ) -> Result<usize, String> {
+    apply_profile_settings_for(&super::UV5R, image, schema_json, settings_json)
+}
+
+/// [`apply_profile_settings`] for a family member, on this image's firmware.
+pub fn apply_profile_settings_for(
+    v: &Variant,
+    image: &mut [u8],
+    schema_json: &str,
+    settings_json: &str,
+) -> Result<usize, String> {
+    let orig = is_orig(v, image);
     let options = SelectOptions::from_schema(schema_json)?;
     let settings: Value = serde_json::from_str(settings_json)
         .map_err(|e| format!("invalid profile settings JSON: {e}"))?;
@@ -336,10 +450,16 @@ pub fn apply_profile_settings(
         .as_object()
         .ok_or("profile settings is not a JSON object")?;
 
+    let dtmf = dtmf_chars(image);
     let mut applied = 0usize;
     for (key, value) in obj {
-        let Some(loc) = loc(key) else { continue };
-        if apply_one(image, key, &loc, value, &options) {
+        if STEP_KEYS.contains(&key.as_str())
+            && options.0.get(key.as_str()).is_some_and(|o| o.len() != step_list_len(orig))
+        {
+            continue; // this firmware's step list is not the schema's
+        }
+        let Some(loc) = loc_for(key, orig) else { continue };
+        if apply_one(image, key, &loc, value, &options, dtmf) {
             applied += 1;
         }
     }
@@ -353,6 +473,7 @@ fn apply_one(
     loc: &Loc,
     value: &Value,
     options: &SelectOptions,
+    dtmf: &[u8],
 ) -> bool {
     match loc {
         Loc::Byte(off) => match resolve_int(key, value, options) {
@@ -376,7 +497,7 @@ fn apply_one(
             _ => false,
         },
         Loc::Dtmf(off, len) => match value.as_str() {
-            Some(s) => put_dtmf(image, *off, *len, s),
+            Some(s) => put_dtmf(image, *off, *len, s, dtmf),
             None => false,
         },
         Loc::Text(off, len) => match value.as_str() {
@@ -466,14 +587,14 @@ fn put_offset(image: &mut [u8], off: usize, mhz_str: &str) -> bool {
 }
 
 /// DTMF code: each char mapped to its `DTMF_CHARS` index; unused cells 0xFF.
-fn put_dtmf(image: &mut [u8], off: usize, len: usize, code: &str) -> bool {
+fn put_dtmf(image: &mut [u8], off: usize, len: usize, code: &str, dtmf: &[u8]) -> bool {
     if off + len > image.len() {
         return false;
     }
     let chars: Vec<u8> = code.bytes().collect();
     for i in 0..len {
         image[off + i] = match chars.get(i) {
-            Some(&c) => DTMF_CHARS
+            Some(&c) => dtmf
                 .iter()
                 .position(|&d| d == c)
                 .map(|p| p as u8)
@@ -545,12 +666,23 @@ fn parse_fields(schema_json: &str) -> Result<Vec<(String, FieldDef)>, String> {
 /// (booleans, numbers, select labels, text). The inverse of
 /// [`apply_profile_settings`]; reads only fields the schema declares and we know
 /// how to locate.
+#[cfg(test)]
 pub fn decode_settings_from_image(image: &[u8], schema_json: &str) -> Result<Value, String> {
+    decode_settings_from_image_for(&super::UV5R, image, schema_json)
+}
+
+/// [`decode_settings_from_image`] for a family member, on this image's firmware.
+pub fn decode_settings_from_image_for(v: &Variant, image: &[u8], schema_json: &str) -> Result<Value, String> {
+    let orig = is_orig(v, image);
     let fields = parse_fields(schema_json)?;
+    let dtmf = dtmf_chars(image);
     let mut map = serde_json::Map::new();
     for (key, def) in fields {
-        let Some(loc) = loc(&key) else { continue };
-        if let Some(v) = read_value(image, &loc, &def) {
+        if STEP_KEYS.contains(&key.as_str()) && def.options.len() != step_list_len(orig) {
+            continue;
+        }
+        let Some(loc) = loc_for(&key, orig) else { continue };
+        if let Some(v) = read_value(image, &loc, &def, dtmf) {
             map.insert(key, v);
         }
     }
@@ -558,7 +690,7 @@ pub fn decode_settings_from_image(image: &[u8], schema_json: &str) -> Result<Val
 }
 
 /// Read one setting's value from the image, formatted per the field type.
-fn read_value(image: &[u8], loc: &Loc, def: &FieldDef) -> Option<Value> {
+fn read_value(image: &[u8], loc: &Loc, def: &FieldDef, dtmf: &[u8]) -> Option<Value> {
     let numeric = |n: i64| -> Option<Value> {
         match def.ftype.as_str() {
             "boolean" => Some(Value::Bool(n != 0)),
@@ -609,7 +741,7 @@ fn read_value(image: &[u8], loc: &Loc, def: &FieldDef) -> Option<Value> {
         }
         Loc::Freq { off, .. } => Some(Value::String(read_digits_mhz(image, *off, 8, 10))),
         Loc::Offset(off) => Some(Value::String(read_digits_mhz(image, *off, 6, 1000))),
-        Loc::Dtmf(off, len) => Some(Value::String(read_dtmf(image, *off, *len))),
+        Loc::Dtmf(off, len) => Some(Value::String(read_dtmf(image, *off, *len, dtmf))),
         Loc::Text(off, len) => Some(Value::String(read_text(image, *off, *len))),
     }
 }
@@ -639,12 +771,12 @@ fn read_digits_mhz(image: &[u8], off: usize, count: usize, hz_per_unit: u64) -> 
     s.to_string()
 }
 
-fn read_dtmf(image: &[u8], off: usize, len: usize) -> String {
+fn read_dtmf(image: &[u8], off: usize, len: usize, dtmf: &[u8]) -> String {
     let end = (off + len).min(image.len());
     image[off..end]
         .iter()
         .filter(|&&b| b < 0x1F)
-        .filter_map(|&b| DTMF_CHARS.get(b as usize).map(|&c| c as char))
+        .filter_map(|&b| dtmf.get(b as usize).map(|&c| c as char))
         .collect()
 }
 
@@ -856,5 +988,178 @@ mod tests {
         // Hz/10 = 44600000 -> digits 4 4 6 0 0 0 0 0
         assert_eq!(&img[VFOA..VFOA + 8], &[4, 4, 6, 0, 0, 0, 0, 0]);
         assert_eq!(img[VFOA + 0x12] & 0x01, 1); // 446 MHz >= 400 -> band bit set
+    }
+    /// Every key in every family schema is one the encoder can locate, and
+    /// every select's options fit the bits it is stored in. A key `loc()` does
+    /// not know is a form field that silently does nothing; an option list
+    /// longer than its field writes the wrong value into the neighbouring bits.
+    #[test]
+    fn family_schemas_only_name_keys_the_encoder_knows() {
+        let schemas = [
+            ("UV-5R", crate::seed::model_capability_rows()
+                .into_iter()
+                .find(|(n, _, _)| *n == "Baofeng UV-5R")
+                .unwrap()
+                .2),
+            ("UV-82", crate::seed::UV82_SETTINGS_SCHEMA),
+            ("UV-82HP", crate::seed::UV82HP_SETTINGS_SCHEMA),
+            ("UV-82X3", crate::seed::UV82X3_SETTINGS_SCHEMA),
+            ("BF-F8HP", crate::seed::BFF8HP_SETTINGS_SCHEMA),
+            ("UV-6", crate::seed::UV6_SETTINGS_SCHEMA),
+            ("GT-5R", crate::seed::GT5R_SETTINGS_SCHEMA),
+            ("UV-5G", crate::seed::UV5G_SETTINGS_SCHEMA),
+        ];
+        for (name, schema) in schemas {
+            let fields: Value = serde_json::from_str(schema).unwrap();
+            for f in fields.as_array().unwrap() {
+                if f["type"] == "section" {
+                    continue;
+                }
+                let key = f["key"].as_str().unwrap();
+                let loc = loc(key).unwrap_or_else(|| panic!("{name}: {key} has no location"));
+                if let Some(opts) = f["options"].as_array() {
+                    let room = match loc {
+                        Loc::Bits(_, _, width) => 1usize << width,
+                        Loc::Byte(_) => 256,
+                        _ => panic!("{name}: {key} is a select on a non-integer field"),
+                    };
+                    assert!(opts.len() <= room, "{name}: {key} has {} options in {room}", opts.len());
+                }
+            }
+        }
+    }
+
+    /// The UV-82HP's VFO power is the low two bits of the byte whose top bit
+    /// is the two-level radios' power; the other bits stay as read.
+    #[test]
+    fn vfo_tri_power_writes_the_low_two_bits() {
+        let mut img = blank();
+        img[VFOA + 0x17] = 0xFC;
+        let schema = crate::seed::UV82HP_SETTINGS_SCHEMA;
+        apply_profile_settings(&mut img, schema, r#"{"vfoa.txpower3":"Low"}"#).unwrap();
+        assert_eq!(img[VFOA + 0x17], 0xFE);
+        let back = decode_settings_from_image(&img, schema).unwrap();
+        assert_eq!(back["vfoa.txpower3"], "Low");
+    }
+
+    /// The flag byte after the menu bits: single PTT is bit 1, VFO/MR lock bit
+    /// 0 (CHIRP `unknown9:6, singleptt:1, vfomrlock:1`).
+    #[test]
+    fn uv82_flags_land_in_the_second_flag_byte() {
+        let mut img = blank();
+        let schema = crate::seed::UV82_SETTINGS_SCHEMA;
+        apply_profile_settings(&mut img, schema, r#"{"singleptt":true,"rogerrx":"B"}"#).unwrap();
+        assert_eq!(img[SETTINGS + 0x2B], 0x02);
+        assert_eq!(img[SETTINGS + 0x28], 2);
+        apply_profile_settings(&mut img, schema, r#"{"vfomrlock":true}"#).unwrap();
+        assert_eq!(img[SETTINGS + 0x2B], 0x03);
+    }
+
+    /// `HN5RV01` firmware uses another DTMF map, A-D before * and # (CHIRP
+    /// `_get_settings`). CHIRP's own UV-5G image carries that firmware.
+    #[test]
+    fn hn5rv01_firmware_uses_its_own_dtmf_map() {
+        let schema = r#"[{"key":"pttid/0.code","type":"text"}]"#;
+        let mut img = blank();
+        apply_profile_settings(&mut img, schema, r#"{"pttid/0.code":"1A*"}"#).unwrap();
+        assert_eq!(&img[PTTID..PTTID + 3], &[1, 13, 11]);
+        let mut hn = blank();
+        hn[0x1838..0x1838 + 7].copy_from_slice(b"HN5RV01");
+        apply_profile_settings(&mut hn, schema, r#"{"pttid/0.code":"1A*"}"#).unwrap();
+        assert_eq!(&hn[PTTID..PTTID + 3], &[1, 10, 14]);
+        assert_eq!(decode_settings_from_image(&hn, schema).unwrap()["pttid/0.code"], "1A*");
+    }
+    /// An image whose firmware string says BFB251, as Tim's UV-5R's does, with
+    /// that radio's own `limits_old` bytes (identical in all 40 of its backups:
+    /// VHF on, 136-174; UHF on, 400-479) and the `limits_new` zeros 39 of them
+    /// carry.
+    fn bfb251() -> Vec<u8> {
+        let mut img = vec![0u8; 0x1948];
+        img[0x1838..0x1846].copy_from_slice(b"  Ver  BFB251 ");
+        img[0x1910..0x1928].copy_from_slice(&[
+            0x00, 0x00, 0x01, 0x01, 0x36, 0x01, 0x74, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x04, 0x00, 0x04, 0x79, 0x00,
+        ]);
+        img
+    }
+
+    const LIMITS_SCHEMA: &str = r#"[
+        {"key":"limits.vhf.enable","type":"boolean"},
+        {"key":"limits.vhf.lower","type":"integer","min":1,"max":1000},
+        {"key":"limits.vhf.upper","type":"integer","min":1,"max":1000},
+        {"key":"limits.uhf.enable","type":"boolean"},
+        {"key":"limits.uhf.lower","type":"integer","min":1,"max":1000},
+        {"key":"limits.uhf.upper","type":"integer","min":1,"max":1000}
+    ]"#;
+
+    /// CHIRP's `_is_orig()`: BFB below 291, and only on models whose class
+    /// leaves it to the firmware.
+    #[test]
+    fn orig_is_bfb_below_291_on_models_that_ask_the_firmware() {
+        let uv5r = &super::super::UV5R;
+        let uv82 = &crate::radios::baofeng_uv82::BAOFENG_UV82;
+        assert!(is_orig(uv5r, &bfb251()));
+        assert!(!is_orig(uv82, &bfb251()), "CHIRP pins the UV-82 to not-orig");
+        let mut img = bfb251();
+        img[0x1838..0x1846].copy_from_slice(b"  Ver  BFB297 ");
+        assert!(!is_orig(uv5r, &img));
+        img[0x1838..0x1846].copy_from_slice(b"HN5RV011\xff\xff\xff\xff\xff\xff");
+        assert!(!is_orig(uv5r, &img));
+        assert!(!is_orig(uv5r, &[0u8; 0x1808]), "no aux, no firmware string");
+        assert_eq!(aux_ranges(uv5r, &bfb251()), ORIG_AUX_RANGES);
+        assert_eq!(aux_ranges(uv5r, &img), SETTINGS_AUX_RANGES);
+    }
+
+    /// On BFB251 the band limits are `limits_old`: the radio's own factory
+    /// 136-174 / 400-479 read back, and an edit lands there, inside the aux
+    /// range that a settings write sends.
+    #[test]
+    fn orig_firmware_band_limits_are_the_old_block() {
+        let uv5r = &super::super::UV5R;
+        let img = bfb251();
+        let got = decode_settings_from_image_for(uv5r, &img, LIMITS_SCHEMA).unwrap();
+        assert_eq!(got["limits.vhf.enable"], true);
+        assert_eq!(got["limits.vhf.lower"], 136);
+        assert_eq!(got["limits.vhf.upper"], 174);
+        assert_eq!(got["limits.uhf.enable"], true);
+        assert_eq!(got["limits.uhf.lower"], 400);
+        assert_eq!(got["limits.uhf.upper"], 479);
+
+        // Writing what was read changes nothing.
+        let mut same = img.clone();
+        apply_profile_settings_for(uv5r, &mut same, LIMITS_SCHEMA, &got.to_string()).unwrap();
+        assert_eq!(same, img);
+
+        // An edit lands in limits_old, and limits_new is untouched.
+        let mut edited = img.clone();
+        apply_profile_settings_for(uv5r, &mut edited, LIMITS_SCHEMA, r#"{"limits.uhf.upper":450}"#).unwrap();
+        assert_eq!(&edited[0x1925..0x1927], &[0x04, 0x50]);
+        assert_eq!(&edited[0x1908..0x1910], &img[0x1908..0x1910]);
+        let runs = changed_runs(&img, &edited, aux_ranges(uv5r, &img), super::super::aux_offset);
+        assert_eq!(runs, [(0x1FD0, 0x1FE0)], "only reachable with the orig aux range");
+    }
+
+    /// A VFO step is written or read only when the schema's list is the one
+    /// this firmware uses: index 5 is 25.0 kHz on orig and 20.0 after.
+    #[test]
+    fn a_step_list_for_the_other_firmware_is_left_alone() {
+        let uv5r = &super::super::UV5R;
+        let gt5r = &crate::radios::baofeng_gt5r::BAOFENG_GT5R;
+        let six = r#"[{"key":"vfoa.step","type":"select","options":["2.5","5.0","6.25","10.0","12.5","25.0"]}]"#;
+        let eight = r#"[{"key":"vfoa.step","type":"select","options":["2.5","5.0","6.25","10.0","12.5","20.0","25.0","50.0"]}]"#;
+        let orig = bfb251();
+        let mut newer = bfb251();
+        newer[0x1838..0x1846].copy_from_slice(b"  Ver  BFB297 ");
+
+        let mut img = orig.clone();
+        assert_eq!(apply_profile_settings_for(uv5r, &mut img, six, r#"{"vfoa.step":"25.0"}"#).unwrap(), 1);
+        let mut img = newer.clone();
+        assert_eq!(apply_profile_settings_for(uv5r, &mut img, six, r#"{"vfoa.step":"25.0"}"#).unwrap(), 0);
+        assert!(decode_settings_from_image_for(uv5r, &newer, six).unwrap().get("vfoa.step").is_none());
+
+        let mut img = orig.clone();
+        assert_eq!(apply_profile_settings_for(gt5r, &mut img, eight, r#"{"vfoa.step":"20.0"}"#).unwrap(), 0);
+        let mut img = newer.clone();
+        assert_eq!(apply_profile_settings_for(gt5r, &mut img, eight, r#"{"vfoa.step":"20.0"}"#).unwrap(), 1);
     }
 }

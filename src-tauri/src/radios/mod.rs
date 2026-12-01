@@ -33,6 +33,13 @@ pub(crate) mod anytone_atd578uv;
 pub(crate) mod anytone_atd868uv;
 pub(crate) mod anytone_atd890uv;
 pub(crate) mod baofeng_uv5r;
+pub(crate) mod baofeng_uv82;
+pub(crate) mod baofeng_uv82hp;
+pub(crate) mod radioddity_uv82x3;
+pub(crate) mod baofeng_bff8hp;
+pub(crate) mod baofeng_uv6;
+pub(crate) mod baofeng_gt5r;
+pub(crate) mod radioddity_uv5g;
 pub(crate) mod binteradio_bt9000;
 pub(crate) mod card_file;
 #[cfg(test)]

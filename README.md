@@ -23,7 +23,14 @@ including programming several different radios from the same codeplug.
 
 | Radio | Verified | Modes | Bands | Programming | Notes |
 |-------|----------|-------|-------|-------------|-------|
-| **Baofeng UV-5R** | ✓ | Analog FM | VHF / UHF | Direct USB — read, write, settings | 128 channels, flat memory |
+| **Baofeng UV-5R** | ✓ | Analog FM | VHF / UHF | Direct USB — read, write, settings | 128 channels, flat memory. Band limits and the VFO step list follow the radio's firmware, as in CHIRP: on firmware before BFB291 the band limits are read from and written to the older block the radio actually uses (reading it is checked against real backups; a changed limit taking effect has not yet been checked on the radio) |
+| **Baofeng UV-82** | Experimental (CHIRP-based) | Analog FM | 130–176 / 400–521 MHz | Programming cable — read, write, settings | 128 channels; 77 settings — the UV-5R's plus roger beep on receive, VFO/MR switching and single PTT. On the UV-5R's driver, identified by the UV-82 magic. Channels and settings also checked in Baofeng's own UV-82C programmer |
+| **Baofeng UV-82HP** | Experimental (CHIRP-based) | Analog FM | 136–175 / 400–521 MHz | Programming cable — read, write, settings | 128 channels, High / Mid / Low power; 77 settings — the UV-5R's plus VFO/MR switching, single PTT and the tone-burst frequency. Also the Tenway UV-82 Pro. Answers the same magic as the UV-82, so pick the model that matches the radio. Channels and settings also checked in Baofeng's own UV-82HP programmer |
+| **Radioddity UV-82X3** | Experimental (CHIRP-based) | Analog FM | 130–176 / 200–260 / 400–521 MHz | Programming cable — read, write, settings | 128 channels; the UV-82's 77 settings. Answers the same magic as the UV-82, so pick the model that matches the radio |
+| **Baofeng BF-F8HP** | Experimental (CHIRP-based) | Analog FM | 130–180 / 400–521 MHz | Programming cable — read, write, settings | 128 channels, High / Mid / Low power; 74 settings. Answers the same magic as the UV-5R, so the app cannot tell them apart: choose BF-F8HP for an 8 W radio, or its power levels are written as the UV-5R's. Channels also checked in Baofeng's own BF-F8HP programmer |
+| **Baofeng UV-6** | Experimental (CHIRP-based) | Analog FM | 130–176 / 400–520 MHz | Programming cable — read, write, settings | 128 channels; 19 settings — the ones CHIRP offers for it. No aux block, so no power-on message or band limits, and no VFO or DTMF settings. Also the UV-7 |
+| **Baofeng GT-5R** | Experimental (CHIRP-based) | Analog FM | 144–148 / 420–450 MHz TX, 130–176 / 400–520 MHz RX | Programming cable — read, write, settings | 128 channels; the UV-5R's 74 settings. Answers the same magic as the UV-5R. Channels outside the transmit bands are programmed receive-only |
+| **Radioddity UV-5G** | Experimental (CHIRP-based) | Analog FM | 130–176 / 400–520 MHz | Programming cable — read, write, settings | 128 channels; the UV-5R's 74 settings. Sold for GMRS; whether it refuses to transmit outside GMRS is not known here. Its firmware uses a different DTMF code map, which the app follows |
 | **TIDRADIO TD-H3** | ✓ | Analog FM/NFM/AM | VHF / UHF / 1.25 m | Direct USB — read, write, settings | 200 channels, tri-band |
 | **AnyTone AT-D890UV** | ✓ | DMR + Analog | VHF / UHF | Direct USB — channels, zones, scan lists, settings, call-sign DB | 4000 channels; full DMR: zones, talkgroups, 308k-entry caller-ID database |
 | **AnyTone AT-D578UV** | ✓ | DMR + Analog mobile | 2 m / 1.25 m / 70 cm | Direct USB — channels, zones, scan lists, talkgroups, settings, call-sign DB | 4000 channels in 250 zones; 264 menu settings including the FM and DMR APRS setup; 500k-entry caller-ID database. AM channels in 108–136 MHz go to the air-band memory, which only the D578UV **PLUS** receives — that part is written to the published map but has not been checked on a PLUS. Same protocol as the D890UV over a different memory map |
@@ -48,8 +55,12 @@ including programming several different radios from the same codeplug.
 **Verified** ✓ means the radio's support is hardware verified: programmed on a real radio, then
 read back. A radio marked **Experimental** was built from published research and the open-source
 CHIRP project and checked byte for byte against CHIRP's own output, but has not yet been tested on
-a real radio by this project. Save a backup from the radio before writing to one. If you own one,
-an issue saying what works and what doesn't is what moves it to ✓.
+a real radio by this project. Where the manufacturer's own programming software was available, it
+was also used to open the app's images (the Baofeng UV-82, UV-82HP and BF-F8HP); where it disagreed
+with CHIRP, the app follows the manufacturer. Save a backup from the radio before writing to one.
+If you own one, an issue saying what works and what doesn't is what moves it to ✓. See
+[docs/radios/baofeng-uv5r-family.md](docs/radios/baofeng-uv5r-family.md) for the Baofeng family's
+evidence.
 
 Direct USB and cable programming reads the radio's current image, applies your changes, backs up
 the original, writes, and can verify the result byte-for-byte. The Kenwood TM-D710 and the Yaesu
@@ -102,7 +113,8 @@ bench. If you own one of these and want to help measure or test it, say so on it
 - **DMR contacts** — a local mirror of the [radioid.net](https://radioid.net) DMR-ID → callsign
   database, with prioritized export and direct caller-ID database programming (AnyTone D890UV,
   D578UV and D868UV; TYT MD-380 with patched firmware).
-- **Direct radio programming** over USB or a programming cable (Baofeng UV-5R, TIDRADIO TD-H3,
+- **Direct radio programming** over USB or a programming cable (Baofeng UV-5R, and as Experimental
+  models the UV-82, UV-82HP, UV-82X3, BF-F8HP, UV-6, GT-5R and UV-5G; TIDRADIO TD-H3,
   AnyTone D890UV, D578UV and D868UV, Binteradio BT-9000, Icom ID-5100, Kenwood TH-D72 and TM-D710,
   Quansheng UV-K5 (stock and egzumer), TYT MD-380, Yaesu FT-857D / FT-897 and FT-891) with backup, write, and
   read-back verify.
@@ -198,7 +210,8 @@ WW8L Codeplug Magic is licensed under the **GNU General Public License v3.0** �
 Every borrowing is also cited at its use site in the source. This section is the summary.
 
 **[CHIRP](https://chirpmyradio.com)** — GPLv3, compatible. Struct layouts, tone tables, and
-encode/decode routines for the Baofeng and TIDRADIO drivers; the FT5D settings map (from
+encode/decode routines for the Baofeng and TIDRADIO drivers, including the seven Experimental
+UV-5R-family models (from `uv5r.py`: idents, power levels, bands and per-model settings); the FT5D settings map (from
 `ft1d.py`); the Icom `.icf` container format and the Icom clone protocol (from `icf.py`); the
 ID-5100 memory, bank and bitmap layout (from `id5100.py`); the ID-51 Plus memory, bank and
 bitmap layout (from `id51plus.py`); and the TH-D75 channel memory layout (from `thd74.py`).

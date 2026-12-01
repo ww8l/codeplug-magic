@@ -19,6 +19,11 @@
 
 pub(crate) mod settings;
 
+#[cfg(test)]
+mod fake_tests;
+#[cfg(test)]
+mod oracle;
+
 use std::time::Duration;
 
 use serde::Serialize;
@@ -36,13 +41,97 @@ use crate::radios::driver::{
 const BAUD: u32 = 9600;
 const TIMEOUT: Duration = Duration::from_secs(1);
 
-/// UV-5R family identify magics (subset of `uv5r.py` `_idents`). Tried in order;
-/// the original UV-5R and the "291"/UV-6-era firmwares cover the vast majority
-/// of real radios. The label is reported back so the user can see which matched.
+/// UV-5R identify magics, CHIRP `uv5r.py`'s `BaofengUV5R._idents`. Tried in
+/// order; the label is reported back so the user can see which matched.
+///
+/// The UV-6's magic used to be here too, which CHIRP's UV-5R never tries: a
+/// UV-6 on the cable was taken for a UV-5R and read and written with the aux
+/// block it does not have. The UV-6 is a model of its own now (#168), with no
+/// aux block, so a UV-5R that answers only that magic is refused here.
 const IDENTS: &[(&str, &[u8])] = &[
     ("UV5R_ORIG", &[0x50, 0xBB, 0xFF, 0x01, 0x25, 0x98, 0x4D]),
     ("UV5R_291", &[0x50, 0xBB, 0xFF, 0x20, 0x12, 0x07, 0x25]),
-    ("UV5R_UV6", &[0x50, 0xBB, 0xFF, 0x20, 0x12, 0x08, 0x23]),
+];
+
+/// One radio model on the UV-5R clone protocol. The UV-5R itself is [`UV5R`];
+/// the experimental siblings from CHIRP's `uv5r.py` (#168) each have a folder
+/// of their own holding a `Variant` and a [`BaofengUv5r`] around it, so they
+/// share this hardware-proven session code and differ only in what CHIRP says
+/// differs: which magics the radio answers, whether it has the aux block, and
+/// two or three power levels.
+pub(crate) struct Variant {
+    /// `driver_key`, which is also the folder name.
+    pub key: &'static str,
+    /// What the app and the README call it ("Baofeng UV-82").
+    pub display_name: &'static str,
+    /// Short model name for messages ("UV-82").
+    pub short: &'static str,
+    /// The magics this model answers, in the order CHIRP tries them. A radio
+    /// that answers none of them is not this model, and nothing is read or
+    /// written.
+    pub idents: &'static [(&'static str, &'static [u8])],
+    /// The aux block at radio 0x1EC0 (firmware string, power-on message, band
+    /// limits). CHIRP's `_aux_block`; only the UV-6 lacks it.
+    pub aux_block: bool,
+    /// High / Med / Low (`lowpower` 0/1/2) rather than High / Low (0/1).
+    pub tri_power: bool,
+    /// Whether the firmware string decides CHIRP's `_is_orig()` (pre-BFB291:
+    /// old band-limit block, 6-entry VFO step list). True where CHIRP's class
+    /// leaves it to the firmware (UV-5R, GT-5R, UV-5G); false where the class
+    /// pins it to "not orig" (the UV-82 family, BF-F8HP, UV-6).
+    pub orig_by_firmware: bool,
+    /// Backup file-name prefix (`uv5r-prewrite-….img`). Also how a restore
+    /// refuses a sibling's backup, whose image looks exactly like this one's.
+    pub file_prefix: &'static str,
+    /// [`RadioDriver::hardware_verified`].
+    pub hardware_verified: bool,
+}
+
+/// The Baofeng UV-5R — the hardware-verified member of the family.
+pub(crate) static UV5R: Variant = Variant {
+    key: "baofeng_uv5r",
+    display_name: "Baofeng UV-5R",
+    short: "UV-5R",
+    idents: IDENTS,
+    aux_block: true,
+    tri_power: false,
+    orig_by_firmware: true,
+    file_prefix: "uv5r",
+    hardware_verified: true,
+};
+
+/// CHIRP's other `uv5r.py` magics, for the experimental siblings.
+pub(crate) const MAGIC_291: (&str, &[u8]) = ("UV5R_291", &[0x50, 0xBB, 0xFF, 0x20, 0x12, 0x07, 0x25]);
+pub(crate) const MAGIC_ORIG: (&str, &[u8]) = ("UV5R_ORIG", &[0x50, 0xBB, 0xFF, 0x01, 0x25, 0x98, 0x4D]);
+pub(crate) const MAGIC_UV82: (&str, &[u8]) = ("UV82", &[0x50, 0xBB, 0xFF, 0x20, 0x13, 0x01, 0x05]);
+pub(crate) const MAGIC_UV6: (&str, &[u8]) = ("UV6", &[0x50, 0xBB, 0xFF, 0x20, 0x12, 0x08, 0x23]);
+pub(crate) const MAGIC_UV6_ORIG: (&str, &[u8]) = ("UV6_ORIG", &[0x50, 0xBB, 0xFF, 0x12, 0x03, 0x98, 0x4D]);
+pub(crate) const MAGIC_A58: (&str, &[u8]) = ("A58", &[0x50, 0xBB, 0xFF, 0x20, 0x14, 0x04, 0x13]);
+pub(crate) const MAGIC_UV5G: (&str, &[u8]) = ("UV5G", &[0x50, 0xBB, 0xFF, 0x20, 0x12, 0x06, 0x25]);
+
+/// Every name a family member's backup can start with, and the model it
+/// belongs to, so a restore can tell a sibling's backup from an unrelated file
+/// name (a CHIRP `.img`, say), which it allows. Two per model: the driver's own
+/// prefix (`uv82hp-prewrite-…`, `uv82hp-presettings-…`) and the driver key the
+/// command layer names Download and settings-read backups with
+/// (`baofeng_uv82hp-…`, `baofeng_uv82hp-settings-…`).
+const FAMILY_PREFIXES: &[(&str, &str)] = &[
+    ("uv5r", "UV-5R"),
+    ("baofeng_uv5r", "UV-5R"),
+    ("uv82", "UV-82"),
+    ("baofeng_uv82", "UV-82"),
+    ("uv82hp", "UV-82HP"),
+    ("baofeng_uv82hp", "UV-82HP"),
+    ("uv82x3", "UV-82X3"),
+    ("radioddity_uv82x3", "UV-82X3"),
+    ("bff8hp", "BF-F8HP"),
+    ("baofeng_bff8hp", "BF-F8HP"),
+    ("uv6", "UV-6"),
+    ("baofeng_uv6", "UV-6"),
+    ("gt5r", "GT-5R"),
+    ("baofeng_gt5r", "GT-5R"),
+    ("uv5g", "UV-5G"),
+    ("radioddity_uv5g", "UV-5G"),
 ];
 
 // Buffer-offset memory map (image includes the 8-byte ident prefix).
@@ -77,11 +166,30 @@ const IDENT_TERMINATOR: u8 = 0xDD;
 /// and this is the path an operator reaches for after a bad write. The lengths
 /// are the two [`download`] produces (`0x1948`) and the aux-less CHIRP form
 /// (`0x1808`) — the same pair CHIRP's own `match_model` accepts.
+#[cfg(test)]
 pub(crate) fn check_restore_image(image: &[u8]) -> Result<(), String> {
-    if image.len() != MIN_IMAGE_LEN && image.len() != FULL_IMAGE_LEN {
+    check_restore_image_for(&UV5R, image)
+}
+
+/// [`check_restore_image`] for any family member. A model without the aux
+/// block (the UV-6) only ever produces the short form, so a long image is some
+/// other radio's.
+pub(crate) fn check_restore_image_for(v: &Variant, image: &[u8]) -> Result<(), String> {
+    let short = v.short;
+    let ok_len = if v.aux_block {
+        image.len() == MIN_IMAGE_LEN || image.len() == FULL_IMAGE_LEN
+    } else {
+        image.len() == MIN_IMAGE_LEN
+    };
+    if !ok_len {
+        let lens = if v.aux_block {
+            format!("{MIN_IMAGE_LEN} or {FULL_IMAGE_LEN}")
+        } else {
+            format!("{MIN_IMAGE_LEN}")
+        };
         return Err(format!(
-            "this file is {} bytes — a UV-5R backup is {MIN_IMAGE_LEN} or {FULL_IMAGE_LEN}. \
-             Pick a .img taken from a UV-5R (radio-backups/ also holds images for other \
+            "this file is {} bytes — a {short} backup is {lens}. \
+             Pick a .img taken from a {short} (radio-backups/ also holds images for other \
              radios, which must not be written to this one).",
             image.len()
         ));
@@ -89,11 +197,32 @@ pub(crate) fn check_restore_image(image: &[u8]) -> Result<(), String> {
     if image[7] != IDENT_TERMINATOR {
         return Err(format!(
             "this file does not start with a radio ident (byte 7 is 0x{:02X}, expected \
-             0x{IDENT_TERMINATOR:02X}) — it is not a UV-5R backup image.",
+             0x{IDENT_TERMINATOR:02X}) — it is not a {short} backup image.",
             image[7]
         ));
     }
     Ok(())
+}
+
+/// A backup this app took from a SIBLING model is the same shape as this
+/// model's own, and its band limits and power levels mean something else here.
+/// Refuse it by its file name, the one thing that says which model wrote it.
+/// A name with no family prefix (a CHIRP `.img`, a renamed file) is allowed.
+pub(crate) fn check_restore_file_name_for(v: &Variant, file_name: &str) -> Result<(), String> {
+    let lower = file_name.to_ascii_lowercase();
+    let writer = FAMILY_PREFIXES
+        .iter()
+        .filter(|(prefix, _)| lower.starts_with(&format!("{prefix}-")))
+        .max_by_key(|(prefix, _)| prefix.len());
+    match writer {
+        Some((prefix, model)) if *prefix != v.file_prefix && *prefix != v.key => Err(format!(
+            "{file_name} is a backup this app took from a {model}, not a {}. Its band \
+             limits and power levels mean something else on this radio, so it is not \
+             written here. Pick a {}-… backup.",
+            v.short, v.file_prefix
+        )),
+        _ => Ok(()),
+    }
 }
 
 // Radio-address ranges we write on upload (buffer offset = addr + 8). We touch
@@ -117,27 +246,38 @@ const UV5R_DTCS: [u16; 105] = [
 // Driver registration (RadioDriver + ImageProgrammer)
 // ============================================================
 
-/// The UV-5R driver unit type. All protocol state lives on the serial port; the
-/// driver itself is stateless, so a single static instance serves the registry.
-pub(crate) struct BaofengUv5r;
+/// A UV-5R-family driver: the shared session code below, parameterised by the
+/// model's [`Variant`]. All protocol state lives on the serial port; the driver
+/// itself is stateless, so one static instance per model serves the registry.
+pub(crate) struct BaofengUv5r(pub &'static Variant);
 
-/// Registry entry (see `radios/registry.rs`). `identify`/`download_image` reach
-/// it through the registry as of 3.6c and `read_radio_settings` as of 3.6d; the
-/// remaining program commands still call the module functions below directly
-/// until 3.6e.
-pub(crate) static DRIVER: BaofengUv5r = BaofengUv5r;
+/// Registry entry (see `radios/registry.rs`) for the UV-5R itself.
+pub(crate) static DRIVER: BaofengUv5r = BaofengUv5r(&UV5R);
+
+/// An open, identified clone session: the port, the magic that matched, the ident.
+pub(crate) type Session = (Box<dyn SerialPort>, String, Vec<u8>);
+
+impl BaofengUv5r {
+    /// Open the port and identify as THIS model: only its own magics are tried,
+    /// so a radio that is some other model is refused before a byte is read.
+    pub(crate) fn connect(&self, port: &str) -> Result<Session, String> {
+        let mut p = open_port(port)?;
+        let (magic, ident) = ident_radio_as(&mut *p, self.0)?;
+        Ok((p, magic, ident))
+    }
+}
 
 impl RadioDriver for BaofengUv5r {
     fn key(&self) -> &'static str {
-        "baofeng_uv5r"
+        self.0.key
     }
 
     fn display_name(&self) -> &'static str {
-        "Baofeng UV-5R"
+        self.0.display_name
     }
 
     fn hardware_verified(&self) -> bool {
-        true
+        self.0.hardware_verified
     }
 
     fn baud(&self) -> u32 {
@@ -145,8 +285,7 @@ impl RadioDriver for BaofengUv5r {
     }
 
     fn identify(&self, port: &str) -> Result<RadioIdentity, String> {
-        let mut p = open_port(port)?;
-        let (matched, ident) = ident_radio(&mut *p)?;
+        let (_p, matched, ident) = self.connect(port)?;
         Ok(RadioIdentity {
             matched,
             ident_hex: hex(&ident),
@@ -163,9 +302,6 @@ impl RadioDriver for BaofengUv5r {
         Some(self)
     }
 
-    /// Read only: the UV-5R has no standalone settings-write path — its profile
-    /// settings are encoded into the image `program_codeplug` uploads, never
-    /// pushed on their own. Hence [`SettingsReader`] without [`SettingsWriter`].
     fn as_settings_reader(&self) -> Option<&dyn crate::radios::driver::SettingsReader> {
         Some(self)
     }
@@ -179,27 +315,27 @@ impl RadioDriver for BaofengUv5r {
 
 impl ImageRestorer for BaofengUv5r {
     fn check_restore_image(&self, image: &[u8]) -> Result<(), String> {
-        check_restore_image(image)
+        check_restore_image_for(self.0, image)
     }
 
-    /// Hardware-proven flow, moved here verbatim from `restore_image`: one
-    /// port, one handshake, one upload. The magic check stays — the file having
-    /// the right shape does not make the radio on the cable a UV-5R.
+    fn check_restore_file_name(&self, file_name: &str) -> Result<(), String> {
+        check_restore_file_name_for(self.0, file_name)
+    }
+
+    /// Hardware-proven flow (on the UV-5R), moved here verbatim from
+    /// `restore_image`: one port, one handshake, one upload. The ident check
+    /// stays — the file having the right shape does not make the radio on the
+    /// cable this model.
     fn restore_image(&self, port: &str, image: &[u8]) -> Result<(), String> {
-        let mut p = open_port(port)?;
-        let (magic, _ident) = ident_radio(&mut *p)?;
-        if !magic.starts_with("UV5R") {
-            return Err("the connected radio did not identify as a UV-5R".into());
-        }
-        upload_full_image(&mut *p, image)
+        let (mut p, _magic, _ident) = self.connect(port)?;
+        upload_full_image(&mut *p, image, settings::aux_ranges(self.0, image))
     }
 }
 
 impl ImageReader for BaofengUv5r {
     fn download_image(&self, port: &str) -> Result<(RadioIdentity, Vec<u8>), String> {
-        let mut p = open_port(port)?;
-        let (matched, ident) = ident_radio(&mut *p)?;
-        let image = download(&mut *p, &ident)?;
+        let (mut p, matched, ident) = self.connect(port)?;
+        let image = download(&mut *p, &ident, self.0.aux_block)?;
         Ok((
             RadioIdentity {
                 matched,
@@ -210,7 +346,7 @@ impl ImageReader for BaofengUv5r {
         ))
     }
     fn decode_sample(&self, image: &[u8]) -> Vec<DecodedChannelSample> {
-        decode_channels(image).into_iter().map(decoded_to_sample).collect()
+        decode_channels_for(self.0, image).into_iter().map(decoded_to_sample).collect()
     }
 }
 
@@ -223,50 +359,47 @@ impl ImageProgrammer for BaofengUv5r {
         true
     }
 
-
-
     fn upload_image(&self, port: &str, image: &[u8]) -> Result<(), String> {
+        let short = self.0.short;
         if image.len() < MIN_IMAGE_LEN {
             return Err(format!(
-                "image is only {} bytes — not a UV-5R image.",
+                "image is only {} bytes — not a {short} image.",
                 image.len()
             ));
         }
-        let mut p = open_port(port)?;
-        let (magic, _ident) = ident_radio(&mut *p)?;
-        if !magic.starts_with("UV5R") {
-            return Err("the connected radio did not identify as a UV-5R".into());
-        }
-        upload_full_image(&mut *p, image)
+        let (mut p, _magic, _ident) = self.connect(port)?;
+        upload_full_image(&mut *p, image, settings::aux_ranges(self.0, image))
     }
 
     fn build_image(
         &self,
-        _model: &RadioModel,
+        model: &RadioModel,
         channels: &[SlotChannel],
         base: &[u8],
     ) -> Result<Vec<u8>, String> {
+        let short = self.0.short;
         if base.len() < MIN_IMAGE_LEN {
             return Err(format!(
-                "base image is only {} bytes — not a UV-5R image.",
+                "base image is only {} bytes — not a {short} image.",
                 base.len()
             ));
         }
         if channels.len() > CHANNEL_COUNT {
             return Err(format!(
-                "{} channels exceed the UV-5R's {CHANNEL_COUNT} memories.",
+                "{} channels exceed the {short}'s {CHANNEL_COUNT} memories.",
                 channels.len()
             ));
         }
         let mut image = base.to_vec();
-        patch_image(&mut image, channels);
+        patch_image_for(self.0, model, &mut image, channels);
         Ok(image)
     }
 
     /// Moved verbatim from `commands::program::program_codeplug` in Chunk 3.6e.
-    /// Hardware-proven flow, unchanged: download + back up the current image,
-    /// patch channels/names (and the profile's settings, if any) into THAT
-    /// image so every untouched byte goes back exactly as read, upload, verify.
+    /// Hardware-proven flow (on the UV-5R), unchanged: download + back up the
+    /// current image, patch channels/names (and the profile's settings, if any)
+    /// into THAT image so every untouched byte goes back exactly as read,
+    /// upload, verify.
     ///
     /// Which ranges get uploaded depends on whether settings are written —
     /// CHIRP's full main + aux ranges when they are, channels + names alone when
@@ -276,31 +409,28 @@ impl ImageProgrammer for BaofengUv5r {
         port: &str,
         req: &ImageProgramRequest,
     ) -> Result<CodeplugProgramReport, String> {
+        let v = self.0;
         if req.channels.len() > CHANNEL_COUNT {
             return Err(format!(
-                "Codeplug has {} programmable channels, but the UV-5R holds only {CHANNEL_COUNT}.",
-                req.channels.len()
+                "Codeplug has {} programmable channels, but the {} holds only {CHANNEL_COUNT}.",
+                req.channels.len(),
+                v.short
             ));
         }
         let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
         let backup_path = req
             .backup_dir
-            .join(backup_filename("prewrite", req.label, &stamp));
-
-        let mut p = open_port(port)?;
+            .join(backup_filename_for(v, "prewrite", req.label, &stamp));
 
         // 1. Download + back up the current radio contents.
-        let (magic, ident) = ident_radio(&mut *p)?;
-        if !magic.starts_with("UV5R") {
-            return Err("the connected radio did not identify as a UV-5R".into());
-        }
-        let mut image = download(&mut *p, &ident)?;
+        let (mut p, _magic, ident) = self.connect(port)?;
+        let mut image = download(&mut *p, &ident, v.aux_block)?;
         std::fs::write(&backup_path, &image)
             .map_err(|e| format!("could not write backup {}: {e}", backup_path.display()))?;
 
         // 2. Patch the channel + name regions in the downloaded image.
         let channels_written = req.channels.len();
-        patch_image(&mut image, req.channels);
+        patch_image_for(v, req.model, &mut image, req.channels);
 
         // 2b. Patch the radio profile's non-channel settings into the image, if
         //     the profile carries them. This makes the profile authoritative:
@@ -308,7 +438,8 @@ impl ImageProgrammer for BaofengUv5r {
         let settings_written = match req.settings {
             Some((settings, schema)) => {
                 let settings_json = serde_json::to_string(settings).estr()?;
-                Some(settings::apply_profile_settings(
+                Some(settings::apply_profile_settings_for(
+                    v,
                     &mut image,
                     schema,
                     &settings_json,
@@ -335,11 +466,11 @@ impl ImageProgrammer for BaofengUv5r {
             )
         };
         let (main, aux): (&[Range], &[Range]) = if settings_written.is_some() {
-            (settings::SETTINGS_MAIN_RANGES, settings::SETTINGS_AUX_RANGES)
+            (settings::SETTINGS_MAIN_RANGES, settings::aux_ranges(v, &image))
         } else {
             (&[CHANNEL_ADDR, NAME_ADDR], &[])
         };
-        let checked = upload_and_verify(&mut *p, &image, main, aux).map_err(restore_hint)?;
+        let checked = upload_and_verify(&mut *p, v, &image, main, aux).map_err(restore_hint)?;
 
         // 4. Read back and verify (non-fatal: a write that ack'd every block
         //    succeeded; verification is a best-effort confirmation).
@@ -351,7 +482,7 @@ impl ImageProgrammer for BaofengUv5r {
                     "Write completed, but read-back verification could not run ({e}). \
                      Power-cycle the radio and use Download to confirm."
                 )),
-                decode_channels(&image),
+                decode_channels_for(v, &image),
             ),
         };
 
@@ -397,11 +528,12 @@ pub(crate) type Verified = (bool, Option<String>, Vec<DecodedChannel>);
 /// is checked is exactly what was written.
 pub(crate) fn upload_and_verify(
     p: &mut dyn SerialPort,
+    v: &Variant,
     image: &[u8],
     main: &[Range],
     aux: &[Range],
 ) -> Result<Result<Verified, String>, String> {
-    reident_with_retry(p)?;
+    reident_with_retry(p, v)?;
     let mut written: Vec<WrittenRange> = Vec::new();
     for &range in main {
         write_region(p, image, range.0, range.1)?;
@@ -411,7 +543,7 @@ pub(crate) fn upload_and_verify(
         write_aux_region(p, image, range.0, range.1)?;
         written.push(WrittenRange::aux(range));
     }
-    Ok(verify_after_write(p, image, &written))
+    Ok(verify_after_write(p, v, image, &written))
 }
 
 /// Narrow the driver's own richer decode to the generic sanity-sample shape.
@@ -484,7 +616,7 @@ fn do_ident(p: &mut dyn SerialPort, magic: &[u8], secondack: bool) -> Result<Vec
         std::thread::sleep(Duration::from_millis(10));
     }
     if read_byte(p)? != Some(0x06) {
-        return Err("no response to identify (radio off, wrong cable, or not a UV-5R?)".into());
+        return Err("no response to identify (radio off, wrong cable, or not this model?)".into());
     }
     p.write_all(&[0x02]).estr()?;
 
@@ -525,10 +657,29 @@ fn do_ident(p: &mut dyn SerialPort, magic: &[u8], secondack: bool) -> Result<Vec
     Ok(ident)
 }
 
-/// Try each known magic until one identifies the radio.
-pub(crate) fn ident_radio(p: &mut dyn SerialPort) -> Result<(String, Vec<u8>), String> {
+/// Try each of the model's magics until one identifies the radio.
+///
+/// Only THIS model's magics: a radio that answers none of them is not this
+/// model, and it is refused here, before anything is read or written. That is
+/// CHIRP's gate too — its `_basetype` firmware strings only label a FILE, and
+/// they cannot tell siblings apart (the Radioddity UV-5G's `HN5RV011` is in the
+/// UV-82X3's list).
+pub(crate) fn ident_radio_as(p: &mut dyn SerialPort, v: &Variant) -> Result<(String, Vec<u8>), String> {
+    ident_radio_with(p, v.idents).map_err(|e| {
+        format!(
+            "{e}. The radio did not answer as a {} — check the model chosen for this \
+             radio, the cable, and that the radio is on.",
+            v.short
+        )
+    })
+}
+
+fn ident_radio_with(
+    p: &mut dyn SerialPort,
+    idents: &[(&'static str, &'static [u8])],
+) -> Result<(String, Vec<u8>), String> {
     let mut last = String::from("no contact with radio");
-    for (name, magic) in IDENTS {
+    for (name, magic) in idents {
         match do_ident(p, magic, true) {
             Ok(ident) => return Ok((name.to_string(), ident)),
             Err(e) => {
@@ -547,12 +698,15 @@ pub(crate) fn ident_radio(p: &mut dyn SerialPort) -> Result<(String, Vec<u8>), S
 /// Retry the identify sequence over a window of several seconds instead of
 /// giving up after a single pass (which was the cause of the spurious
 /// "no response to identify" right after a successful read).
-pub(crate) fn reident_with_retry(p: &mut dyn SerialPort) -> Result<(String, Vec<u8>), String> {
+pub(crate) fn reident_with_retry(
+    p: &mut dyn SerialPort,
+    v: &Variant,
+) -> Result<(String, Vec<u8>), String> {
     const ATTEMPTS: usize = 5;
     let mut last = String::from("no contact with radio");
     for attempt in 0..ATTEMPTS {
         let _ = p.clear(ClearBuffer::All);
-        match ident_radio(p) {
+        match ident_radio_with(p, v.idents) {
             Ok(found) => return Ok(found),
             Err(e) => {
                 last = e;
@@ -599,10 +753,24 @@ fn read_block(
     Ok(chunk)
 }
 
-/// Faithful port of `_do_download` for an aux-block radio (the UV-5R). Returns
-/// the full image buffer (ident prefix + main 0x0000..0x1800 + aux block).
-pub(crate) fn download(p: &mut dyn SerialPort, ident: &[u8]) -> Result<Vec<u8>, String> {
+/// Faithful port of `_do_download`. Returns the image buffer: ident prefix +
+/// main 0x0000..0x1800, then the aux block for a radio that has one.
+///
+/// A radio without the aux block (CHIRP `_aux_block = False`, the UV-6) gets
+/// CHIRP's other opening instead: one discarded read of block 0x0000, then the
+/// main block, and no aux read at all. NOT hardware-confirmed for that path.
+pub(crate) fn download(p: &mut dyn SerialPort, ident: &[u8], aux_block: bool) -> Result<Vec<u8>, String> {
     let mut data = ident.to_vec();
+
+    if !aux_block {
+        let _block0 = read_block(p, 0x0000, 0x40, true)?;
+        let mut addr = 0x0000u16;
+        while addr < 0x1800 {
+            data.extend(read_block(p, addr, 0x40, false)?);
+            addr += 0x40;
+        }
+        return Ok(data);
+    }
 
     // Firmware-version probe (not appended): first read uses first_command=true.
     // block2[15] == 0xFF flags the known "dropped byte" issue, which changes how
@@ -656,13 +824,19 @@ pub struct DecodedChannel {
     /// Human-readable tone summary decoded from the channel bytes, e.g.
     /// "T 88.5", "TSQL 100.0", "DTCS 023 N", "Cross Tone->DTCS", or "—".
     pub tone: String,
-    /// "High" or "Low" (the radio's stored TX power level).
+    /// "High", "Med" or "Low" (the radio's stored TX power level).
     pub power: String,
 }
 
 /// Decode programmed channels from an image for a sanity display. Empty slots
 /// (rxfreq all 0xFF) are skipped.
+#[cfg(test)]
 pub(crate) fn decode_channels(image: &[u8]) -> Vec<DecodedChannel> {
+    decode_channels_for(&UV5R, image)
+}
+
+/// [`decode_channels`] for any family member (power has three levels on some).
+pub(crate) fn decode_channels_for(v: &Variant, image: &[u8]) -> Vec<DecodedChannel> {
     let mut out = Vec::new();
     for i in 0..CHANNEL_COUNT {
         let off = CHANNEL_BASE + i * ENTRY_LEN;
@@ -678,7 +852,7 @@ pub(crate) fn decode_channels(image: &[u8]) -> Vec<DecodedChannel> {
         let rxtone = u16::from_le_bytes([image[off + 8], image[off + 9]]);
         let txtone = u16::from_le_bytes([image[off + 10], image[off + 11]]);
         let tone = decode_tone_summary(rxtone, txtone);
-        let power = if image[off + 14] & 0x03 == 0 { "High" } else { "Low" };
+        let power = decode_power(v, image[off + 14]);
         out.push(DecodedChannel {
             index: i,
             name,
@@ -734,7 +908,19 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
 /// `label` is a human name (codeplug or profile) slugged to a filesystem-safe,
 /// lowercase, dash-separated form; an empty/symbol-only label is omitted so the
 /// name falls back to `uv5r-{kind}-{stamp}.img`.
+#[cfg(test)]
 pub(crate) fn backup_filename(kind: &str, label: &str, stamp: &impl std::fmt::Display) -> String {
+    backup_filename_for(&UV5R, kind, label, stamp)
+}
+
+/// [`backup_filename`] under the model's own prefix (`uv82-prewrite-….img`).
+pub(crate) fn backup_filename_for(
+    v: &Variant,
+    kind: &str,
+    label: &str,
+    stamp: &impl std::fmt::Display,
+) -> String {
+    let prefix = v.file_prefix;
     let mut slug = String::new();
     let mut prev_dash = false;
     for ch in label.chars() {
@@ -748,9 +934,9 @@ pub(crate) fn backup_filename(kind: &str, label: &str, stamp: &impl std::fmt::Di
     }
     let slug: String = slug.trim_end_matches('-').chars().take(40).collect();
     if slug.is_empty() {
-        format!("uv5r-{kind}-{stamp}.img")
+        format!("{prefix}-{kind}-{stamp}.img")
     } else {
-        format!("uv5r-{kind}-{slug}-{stamp}.img")
+        format!("{prefix}-{kind}-{slug}-{stamp}.img")
     }
 }
 
@@ -775,13 +961,14 @@ pub(crate) fn backup_filename(kind: &str, label: &str, stamp: &impl std::fmt::Di
 /// case is diagnosable rather than mysterious.
 pub(crate) fn verify_after_write(
     p: &mut dyn SerialPort,
+    v: &Variant,
     intended: &[u8],
     written: &[WrittenRange],
 ) -> Result<(bool, Option<String>, Vec<DecodedChannel>), String> {
     std::thread::sleep(Duration::from_secs(1));
-    let (_m, ident) = reident_with_retry(p)?;
-    let readback = download(p, &ident)?;
-    let actual = decode_channels(&readback);
+    let (_m, ident) = reident_with_retry(p, v)?;
+    let readback = download(p, &ident, v.aux_block)?;
+    let actual = decode_channels_for(v, &readback);
     let (ok, note) = compare_written(intended, &readback, written);
     Ok((ok, note, actual))
 }
@@ -849,7 +1036,17 @@ pub(crate) fn compare_written(
 /// lands in its preserved slot and every other slot (codeplug gaps from excluded
 /// channels, plus trailing memories) is cleared (0xFF = empty). The result makes
 /// the radio match the codeplug exactly while keeping channel positions stable.
+#[cfg(test)]
 pub(crate) fn patch_image(image: &mut [u8], slots: &[SlotChannel]) {
+    patch_image_for(&UV5R, &RadioModel::default(), image, slots)
+}
+
+/// [`patch_image`] for a family member. A channel the model can hear but not
+/// transmit on (`ChannelFit::ReceiveOnly` — the GT-5R outside 144-148 and
+/// 420-450) is written with the transmit frequency blank, CHIRP's `duplex =
+/// "off"` (`txfreq` all 0xFF), rather than left able to key up out of band.
+/// No UV-5R channel is ever receive-only: its seed has no separate RX bands.
+pub(crate) fn patch_image_for(v: &Variant, model: &RadioModel, image: &mut [u8], slots: &[SlotChannel]) {
     // Index the included channels by their preserved slot.
     let mut assigned: Vec<Option<&SlotChannel>> = vec![None; CHANNEL_COUNT];
     for s in slots {
@@ -862,7 +1059,11 @@ pub(crate) fn patch_image(image: &mut [u8], slots: &[SlotChannel]) {
         let co = CHANNEL_BASE + i * ENTRY_LEN;
         let no = NAME_BASE + i * ENTRY_LEN;
         if let Some(s) = *slot {
-            image[co..co + ENTRY_LEN].copy_from_slice(&encode_channel(&s.channel));
+            let rx_only = matches!(
+                export::channel_fit(&s.channel, model),
+                export::ChannelFit::ReceiveOnly(_)
+            );
+            image[co..co + ENTRY_LEN].copy_from_slice(&encode_channel_for(v, &s.channel, rx_only));
             // Names: write the 7 char cells; leave the trailing 9 bytes as read
             // (matches CHIRP, which only touches name[0..7]).
             image[no..no + NAME_LEN].copy_from_slice(&name_bytes(&s.name));
@@ -875,11 +1076,20 @@ pub(crate) fn patch_image(image: &mut [u8], slots: &[SlotChannel]) {
 
 /// Encode one 16-byte UV-5R channel block. Starts from a zeroed block (as CHIRP
 /// does) then sets the defined fields.
+#[cfg(test)]
 fn encode_channel(c: &Channel) -> [u8; ENTRY_LEN] {
+    encode_channel_for(&UV5R, c, false)
+}
+
+fn encode_channel_for(v: &Variant, c: &Channel, rx_only: bool) -> [u8; ENTRY_LEN] {
     let mut m = [0u8; ENTRY_LEN];
 
     m[0..4].copy_from_slice(&freq_to_lbcd(c.rx_freq));
-    m[4..8].copy_from_slice(&freq_to_lbcd(export::tx_frequency(c)));
+    if rx_only {
+        m[4..8].fill(0xFF); // CHIRP duplex "off": no transmit frequency
+    } else {
+        m[4..8].copy_from_slice(&freq_to_lbcd(export::tx_frequency(c)));
+    }
 
     let (rxtone, txtone) = encode_tones(c);
     m[8..10].copy_from_slice(&rxtone.to_le_bytes());
@@ -889,7 +1099,7 @@ fn encode_channel(c: &Channel) -> [u8; ENTRY_LEN] {
     // them for a freshly written channel.
 
     // byte 14: low 2 bits = lowpower (0 = High/4W, 1 = Low/1W).
-    m[14] = encode_power(c);
+    m[14] = encode_power_for(v, c);
 
     // byte 15: bit6 = wide (FM=1, NFM=0), bit2 = scan (1 = include in scan).
     let wide: u8 = if c.mode.as_deref().map(|s| s.eq_ignore_ascii_case("NFM")) == Some(true) {
@@ -903,6 +1113,12 @@ fn encode_channel(c: &Channel) -> [u8; ENTRY_LEN] {
 }
 
 /// 7-byte name cell: ASCII (uppercased), unused cells padded with 0xFF.
+///
+/// Upper case on every family member. CHIRP gives the UV-82 family an ASCII
+/// charset with lower case, but Baofeng's own UV-82C and UV-82HP programmers
+/// show only A-Z and 0-9: they displayed "Simplex" as `S` and an all-lower-case
+/// name as blank (#168, the CPS check). Upper case is what both sources agree
+/// every radio in the family can show.
 fn name_bytes(name: &str) -> [u8; NAME_LEN] {
     let mut out = [0xFFu8; NAME_LEN];
     for (i, ch) in name.to_uppercase().chars().take(NAME_LEN).enumerate() {
@@ -929,11 +1145,39 @@ fn freq_to_lbcd(mhz: f64) -> [u8; 4] {
 /// radio-agnostic; for the (two-level) UV-5R only "Low" drops power. "Med" (4 W on
 /// tri-power radios) equals the UV-5R's High (4 W), so it maps to High here.
 /// Tri-power UV-5R variants (8 W high) aren't handled yet.
+#[cfg(test)]
 fn encode_power(c: &Channel) -> u8 {
-    if c.power.as_deref().map(|s| s.eq_ignore_ascii_case("Low")) == Some(true) {
+    encode_power_for(&UV5R, c)
+}
+
+/// [`encode_power`] for a family member. A tri-power model (CHIRP
+/// `UV5R_POWER_LEVELS3`) stores High 0, Med 1, Low 2; an unset or unknown level
+/// is High, as on the UV-5R.
+fn encode_power_for(v: &Variant, c: &Channel) -> u8 {
+    let p = c.power.as_deref().unwrap_or("");
+    if p.eq_ignore_ascii_case("Low") {
+        if v.tri_power { 2 } else { 1 }
+    } else if v.tri_power
+        && (p.eq_ignore_ascii_case("Med")
+            || p.eq_ignore_ascii_case("Medium")
+            || p.eq_ignore_ascii_case("Mid"))
+    {
         1
     } else {
         0
+    }
+}
+
+/// The stored `lowpower` bits as the app's power label.
+fn decode_power(v: &Variant, byte14: u8) -> &'static str {
+    match (byte14 & 0x03, v.tri_power) {
+        (0, _) => "High",
+        (1, true) => "Med",
+        (2, true) => "Low",
+        // CHIRP shows an out-of-range level as the first one; say Low for a
+        // two-level radio's 1, and High for anything else unexplained.
+        (1, false) => "Low",
+        _ => "High",
     }
 }
 
@@ -1136,14 +1380,16 @@ fn send_block(p: &mut dyn SerialPort, addr: u16, data: &[u8]) -> Result<(), Stri
 /// (channels, names, DTMF, settings) plus the aux ranges when the image carries
 /// the aux block. This is the restore path — everything we ever touch is
 /// written straight from the image.
-pub(crate) fn upload_full_image(p: &mut dyn SerialPort, image: &[u8]) -> Result<(), String> {
+pub(crate) fn upload_full_image(p: &mut dyn SerialPort, image: &[u8], aux: &[Range]) -> Result<(), String> {
     for &(start, end) in settings::SETTINGS_MAIN_RANGES {
         write_region(p, image, start, end)?;
     }
-    // Aux ranges only if the image actually contains the aux block.
-    let aux_end = settings::AUX_IMAGE_BASE + (0x1FD0 - settings::AUX_RADIO_BASE as usize);
+    // Aux ranges (`settings::aux_ranges`: none for a radio without the block,
+    // the old band limits' longer range on pre-BFB291 firmware) only if the
+    // image actually contains them.
+    let aux_end = aux.iter().map(|r| aux_offset(r.1)).max().unwrap_or(0);
     if image.len() >= aux_end {
-        for &(start, end) in settings::SETTINGS_AUX_RANGES {
+        for &(start, end) in aux {
             write_aux_region(p, image, start, end)?;
         }
     }
@@ -1536,4 +1782,121 @@ mod tests {
         assert_eq!(&name_bytes("Simplex"), b"SIMPLEX");
         assert_eq!(name_bytes("CO")[2..], [0xFF; 5]);
     }
+    // ---- the Experimental family (#168) ----
+
+    fn ch(power: &str) -> Channel {
+        Channel { rx_freq: 146.520, power: Some(power.into()), ..Default::default() }
+    }
+
+    /// CHIRP's `UV5R_POWER_LEVELS3` is High, Med, Low = 0, 1, 2; the UV-5R's
+    /// two levels are unchanged by the variant plumbing.
+    #[test]
+    fn tri_power_models_store_high_med_low_as_0_1_2() {
+        let hp = &crate::radios::baofeng_uv82hp::BAOFENG_UV82HP;
+        assert_eq!(encode_power_for(hp, &ch("High")), 0);
+        assert_eq!(encode_power_for(hp, &ch("Med")), 1);
+        assert_eq!(encode_power_for(hp, &ch("Mid")), 1);
+        assert_eq!(encode_power_for(hp, &ch("Low")), 2);
+        assert_eq!(encode_power_for(hp, &Channel::default()), 0);
+        for (b, label) in [(0, "High"), (1, "Med"), (2, "Low")] {
+            assert_eq!(decode_power(hp, b), label);
+        }
+        // The two-level radios: Med is the UV-5R's High, as before.
+        assert_eq!(encode_power_for(&UV5R, &ch("Med")), 0);
+        assert_eq!(encode_power_for(&UV5R, &ch("Low")), 1);
+        assert_eq!(decode_power(&UV5R, 1), "Low");
+    }
+
+    /// Upper case for every model: the vendor CPS shows nothing else.
+    #[test]
+    fn names_are_upper_case_on_every_family_member() {
+        assert_eq!(&name_bytes("Simplex"), b"SIMPLEX");
+    }
+
+    /// The GT-5R transmits only on 144-148 / 420-450. A channel it can only
+    /// hear goes out as CHIRP's duplex "off" — TX frequency all 0xFF — never as
+    /// a memory that keys up out of band.
+    #[test]
+    fn a_gt5r_channel_outside_its_tx_bands_is_receive_only() {
+        let gt = &crate::radios::baofeng_gt5r::BAOFENG_GT5R;
+        let model = RadioModel {
+            display_name: "Baofeng GT-5R".into(),
+            driver_key: Some("baofeng_gt5r".into()),
+            analog_capable: true,
+            freq_min: Some(130.0),
+            freq_max: Some(520.0),
+            tx_bands: Some("[[144.0,148.0],[420.0,450.0]]".into()),
+            rx_bands: Some("[[130.0,176.0],[400.0,520.0]]".into()),
+            ..Default::default()
+        };
+        let slot = |slot, rx_freq| SlotChannel {
+            slot,
+            name: "X".into(),
+            channel: Channel { rx_freq, mode: Some("FM".into()), ..Default::default() },
+        };
+        let mut img = vec![0u8; FULL_IMAGE_LEN];
+        patch_image_for(gt, &model, &mut img, &[slot(0, 146.52), slot(1, 162.55)]);
+        let rec = |i: usize| &img[CHANNEL_BASE + i * ENTRY_LEN..CHANNEL_BASE + (i + 1) * ENTRY_LEN];
+        assert_eq!(&rec(0)[4..8], &freq_to_lbcd(146.52), "in band: transmits");
+        assert_eq!(&rec(1)[0..4], &freq_to_lbcd(162.55));
+        assert_eq!(&rec(1)[4..8], &[0xFF; 4], "NOAA weather: receive only");
+    }
+
+    /// A sibling's backup is the same shape as this model's own; its file name
+    /// is the one thing that says which radio wrote it.
+    #[test]
+    fn a_restore_refuses_a_siblings_backup_by_name() {
+        let uv82 = &crate::radios::baofeng_uv82::BAOFENG_UV82;
+        let hp = &crate::radios::baofeng_uv82hp::BAOFENG_UV82HP;
+        assert!(check_restore_file_name_for(uv82, "uv82-prewrite-20261130-101010.img").is_ok());
+        let e = check_restore_file_name_for(uv82, "uv82hp-prewrite-20261130-101010.img").unwrap_err();
+        assert!(e.contains("UV-82HP"), "{e}");
+        assert!(check_restore_file_name_for(hp, "uv82-prewrite-x.img").is_err());
+        assert!(check_restore_file_name_for(&UV5R, "uv82x3-settings-x.img").is_err());
+        // Not one of ours: a CHIRP image, a renamed file.
+        assert!(check_restore_file_name_for(uv82, "Baofeng_UV-82.img").is_ok());
+        assert!(check_restore_file_name_for(&UV5R, "uv5r-prewrite-x.img").is_ok());
+        // Download and settings-read backups are named by the command layer
+        // with the driver key, and are refused the same way.
+        let e = check_restore_file_name_for(uv82, "baofeng_uv82hp-20261130-101010.img").unwrap_err();
+        assert!(e.contains("UV-82HP"), "{e}");
+        assert!(check_restore_file_name_for(uv82, "baofeng_uv82-settings-20261130-101010.img").is_ok());
+        assert!(check_restore_file_name_for(hp, "baofeng_uv82hp-20261130-101010.img").is_ok());
+        assert!(check_restore_file_name_for(&UV5R, "baofeng_uv5r-20261130-101010.img").is_ok());
+        assert!(check_restore_file_name_for(&UV5R, "radioddity_uv5g-20261130-101010.img").is_err());
+        assert_eq!(backup_filename_for(hp, "prewrite", "", &"S"), "uv82hp-prewrite-S.img");
+    }
+
+    /// Every family member is its own registered driver, Experimental except
+    /// the UV-5R, with a unique key and a unique backup prefix.
+    #[test]
+    fn every_family_member_is_registered_with_its_own_key_and_prefix() {
+        let family: Vec<&Variant> = crate::radios::registry::all_drivers()
+            .iter()
+            .filter_map(|d| FAMILY.iter().find(|v| v.key == d.key()).copied())
+            .collect();
+        assert_eq!(family.len(), FAMILY.len(), "each variant has a registry entry");
+        for v in FAMILY {
+            let d = crate::radios::registry::driver_for_key(v.key).unwrap();
+            assert_eq!(d.display_name(), v.display_name);
+            assert_eq!(d.hardware_verified(), v.key == "baofeng_uv5r", "{}", v.key);
+            assert!(FAMILY_PREFIXES.iter().any(|(p, _)| *p == v.file_prefix), "{}", v.key);
+            assert!(FAMILY_PREFIXES.iter().any(|(p, _)| *p == v.key), "{}", v.key);
+        }
+        let mut prefixes: Vec<_> = FAMILY.iter().map(|v| v.file_prefix).collect();
+        prefixes.sort();
+        prefixes.dedup();
+        assert_eq!(prefixes.len(), FAMILY.len());
+    }
+
+    const FAMILY: [&Variant; 8] = [
+        &UV5R,
+        &crate::radios::baofeng_uv82::BAOFENG_UV82,
+        &crate::radios::baofeng_uv82hp::BAOFENG_UV82HP,
+        &crate::radios::radioddity_uv82x3::RADIODDITY_UV82X3,
+        &crate::radios::baofeng_bff8hp::BAOFENG_BFF8HP,
+        &crate::radios::baofeng_uv6::BAOFENG_UV6,
+        &crate::radios::baofeng_gt5r::BAOFENG_GT5R,
+        &crate::radios::radioddity_uv5g::RADIODDITY_UV5G,
+    ];
 }
