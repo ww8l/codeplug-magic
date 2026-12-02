@@ -651,6 +651,13 @@ pub(crate) trait ImageRestorer: Send + Sync {
     /// protocols hand the ident straight to the block writer, and a proven
     /// one-session flow must not become two to satisfy a trait shape.
     fn restore_image(&self, port: &str, image: &[u8]) -> Result<(), String>;
+
+    /// How many bytes [`restore_image`](Self::restore_image) puts on the radio
+    /// from this file, for the report. The file's length, unless the driver
+    /// rearranges it first (the UV-5R family drops CHIRP's metadata trailer).
+    fn restore_len(&self, image: &[u8]) -> usize {
+        image.len()
+    }
 }
 
 /// Radios with an on-board DMR contacts / call-sign database (AnyTone D890UV).

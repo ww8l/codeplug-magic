@@ -38,6 +38,17 @@ fn models() -> Vec<(&'static str, &'static Variant, &'static str)> {
         ("UV-6", &crate::radios::baofeng_uv6::BAOFENG_UV6, "BaofengUV6Radio"),
         ("GT-5R", &crate::radios::baofeng_gt5r::BAOFENG_GT5R, "RadioddityGT5RRadio"),
         ("UV-5G", &crate::radios::radioddity_uv5g::RADIODDITY_UV5G, "RadioddityUV5GRadio"),
+        // The WP970I class: CHIRP's `baofeng_wp970i.py` (the Python side picks
+        // the module from the variant's `chirp`).
+        ("BF-A58", &crate::radios::baofeng_bfa58::BAOFENG_BFA58, "BFA58"),
+        ("UV-82WP", &crate::radios::baofeng_uv82wp::BAOFENG_UV82WP, "UV82WP"),
+        ("GT-3WP", &crate::radios::baofeng_gt3wp::BAOFENG_GT3WP, "GT3WP"),
+        ("RT6", &crate::radios::retevis_rt6::RETEVIS_RT6, "RT6"),
+        ("BF-A58S", &crate::radios::baofeng_bfa58s::BAOFENG_BFA58S, "BFA58S"),
+        ("UV-S9X3", &crate::radios::baofeng_uvs9x3::BAOFENG_UVS9X3, "UVS9X3"),
+        ("5RX", &crate::radios::baofeng_5rx::BAOFENG_5RX, "BF5RXRadio"),
+        ("UV-9R", &crate::radios::baofeng_uv9r::BAOFENG_UV9R, "UV9R"),
+        ("UV-9G", &crate::radios::baofeng_uv9g::BAOFENG_UV9G, "UV9G"),
     ]
 }
 
@@ -147,21 +158,45 @@ fn matrix(v: &Variant) -> Vec<Row> {
 
     m.push(row("rpt one", c(440.0), mem(440.0, "", 0.0)));
 
-    if v.tri_power {
+    if v.power.has_med() {
         let mut x = c(146.6);
         x.power = Some("Med".into());
         let mut j = mem(146.6, "", 0.0);
         j["power"] = json!("Med");
         m.push(row("MID", x, j));
     }
-    if v.key == "radioddity_uv82x3" {
+    if v.key == "radioddity_uv82x3" || v.power == Power::HighLowAt2 {
         m.push(row("220", c(223.5), mem(223.5, "", 0.0)));
+    }
+    if v.key == "baofeng_5rx" {
+        // The air band and 350-390: in the receiver, receive-only here.
+        m.push(row("AIR", c(121.5), mem(121.5, "", 0.0)));
+        m.push(row("UHF2", c(360.0), mem(360.0, "", 0.0)));
     }
     m
 }
 
 /// A value for every schema field that is not what the base image holds, so
 /// every field the settings pass claims to write has to land.
+fn hn5rv01(image: &[u8]) -> bool {
+    image.get(0x1838..0x183F) == Some(b"HN5RV01".as_slice())
+}
+
+/// A base in CHIRP's `baofeng_common` layout (radio 0x0000-0x2000, then the
+/// 8-byte ident) as this driver's image: ident, main block, aux from 0x1EC0.
+/// Layout only, for any model's image: restore's own conversion also checks
+/// which model CHIRP saved the file as, which a base for every model must not.
+fn as_our_layout(raw: &[u8]) -> Vec<u8> {
+    if raw.len() >= 0x2008 && raw[0x2007] == 0xDD && raw[7] != 0xDD {
+        let mut out = raw[0x2000..0x2008].to_vec();
+        out.extend_from_slice(&raw[..0x1800]);
+        out.extend_from_slice(&raw[0x1EC0..0x2000]);
+        out
+    } else {
+        raw.to_vec()
+    }
+}
+
 fn settings_for(v: &Variant, schema: &str, base: &[u8]) -> Value {
     let decoded = settings::decode_settings_from_image_for(v, base, schema).unwrap();
     let fields: Value = serde_json::from_str(schema).unwrap();
@@ -186,6 +221,8 @@ fn settings_for(v: &Variant, schema: &str, base: &[u8]) -> Value {
                     "limits.vhf.upper" => json!(148),
                     "limits.uhf.lower" => json!(420),
                     "limits.uhf.upper" => json!(450),
+                    "limits.vhf2.lower" => json!(220),
+                    "limits.vhf2.upper" => json!(225),
                     _ => {
                         let cur = decoded.get(key).and_then(Value::as_i64).unwrap_or(-1);
                         json!(if cur == min + 1 { (min + max) / 2 } else { min + 1 })
@@ -201,6 +238,9 @@ fn settings_for(v: &Variant, schema: &str, base: &[u8]) -> Value {
                 "poweron_msg.line2" => json!("WORLD"),
                 "ani.code" => json!("12345"),
                 "ani.alarmcode" => json!("123"),
+                // On HN5RV01 firmware a WP970I-class model writes digits only
+                // (CHIRP's two drivers disagree on the rest of the map).
+                k if k.starts_with("pttid/") && v.chirp == Chirp::Wp970i && hn5rv01(base) => json!("135"),
                 k if k.starts_with("pttid/") => json!("1A*#"),
                 k => panic!("no oracle value for text field {k}"),
             },
@@ -213,7 +253,7 @@ fn settings_for(v: &Variant, schema: &str, base: &[u8]) -> Value {
 #[test]
 #[ignore]
 fn oracle() {
-    let raw = std::fs::read(std::env::var("UV5R_BASE").expect("set UV5R_BASE")).unwrap();
+    let raw = as_our_layout(&std::fs::read(std::env::var("UV5R_BASE").expect("set UV5R_BASE")).unwrap());
     let out = std::path::PathBuf::from(std::env::var("UV5R_OUT").expect("set UV5R_OUT"));
     let only: Option<Vec<String>> =
         std::env::var("UV5R_ONLY").ok().map(|s| s.split(',').map(str::to_string).collect());
@@ -281,9 +321,43 @@ fn oracle() {
         std::fs::write(dir.join("matrix.json"), serde_json::to_string_pretty(&chirp).unwrap()).unwrap();
         std::fs::write(
             dir.join("settings.json"),
-            serde_json::to_string_pretty(&json!({"class": class, "values": wanted})).unwrap(),
+            serde_json::to_string_pretty(&json!({
+                "class": class,
+                "module": match v.chirp { Chirp::Uv5r => "uv5r", Chirp::Wp970i => "baofeng_wp970i" },
+                // Power as Baofeng's WP970I / GT-3WP programmers store it, not
+                // as CHIRP does: channel Low 1 (CHIRP's Med), VFO power bit 7.
+                "cps_power": v.chirp == Chirp::Wp970i && v.power == Power::HighLow,
+                "values": wanted,
+            }))
+            .unwrap(),
         )
         .unwrap();
         println!("{model:8} {} memories, {n} settings -> {}", chirp.len(), dir.display());
+    }
+}
+
+/// The restore gate against real files: every `.img` in the directories named
+/// by `UV5R_GATE_DIRS` (`:`-separated), under every family model. Prints which
+/// models would take each file; a person reads the table.
+#[test]
+#[ignore]
+fn restore_gate_on_real_files() {
+    let dirs = std::env::var("UV5R_GATE_DIRS").expect("set UV5R_GATE_DIRS");
+    for dir in dirs.split(':') {
+        let mut names: Vec<_> = std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()).collect();
+        names.sort();
+        for p in names.into_iter().filter(|p| p.extension().is_some_and(|e| e == "img")) {
+            let file = std::fs::read(&p).unwrap();
+            let name = p.file_name().unwrap().to_string_lossy().into_owned();
+            let takers: Vec<&str> = super::family()
+                .iter()
+                .filter(|v| {
+                    super::restore_image_for(v, &file).is_ok_and(|i| super::check_restore_image_for(v, &i).is_ok())
+                        && super::check_restore_file_name_for(v, &name).is_ok()
+                })
+                .map(|v| v.key)
+                .collect();
+            println!("{name:60} {:6} {}", file.len(), if takers.is_empty() { "-".into() } else { takers.join(",") });
+        }
     }
 }

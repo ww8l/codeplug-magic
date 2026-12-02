@@ -93,6 +93,15 @@ fn label_for(key: &str) -> String {
         "uv6" | "baofeng_uv6" => "Baofeng UV-6",
         "gt5r" | "baofeng_gt5r" => "Baofeng GT-5R",
         "uv5g" | "radioddity_uv5g" => "Radioddity UV-5G",
+        "bfa58" | "baofeng_bfa58" => "Baofeng BF-A58",
+        "uv82wp" | "baofeng_uv82wp" => "Baofeng UV-82WP",
+        "gt3wp" | "baofeng_gt3wp" => "Baofeng GT-3WP",
+        "rt6" | "retevis_rt6" => "Retevis RT6",
+        "bfa58s" | "baofeng_bfa58s" => "Baofeng BF-A58S",
+        "uvs9x3" | "baofeng_uvs9x3" => "Baofeng UV-S9X3",
+        "5rx" | "baofeng_5rx" => "Baofeng 5RX",
+        "uv9r" | "baofeng_uv9r" => "Baofeng UV-9R",
+        "uv9g" | "baofeng_uv9g" => "Baofeng UV-9G",
         other => return other.to_string(),
     }
     .to_string()

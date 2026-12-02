@@ -1517,7 +1517,7 @@ where
             None => restorer.restore_image(&port, &image)?,
         }
         Ok(RestoreResult {
-            bytes: image.len(),
+            bytes: restorer.restore_len(&image),
             source: path,
         })
     })

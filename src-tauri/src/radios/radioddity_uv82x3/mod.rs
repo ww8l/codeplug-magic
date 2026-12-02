@@ -10,7 +10,7 @@
 //! model has been confirmed on a radio, so it ships Experimental and the app
 //! warns before every write. See `docs/radios/baofeng-uv5r-family.md`.
 
-use crate::radios::baofeng_uv5r::{BaofengUv5r, Variant, MAGIC_UV82};
+use crate::radios::baofeng_uv5r::{BaofengUv5r, Chirp, Power, Variant, MAGIC_UV82};
 
 pub(crate) static RADIODDITY_UV82X3: Variant = Variant {
     key: "radioddity_uv82x3",
@@ -18,8 +18,11 @@ pub(crate) static RADIODDITY_UV82X3: Variant = Variant {
     short: "UV-82X3",
     idents: &[MAGIC_UV82],
     aux_block: true,
-    tri_power: false,
+    power: Power::HighLow,
+    name_len: 7,
+    chirp: Chirp::Uv5r,
     orig_by_firmware: false,
+    chirp_models: &["UV-82X3"],
     file_prefix: "uv82x3",
     hardware_verified: false,
 };

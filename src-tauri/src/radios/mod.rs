@@ -40,6 +40,15 @@ pub(crate) mod baofeng_bff8hp;
 pub(crate) mod baofeng_uv6;
 pub(crate) mod baofeng_gt5r;
 pub(crate) mod radioddity_uv5g;
+pub(crate) mod baofeng_bfa58;
+pub(crate) mod baofeng_uv82wp;
+pub(crate) mod baofeng_gt3wp;
+pub(crate) mod retevis_rt6;
+pub(crate) mod baofeng_bfa58s;
+pub(crate) mod baofeng_uvs9x3;
+pub(crate) mod baofeng_5rx;
+pub(crate) mod baofeng_uv9r;
+pub(crate) mod baofeng_uv9g;
 pub(crate) mod binteradio_bt9000;
 pub(crate) mod card_file;
 #[cfg(test)]

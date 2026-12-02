@@ -11,7 +11,7 @@
 //! model has been confirmed on a radio, so it ships Experimental and the app
 //! warns before every write. See `docs/radios/baofeng-uv5r-family.md`.
 
-use crate::radios::baofeng_uv5r::{BaofengUv5r, Variant, MAGIC_291, MAGIC_ORIG};
+use crate::radios::baofeng_uv5r::{BaofengUv5r, Chirp, Power, Variant, MAGIC_291, MAGIC_ORIG};
 
 pub(crate) static BAOFENG_GT5R: Variant = Variant {
     key: "baofeng_gt5r",
@@ -19,8 +19,11 @@ pub(crate) static BAOFENG_GT5R: Variant = Variant {
     short: "GT-5R",
     idents: &[MAGIC_291, MAGIC_ORIG],
     aux_block: true,
-    tri_power: false,
+    power: Power::HighLow,
+    name_len: 7,
+    chirp: Chirp::Uv5r,
     orig_by_firmware: true,
+    chirp_models: &["GT-5R"],
     file_prefix: "gt5r",
     hardware_verified: false,
 };
