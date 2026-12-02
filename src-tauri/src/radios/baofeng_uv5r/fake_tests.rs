@@ -152,8 +152,11 @@ fn variant(idents: &'static [(&'static str, &'static [u8])], aux_block: bool) ->
         short: "TEST",
         idents,
         aux_block,
-        tri_power: false,
+        power: Power::HighLow,
+        name_len: 7,
+        chirp: Chirp::Uv5r,
         orig_by_firmware: false,
+        chirp_models: &[],
         file_prefix: "test",
         hardware_verified: false,
     }))
@@ -248,4 +251,132 @@ fn a_restore_skips_the_calibration_gaps() {
     let w = &port.radio.writes;
     assert!(w.iter().all(|&(a, _)| !(0x0CF0..0x0D00).contains(&a) && !(0x0DF0..0x0E00).contains(&a)));
     assert!(w.iter().any(|&(a, _)| a == 0x1EE0) && w.iter().any(|&(a, _)| a == 0x1FC0));
+}
+
+// ---- the WP970I class (#168, second entry) ----
+
+/// The UV-9G answers only its own magic: a radio that answers the WP970I one
+/// (a BF-A58, UV-9R, …) is refused before a block is read.
+#[test]
+fn the_uv9g_refuses_a_wp970i_radio() {
+    let v = &crate::radios::baofeng_uv9g::BAOFENG_UV9G;
+    let mut port = FakePort::new(FakeUv5r::new(MAGIC_WP970I.1, true));
+    let e = ident_radio_as(&mut port, v).unwrap_err();
+    assert!(e.contains("did not answer as a UV-9G"), "{e}");
+    assert!(port.radio.reads.is_empty() && port.radio.writes.is_empty());
+}
+
+/// A tri-band settings write: the 220 band limits land in the band-limit
+/// block (aux, radio 0x1FCA), the VFO's High / Low goes in as 0 / 2, and the
+/// read-back covers exactly the blocks that went out.
+#[test]
+fn a_bfa58s_settings_write_reaches_the_220_limits_and_verifies() {
+    let v = &crate::radios::baofeng_bfa58s::BAOFENG_BFA58S;
+    let mut port = FakePort::new(FakeUv5r::new(MAGIC_WP970I.1, true));
+    let (m, ident) = ident_radio_as(&mut port, v).unwrap();
+    assert_eq!(m, "WP970I");
+    let base = download(&mut port, &ident, v.aux_block).unwrap();
+    let mut image = base.clone();
+    let n = settings::apply_profile_settings_for(
+        v,
+        &mut image,
+        crate::seed::BFA58S_SETTINGS_SCHEMA,
+        r#"{"limits.vhf2.lower":222,"limits.vhf2.upper":225,"vfoa.txpower_hilo":"Low","pttid":"EOT"}"#,
+    )
+    .unwrap();
+    assert_eq!(n, 4);
+    let main = settings::changed_runs(&base, &image, settings::SETTINGS_MAIN_RANGES, main_offset);
+    let aux = settings::changed_runs(&base, &image, settings::aux_ranges(v, &base), aux_offset);
+    assert_eq!(aux, vec![(0x1FC0, 0x1FD0)]);
+    let (ok, note, _) = upload_and_verify(&mut port, v, &image, &main, &aux).unwrap().unwrap();
+    assert!(ok, "{note:?}");
+    assert_eq!(port.radio.mem[0x1FCB..0x1FCF], [0x02, 0x22, 0x02, 0x25]);
+    assert_eq!(port.radio.mem[0x0F1F] & 0x03, 2, "VFO A Low is 2");
+    assert_eq!(port.radio.mem[0x0E33], 2, "PTT ID on EOT");
+}
+
+/// On HN5RV01 firmware the WP970I class keeps to digits: a code with `*` in
+/// it is left exactly as read, a digits-only code is written.
+#[test]
+fn hn5rv01_wp970i_writes_digit_codes_only() {
+    let v = &crate::radios::baofeng_uvs9x3::BAOFENG_UVS9X3;
+    let mut img = vec![0xFFu8; FULL_IMAGE_LEN];
+    img[7] = 0xDD;
+    img[0x1838..0x183F].copy_from_slice(b"HN5RV01");
+    let before = img.clone();
+    let schema = crate::seed::UVS9X3_SETTINGS_SCHEMA;
+    let n = settings::apply_profile_settings_for(v, &mut img, schema, r#"{"pttid/0.code":"1*2"}"#).unwrap();
+    assert_eq!(n, 0);
+    assert_eq!(img, before);
+    let n = settings::apply_profile_settings_for(v, &mut img, schema, r#"{"pttid/0.code":"135"}"#).unwrap();
+    assert_eq!(n, 1);
+    assert_eq!(img[0x0B08..0x0B0D], [1, 3, 5, 0xFF, 0xFF]);
+    // A stored code with a non-digit in it is not shown, so it cannot come
+    // back from the form with that character dropped.
+    img[0x0B18..0x0B1D].copy_from_slice(&[1, 0x0B, 2, 0xFF, 0xFF]);
+    let read = settings::decode_settings_from_image_for(v, &img, schema).unwrap();
+    assert_eq!(read["pttid/0.code"], "135");
+    assert!(read.get("pttid/1.code").is_none());
+}
+
+/// What restore makes of a file for `v`: rearranged, then judged.
+fn restore_gate(v: &Variant, file: &[u8]) -> Result<Vec<u8>, String> {
+    let image = restore_image_for(v, file)?.into_owned();
+    check_restore_image_for(v, &image)?;
+    Ok(image)
+}
+
+/// A file CHIRP saved from a WP970I-class radio restores as the image this
+/// app would have taken: `baofeng_wp970i` puts the ident after radio
+/// 0x0000-0x2000, and every CHIRP `.img` carries a metadata trailer naming the
+/// model. Built here from a mock download, the way CHIRP lays out the radio.
+#[test]
+fn a_chirp_saved_wp970i_file_restores_as_our_image() {
+    let v = &crate::radios::baofeng_bfa58::BAOFENG_BFA58;
+    let mut port = FakePort::new(FakeUv5r::new(MAGIC_WP970I.1, true));
+    let (_m, ident) = ident_radio_as(&mut port, v).unwrap();
+    let ours = download(&mut port, &ident, v.aux_block).unwrap();
+    assert_eq!(ours.len(), FULL_IMAGE_LEN);
+
+    let mut bare = vec![0xFFu8; 0x2000];
+    bare[..0x1800].copy_from_slice(&ours[8..0x1808]);
+    bare[0x1EC0..].copy_from_slice(&ours[0x1808..]);
+    bare.extend_from_slice(&ours[..8]);
+    let with = |trailer: &[u8]| [bare.as_slice(), trailer].concat();
+
+    // CHIRP's own model name, and one of CHIRP's aliases for the class.
+    assert_eq!(restore_gate(v, &with(b"\x00\xffchirp\xeeimg\x00\x01eyJ2ZW5kb3IiOiAiQmFvZmVuZyIsICJtb2RlbCI6ICJCRi1BNTgiLCAicmNsYXNzIjogIlgifQ==")).unwrap(), ours);
+    assert_eq!(restore_gate(v, &with(b"\x00\xffchirp\xeeimg\x00\x01eyJ2ZW5kb3IiOiAiQmFvZmVuZyIsICJtb2RlbCI6ICJSSDVYIiwgInJjbGFzcyI6ICJYIn0=")).unwrap(), ours);
+    // The restore report counts what goes to the radio, not the file.
+    let chirp_file = with(b"\x00\xffchirp\xeeimg\x00\x01eyJ2ZW5kb3IiOiAiQmFvZmVuZyIsICJtb2RlbCI6ICJCRi1BNTgiLCAicmNsYXNzIjogIlgifQ==");
+    let restorer = super::BaofengUv5r(v);
+    assert_eq!(ImageRestorer::restore_len(&restorer, &chirp_file), FULL_IMAGE_LEN);
+    assert_eq!(ImageRestorer::restore_len(&restorer, &ours), FULL_IMAGE_LEN);
+    // Another radio's file in the same layout: a BF-A58S's, a GMRS-V2's.
+    let e = restore_gate(v, &with(b"\x00\xffchirp\xeeimg\x00\x01eyJ2ZW5kb3IiOiAiQmFvZmVuZyIsICJtb2RlbCI6ICJCRi1BNThTIiwgInJjbGFzcyI6ICJYIn0=")).unwrap_err();
+    assert!(e.contains("CHIRP saved this file as a BF-A58S"), "{e}");
+    assert!(restore_gate(v, &with(b"\x00\xffchirp\xeeimg\x00\x01eyJ2ZW5kb3IiOiAiQmFvZmVuZyIsICJtb2RlbCI6ICJHTVJTLVYyIiwgInJjbGFzcyI6ICJYIn0=")).is_err());
+    // No metadata: CHIRP's wp970i driver always writes it, so which radio is unknown.
+    let e = restore_gate(v, &bare).unwrap_err();
+    assert!(e.contains("none of the metadata"), "{e}");
+    // A UV-5R-class model never takes that layout: uv5r.py does not write it.
+    assert!(restore_gate(&super::UV5R, &with(b"\x00\xffchirp\xeeimg\x00\x01eyJ2ZW5kb3IiOiAiQmFvZmVuZyIsICJtb2RlbCI6ICJVVi01UiIsICJyY2xhc3MiOiAiWCJ9")).is_err());
+    // A TD-H3 backup is 0x2008 bytes too, ending 0xFF: refused on shape.
+    assert!(restore_gate(v, &vec![0xFFu8; 0x2008]).is_err());
+}
+
+/// CHIRP's trailer is dropped for every family member, so a file CHIRP's
+/// `uv5r.py` saved (our layout, plus the trailer) restores when it names this
+/// model; a trailer anywhere else is not one, and the file is refused on its
+/// length. A file with no trailer is judged on shape, as before.
+#[test]
+fn chirps_metadata_trailer_is_dropped_only_at_an_image_length() {
+    let v = &super::UV5R;
+    let mut port = FakePort::new(FakeUv5r::new(MAGIC_291.1, true));
+    let (_m, ident) = ident_radio_as(&mut port, v).unwrap();
+    let ours = download(&mut port, &ident, v.aux_block).unwrap();
+    assert_eq!(restore_gate(v, &[ours.as_slice(), b"\x00\xffchirp\xeeimg\x00\x01eyJ2ZW5kb3IiOiAiQmFvZmVuZyIsICJtb2RlbCI6ICJVVi01UiIsICJyY2xhc3MiOiAiWCJ9"].concat()).unwrap(), ours);
+    assert!(restore_gate(v, &[ours.as_slice(), b"\x00\xffchirp\xeeimg\x00\x01eyJ2ZW5kb3IiOiAiQmFvZmVuZyIsICJtb2RlbCI6ICJGLTExIiwgInJjbGFzcyI6ICJYIn0="].concat()).is_err());
+    assert_eq!(restore_gate(v, &ours).unwrap(), ours);
+    assert!(restore_gate(v, &[&ours[..0x1900], b"\x00\xffchirp\xeeimg\x00\x01eyJ2ZW5kb3IiOiAiQmFvZmVuZyIsICJtb2RlbCI6ICJVVi01UiIsICJyY2xhc3MiOiAiWCJ9"].concat()).is_err());
 }

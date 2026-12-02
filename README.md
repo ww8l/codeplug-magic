@@ -31,6 +31,15 @@ including programming several different radios from the same codeplug.
 | **Baofeng UV-6** | Experimental (CHIRP-based) | Analog FM | 130–176 / 400–520 MHz | Programming cable — read, write, settings | 128 channels; 19 settings — the ones CHIRP offers for it. No aux block, so no power-on message or band limits, and no VFO or DTMF settings. Also the UV-7 |
 | **Baofeng GT-5R** | Experimental (CHIRP-based) | Analog FM | 144–148 / 420–450 MHz TX, 130–176 / 400–520 MHz RX | Programming cable — read, write, settings | 128 channels; the UV-5R's 74 settings. Answers the same magic as the UV-5R. Channels outside the transmit bands are programmed receive-only |
 | **Radioddity UV-5G** | Experimental (CHIRP-based) | Analog FM | 130–176 / 400–520 MHz | Programming cable — read, write, settings | 128 channels; the UV-5R's 74 settings. Sold for GMRS; whether it refuses to transmit outside GMRS is not known here. Its firmware uses a different DTMF code map, which the app follows |
+| **Baofeng BF-A58** | Experimental (CHIRP-based) | Analog FM | 130–180 / 400–521 MHz | Programming cable — read, write, settings | 128 channels, High / Low power; 72 settings, reaching 32 of the 39 settings menus in its manual (four more, the tone menus, on channels only). On the UV-5R's driver with CHIRP's WP970I map (`baofeng_wp970i.py`). Also sold as the Rugged RH5X and UV-9R Pro. Answers the same magic as the UV-82WP, GT-3WP, RT6, BF-A58S and UV-9R, so pick the model that matches the radio |
+| **Baofeng UV-82WP** | Experimental (CHIRP-based) | Analog FM | 130–180 / 400–521 MHz | Programming cable — read, write, settings | 128 channels, High / Low power, 6-character names; the BF-A58's 72 settings |
+| **Baofeng GT-3WP** | Experimental (CHIRP-based) | Analog FM | 130–180 / 400–521 MHz | Programming cable — read, write, settings | 128 channels, High / Low power; the BF-A58's 72 settings, 32 of the manual's 39 settings menus |
+| **Retevis RT6** | Experimental (CHIRP-based) | Analog FM | 130–180 / 400–521 MHz | Programming cable — read, write, settings | 128 channels, High / Low power, 6-character names; the BF-A58's 72 settings, 32 of the manual's 39 settings menus |
+| **Baofeng BF-A58S** | Experimental (CHIRP-based) | Analog FM | 130–180 / 200–260 / 400–521 MHz | Programming cable — read, write, settings | 128 channels, High / Low power; 74 settings — the BF-A58's plus the 220 band limits. Also sold as the UV-82III |
+| **Baofeng UV-S9X3** | Experimental (CHIRP-based) | Analog FM | 130–180 / 200–260 / 400–521 MHz | Programming cable — read, write, settings | 128 channels, High / Low power; the BF-A58S's 74 settings. Answers the same magic as the UV-5R and 5RX, so pick the model that matches the radio |
+| **Baofeng 5RX** | Experimental (CHIRP-based) | Analog FM | 136–174 / 200–260 / 400–520 MHz TX, 108–174 / 200–260 / 350–390 / 400–520 MHz RX | Programming cable — read, write, settings | 128 channels, High / Low power; the BF-A58S's 74 settings, 31 of the manual's 37 settings menus. Channels in the air band and 350–390 MHz are programmed receive-only |
+| **Baofeng UV-9R** | Experimental (CHIRP-based) | Analog FM | 130–180 / 400–521 MHz | Programming cable — read, write, settings | 128 channels, High / Low power; the BF-A58's 72 settings, 32 of the manual's 39 settings menus |
+| **Baofeng UV-9G** | Experimental (CHIRP-based) | Analog FM | 130–180 / 400–521 MHz | Programming cable — read, write, settings | 128 channels, High / Low power; the BF-A58's 72 settings, 32 of the manual's 39 settings menus. Sold for GMRS; CHIRP programs it full-band, and whether it refuses to transmit outside GMRS is not known here |
 | **TIDRADIO TD-H3** | ✓ | Analog FM/NFM/AM | VHF / UHF / 1.25 m | Direct USB — read, write, settings | 200 channels, tri-band |
 | **AnyTone AT-D890UV** | ✓ | DMR + Analog | VHF / UHF | Direct USB — channels, zones, scan lists, settings, call-sign DB | 4000 channels; full DMR: zones, talkgroups, 308k-entry caller-ID database |
 | **AnyTone AT-D578UV** | ✓ | DMR + Analog mobile | 2 m / 1.25 m / 70 cm | Direct USB — channels, zones, scan lists, talkgroups, settings, call-sign DB | 4000 channels in 250 zones; 264 menu settings including the FM and DMR APRS setup; 500k-entry caller-ID database. AM channels in 108–136 MHz go to the air-band memory, which only the D578UV **PLUS** receives — that part is written to the published map but has not been checked on a PLUS. Same protocol as the D890UV over a different memory map |
@@ -56,14 +65,16 @@ including programming several different radios from the same codeplug.
 read back. A radio marked **Experimental** was built from published research and the open-source
 CHIRP project and checked byte for byte against CHIRP's own output, but has not yet been tested on
 a real radio by this project. Where the manufacturer's own programming software was available, it
-was also used to open the app's images (the Baofeng UV-82, UV-82HP and BF-F8HP); where it disagreed
-with CHIRP, the app follows the manufacturer. Save a backup from the radio before writing to one.
+was also used to open the app's images (the Baofeng UV-82, UV-82HP, BF-F8HP, GT-3WP and UV-9R);
+where it disagreed with CHIRP, the app follows the manufacturer. Save a backup from the radio before writing to one.
 If you own one, an issue saying what works and what doesn't is what moves it to ✓. See
 [docs/radios/baofeng-uv5r-family.md](docs/radios/baofeng-uv5r-family.md) for the Baofeng family's
 evidence.
 
 Direct USB and cable programming reads the radio's current image, applies your changes, backs up
-the original, writes, and can verify the result byte-for-byte. The Kenwood TM-D710 and the Yaesu
+the original, writes, and can verify the result byte-for-byte. On the Baofeng UV-5R family a backup
+can also be put back whole, and that includes a `.img` saved by CHIRP, which is accepted only for
+the model CHIRP's own metadata in the file names. The Kenwood TM-D710 and the Yaesu
 FT-891 have no image to clone: they are programmed live, one memory at a time, and each memory is
 read back after it is written. The ID-5100 clones its whole
 image at once and refuses a clone it cannot accept by resetting itself to factory defaults, so the
@@ -114,7 +125,8 @@ bench. If you own one of these and want to help measure or test it, say so on it
   database, with prioritized export and direct caller-ID database programming (AnyTone D890UV,
   D578UV and D868UV; TYT MD-380 with patched firmware).
 - **Direct radio programming** over USB or a programming cable (Baofeng UV-5R, and as Experimental
-  models the UV-82, UV-82HP, UV-82X3, BF-F8HP, UV-6, GT-5R and UV-5G; TIDRADIO TD-H3,
+  models the UV-82, UV-82HP, UV-82X3, BF-F8HP, UV-6, GT-5R, UV-5G, BF-A58, BF-A58S, UV-82WP,
+  GT-3WP, UV-S9X3, 5RX, UV-9R and UV-9G and the Retevis RT6; TIDRADIO TD-H3,
   AnyTone D890UV, D578UV and D868UV, Binteradio BT-9000, Icom ID-5100, Kenwood TH-D72 and TM-D710,
   Quansheng UV-K5 (stock and egzumer), TYT MD-380, Yaesu FT-857D / FT-897 and FT-891) with backup, write, and
   read-back verify.
@@ -210,8 +222,9 @@ WW8L Codeplug Magic is licensed under the **GNU General Public License v3.0** �
 Every borrowing is also cited at its use site in the source. This section is the summary.
 
 **[CHIRP](https://chirpmyradio.com)** — GPLv3, compatible. Struct layouts, tone tables, and
-encode/decode routines for the Baofeng and TIDRADIO drivers, including the seven Experimental
-UV-5R-family models (from `uv5r.py`: idents, power levels, bands and per-model settings); the FT5D settings map (from
+encode/decode routines for the Baofeng and TIDRADIO drivers, including the sixteen Experimental
+UV-5R-family models (from `uv5r.py`, and from `baofeng_wp970i.py` and `baofeng_common.py` for the
+BF-A58 / UV-9R class: idents, power levels, bands and per-model settings); the FT5D settings map (from
 `ft1d.py`); the Icom `.icf` container format and the Icom clone protocol (from `icf.py`); the
 ID-5100 memory, bank and bitmap layout (from `id5100.py`); the ID-51 Plus memory, bank and
 bitmap layout (from `id51plus.py`); and the TH-D75 channel memory layout (from `thd74.py`).

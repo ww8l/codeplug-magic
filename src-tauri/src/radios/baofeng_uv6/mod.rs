@@ -10,7 +10,7 @@
 //! model has been confirmed on a radio, so it ships Experimental and the app
 //! warns before every write. See `docs/radios/baofeng-uv5r-family.md`.
 
-use crate::radios::baofeng_uv5r::{BaofengUv5r, Variant, MAGIC_UV6, MAGIC_UV6_ORIG};
+use crate::radios::baofeng_uv5r::{BaofengUv5r, Chirp, Power, Variant, MAGIC_UV6, MAGIC_UV6_ORIG};
 
 pub(crate) static BAOFENG_UV6: Variant = Variant {
     key: "baofeng_uv6",
@@ -18,8 +18,11 @@ pub(crate) static BAOFENG_UV6: Variant = Variant {
     short: "UV-6",
     idents: &[MAGIC_UV6, MAGIC_UV6_ORIG],
     aux_block: false,
-    tri_power: false,
+    power: Power::HighLow,
+    name_len: 7,
+    chirp: Chirp::Uv5r,
     orig_by_firmware: false,
+    chirp_models: &["UV-6"],
     file_prefix: "uv6",
     hardware_verified: false,
 };

@@ -25,6 +25,26 @@ differences CHIRP's `uv5r.py` (b63b38d1) makes for each model in `_get_settings`
     before it for an image without the aux block); the autolk byte is VOX on/off, Dual
     Watch TX Priority is a boolean, plus a dual-watch channel and alarm sound.
 
+The WP970I class (`baofeng_wp970i.py` on `baofeng_common.py`: BF-A58,
+UV-82WP, GT-3WP, RT6, BF-A58S, UV-S9X3, 5RX, UV-9R, UV-9G) has the UV-5R's
+radio map, and its `get_settings` differs from `uv5r.py`'s as follows:
+
+  * no Busy Channel Lockout, alarm code or band-limit TX enables;
+  * backlight timeout is a list, Off / 1-10, not 0-24;
+  * the timeout list stops at 600 s (no "Off");
+  * when to send the PTT ID (`settings.pttid`, Off / BOT / EOT / Both) and the
+    alarm sound;
+  * VFO power: CHIRP has `txpower3` (bits 0-1) on every model. Baofeng's
+    WP970I and GT-3WP programmers store it in bit 7 instead (High / Low; LOW
+    turned 0x41 into 0xC1 on each VFO), which is the UV-5R's own `txpower`
+    field, so the six two-level models keep that field (Tim, 2026-12-02:
+    follow the CPS). The tri-band models (`_tri_band`), which have no vendor
+    programmer to check against, keep CHIRP's High / Low stored as 0 / 2;
+  * the tri-band models' 220 band limits (`limits.vhf2`);
+  * CHIRP's FM preset is left out (three storage methods, chosen by what the
+    byte already holds), as are its service squelch thresholds, the read-only
+    firmware messages, and `ponmsg` (unsettled, as above).
+
 Every key it emits must resolve in `baofeng_uv5r/settings.rs`'s `loc()`; the
 `family_schemas_only_name_keys_the_encoder_knows` test holds that.
 
@@ -138,6 +158,37 @@ def uv6(schema):
     return drop_empty_sections(schema)
 
 
+TIMEOUT40 = ["%d sec" % x for x in range(15, 615, 15)]
+OFF1TO10 = ["Off"] + [str(x) for x in range(1, 11)]
+PTTID = ["Off", "BOT", "EOT", "Both"]
+
+
+def wp970i(schema):
+    drop(schema, "bcl", "ani.alarmcode", "limits.vhf.enable", "limits.uhf.enable")
+    f = field(schema, "abr")
+    f.update({"label": "Backlight Timeout", "type": "select", "options": OFF1TO10})
+    del f["min"], f["max"]
+    field(schema, "timeout")["options"] = TIMEOUT40
+    insert_after(schema, "dtmfst", {"key": "pttid", "label": "When to send PTT ID", "type": "select",
+                                    "options": PTTID})
+    insert_after(schema, "almod", {"key": "alarm", "label": "Alarm Sound", "type": "boolean"})
+
+
+def tri_band(schema):
+    for side in ("a", "b"):
+        f = field(schema, "vfo%s.txpower" % side)
+        f["key"] = "vfo%s.txpower_hilo" % side
+        f["options"] = ["High", "Low"]
+    insert_after(schema, "limits.vhf.upper",
+                 {"key": "limits.vhf2.lower", "label": "220 Lower Limit (MHz)", "type": "integer",
+                  "min": 1, "max": 1000},
+                 {"key": "limits.vhf2.upper", "label": "220 Upper Limit (MHz)", "type": "integer",
+                  "min": 1, "max": 1000})
+
+
+WP970I_2 = [not_orig, wp970i]
+WP970I_TRI = [not_orig, wp970i, tri_band]
+
 MODELS = {
     "uv82": [not_orig, uv82_extras],
     "uv82x3": [not_orig, uv82_extras],
@@ -146,6 +197,15 @@ MODELS = {
     "gt5r": [not_orig],
     "uv5g": [not_orig],
     "uv6": [not_orig, uv6],
+    "bfa58": WP970I_2,
+    "uv82wp": WP970I_2,
+    "gt3wp": WP970I_2,
+    "rt6": WP970I_2,
+    "uv9r": WP970I_2,
+    "uv9g": WP970I_2,
+    "bfa58s": WP970I_TRI,
+    "uvs9x3": WP970I_TRI,
+    "5rx": WP970I_TRI,
 }
 
 

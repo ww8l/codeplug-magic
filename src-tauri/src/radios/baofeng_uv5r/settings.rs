@@ -27,7 +27,7 @@ use serde_json::Value;
 
 use crate::radios::driver::{SettingsCapture, SettingsReader, SettingsWriteReport, SettingsWriter};
 
-use super::{backup_filename_for, download, upload_and_verify, BaofengUv5r, Variant};
+use super::{backup_filename_for, download, upload_and_verify, BaofengUv5r, Chirp, Variant};
 
 impl SettingsReader for BaofengUv5r {
     /// Download the full image and decode the profile's settings out of it. One
@@ -221,15 +221,26 @@ const DTMF_CHARS: &[u8] = b"0123456789 *#ABCD";
 /// UV-5G and UV-82X3 images carry it), where A-D come before * and #.
 const DTMF_CHARS_HN5RV01: &[u8] = b"0123456789ABCD*#";
 
-/// Which DTMF map this image's firmware uses — CHIRP decides it from the
-/// firmware message's first line (image 0x1838), so it is a property of the
-/// radio, not of the model picked. The digits 0-9 are the same in both, so the
-/// ANI code (digits only) is unaffected.
-fn dtmf_chars(image: &[u8]) -> &'static [u8] {
-    if image.get(0x1838..0x1838 + 7) == Some(b"HN5RV01".as_slice()) {
-        DTMF_CHARS_HN5RV01
-    } else {
-        DTMF_CHARS
+/// The digits alone: the part of a DTMF code both maps above agree on.
+const DTMF_DIGITS: &[u8] = b"0123456789";
+
+/// Which DTMF map this image's firmware uses — CHIRP's `uv5r.py` decides it
+/// from the firmware message's first line (image 0x1838), so it is a property
+/// of the radio, not of the model picked. The digits 0-9 are the same in both,
+/// so the ANI code (digits only) is unaffected.
+///
+/// CHIRP's `baofeng_wp970i.py` never switches: it uses `DTMF_CHARS` on every
+/// firmware, including `HN5RV011`, which its own UV-S9X3 and 5RX test images
+/// carry. Two CHIRP drivers disagreeing on the same firmware is an encoding
+/// nobody has settled, so on a WP970I-class model with that firmware only the
+/// digits are used: a code is read or written only when every character is a
+/// digit, and left exactly as read otherwise.
+fn dtmf_chars(v: &Variant, image: &[u8]) -> &'static [u8] {
+    let hn5rv01 = image.get(0x1838..0x1838 + 7) == Some(b"HN5RV01".as_slice());
+    match (v.chirp, hn5rv01) {
+        (Chirp::Uv5r, true) => DTMF_CHARS_HN5RV01,
+        (Chirp::Wp970i, true) => DTMF_DIGITS,
+        (_, false) => DTMF_CHARS,
     }
 }
 
@@ -246,6 +257,9 @@ enum Loc {
     Offset(usize),
     /// Two big-endian BCD bytes at `off` (band limit, MHz). Integer value.
     Bbcd(usize),
+    /// `width` bits at `shift` in the byte at `off`, where select option `i`
+    /// stores `values[i]` (the BF-A58S class's VFO power: High 0, Low 2).
+    Mapped(usize, u8, u8, &'static [u8]),
     /// DTMF code: `len` bytes at `off`, each a `DTMF_CHARS` index; pad 0xFF.
     Dtmf(usize, usize),
     /// ASCII text (power-on message): `len` bytes at `off`; pad 0xFF.
@@ -311,6 +325,9 @@ fn loc_for(key: &str, orig: bool) -> Option<Loc> {
         "voice" => Loc::Byte(SETTINGS + 0x0E),
         "dtmfst" => Loc::Byte(SETTINGS + 0x10),
         "screv" => Loc::Bits(SETTINGS + 0x12, 0, 2),
+        // When to send the PTT ID (Off / BOT / EOT / Both). The WP970I class
+        // offers it (`settings.pttid`); `uv5r.py` does not.
+        "pttid" => Loc::Byte(SETTINGS + 0x13),
         "pttlt" => Loc::Byte(SETTINGS + 0x14),
         "mdfa" => Loc::Byte(SETTINGS + 0x15),
         "mdfb" => Loc::Byte(SETTINGS + 0x16),
@@ -365,6 +382,10 @@ fn loc_for(key: &str, orig: bool) -> Option<Loc> {
         // bits of the same byte.
         "vfoa.txpower3" => Loc::Bits(VFOA + 0x17, 0, 2),
         "vfob.txpower3" => Loc::Bits(VFOB + 0x17, 0, 2),
+        // The BF-A58S class (`baofeng_common` `_tri_band`): the same two bits,
+        // High 0 and Low 2 (CHIRP `TXP_VALUES`).
+        "vfoa.txpower_hilo" => Loc::Mapped(VFOA + 0x17, 0, 2, &[0x00, 0x02]),
+        "vfob.txpower_hilo" => Loc::Mapped(VFOB + 0x17, 0, 2, &[0x00, 0x02]),
         "vfoa.widenarr" => Loc::Bits(VFOA + 0x17, 6, 1),
         "vfob.widenarr" => Loc::Bits(VFOB + 0x17, 6, 1),
         // ---- DTMF / ANI ----
@@ -383,6 +404,10 @@ fn loc_for(key: &str, orig: bool) -> Option<Loc> {
         "limits.uhf.enable" => Loc::Byte(LIMITS + 5),
         "limits.uhf.lower" => Loc::Bbcd(LIMITS + 6),
         "limits.uhf.upper" => Loc::Bbcd(LIMITS + 8),
+        // The 220 band's limits on the BF-A58S class (`baofeng_wp970i.py`
+        // `limits.vhf2`, the third `limit` struct after vhf and uhf).
+        "limits.vhf2.lower" => Loc::Bbcd(LIMITS + 0x0B),
+        "limits.vhf2.upper" => Loc::Bbcd(LIMITS + 0x0D),
         _ => return None,
     })
 }
@@ -450,7 +475,7 @@ pub fn apply_profile_settings_for(
         .as_object()
         .ok_or("profile settings is not a JSON object")?;
 
-    let dtmf = dtmf_chars(image);
+    let dtmf = dtmf_chars(v, image);
     let mut applied = 0usize;
     for (key, value) in obj {
         if STEP_KEYS.contains(&key.as_str())
@@ -488,6 +513,12 @@ fn apply_one(
             Some(n) => put_bbcd2(image, *off, n.max(0) as u32),
             None => false,
         },
+        Loc::Mapped(off, shift, width, values) => {
+            match resolve_int(key, value, options).and_then(|i| values.get(i as usize)) {
+                Some(&n) => put_bits(image, *off, *shift, *width, n),
+                None => false,
+            }
+        }
         Loc::Freq { off, band } => match value.as_str().map(str::trim) {
             Some(s) if !s.is_empty() => put_freq(image, *off, *band, s),
             _ => false, // blank VFO frequency: leave as read
@@ -497,6 +528,13 @@ fn apply_one(
             _ => false,
         },
         Loc::Dtmf(off, len) => match value.as_str() {
+            // Blank is "not set", not "clear the code": the form saves an
+            // untouched field as "", and a code the digits-only map hides
+            // shows blank (see `read_value`), so writing it would wipe it.
+            Some(s) if s.trim().is_empty() => false,
+            // On the digits-only map (see `dtmf_chars`) a code with anything
+            // else in it is left as read rather than written with gaps.
+            Some(s) if dtmf == DTMF_DIGITS && !s.bytes().all(|c| dtmf.contains(&c)) => false,
             Some(s) => put_dtmf(image, *off, *len, s, dtmf),
             None => false,
         },
@@ -675,7 +713,7 @@ pub fn decode_settings_from_image(image: &[u8], schema_json: &str) -> Result<Val
 pub fn decode_settings_from_image_for(v: &Variant, image: &[u8], schema_json: &str) -> Result<Value, String> {
     let orig = is_orig(v, image);
     let fields = parse_fields(schema_json)?;
-    let dtmf = dtmf_chars(image);
+    let dtmf = dtmf_chars(v, image);
     let mut map = serde_json::Map::new();
     for (key, def) in fields {
         if STEP_KEYS.contains(&key.as_str()) && def.options.len() != step_list_len(orig) {
@@ -739,9 +777,27 @@ fn read_value(image: &[u8], loc: &Loc, def: &FieldDef, dtmf: &[u8]) -> Option<Va
             }
             numeric(n)
         }
+        Loc::Mapped(off, shift, width, values) => {
+            let b = *image.get(*off)?;
+            let mask = ((1u16 << width) - 1) as u8;
+            let stored = (b >> shift) & mask;
+            // A value outside the map is shown as nothing, not guessed.
+            let i = values.iter().position(|&x| x == stored)?;
+            numeric(i as i64)
+        }
         Loc::Freq { off, .. } => Some(Value::String(read_digits_mhz(image, *off, 8, 10))),
         Loc::Offset(off) => Some(Value::String(read_digits_mhz(image, *off, 6, 1000))),
-        Loc::Dtmf(off, len) => Some(Value::String(read_dtmf(image, *off, *len, dtmf))),
+        Loc::Dtmf(off, len) => {
+            // On the digits-only map, a stored code holding anything but digits
+            // is not shown: dropping the characters it cannot name and writing
+            // the rest back would change the code.
+            let end = (*off + *len).min(image.len());
+            let cells = image.get(*off..end)?;
+            if dtmf == DTMF_DIGITS && cells.iter().any(|&b| b < 0x1F && b as usize >= dtmf.len()) {
+                return None;
+            }
+            Some(Value::String(read_dtmf(image, *off, *len, dtmf)))
+        }
         Loc::Text(off, len) => Some(Value::String(read_text(image, *off, *len))),
     }
 }
@@ -989,26 +1045,57 @@ mod tests {
         assert_eq!(&img[VFOA..VFOA + 8], &[4, 4, 6, 0, 0, 0, 0, 0]);
         assert_eq!(img[VFOA + 0x12] & 0x01, 1); // 446 MHz >= 400 -> band bit set
     }
+
+    /// The WP970I class sets the band bit too, although CHIRP's
+    /// `baofeng_wp970i` leaves it as read. Its radio-authored images (BF-A58S,
+    /// 5RX, UV-S9X3, UV-9G) store VFO B on UHF with band 1, and the vendor
+    /// WP970I / GT-3WP CPS writes 1 with UHF -- and refuses a UHF frequency
+    /// while the band says VHF.
+    #[test]
+    fn wp970i_class_vfo_frequency_sets_the_band_bit() {
+        let schema = r#"[{"key":"vfob.freq","type":"text"}]"#;
+        let mut img = blank();
+        apply_profile_settings_for(&crate::radios::baofeng_uv9r::BAOFENG_UV9R, &mut img, schema, r#"{"vfob.freq":"446.125"}"#)
+            .unwrap();
+        assert_eq!(img[VFOB + 0x12] & 0x01, 1);
+        apply_profile_settings_for(&crate::radios::baofeng_uv9r::BAOFENG_UV9R, &mut img, schema, r#"{"vfob.freq":"146.520"}"#)
+            .unwrap();
+        assert_eq!(img[VFOB + 0x12] & 0x01, 0);
+    }
+
+    /// The two-level WP970I models' VFO power is bit 7 of VFO+0x17, where
+    /// Baofeng's GT-3WP programmer wrote LOW (0x41 -> 0xC1 on each VFO), not
+    /// CHIRP's `txpower3` bits 0-1. Their generated schema must name it.
+    #[test]
+    fn two_level_wp970i_vfo_power_is_bit_7() {
+        let uv9r = &crate::radios::baofeng_uv9r::BAOFENG_UV9R;
+        let schema = crate::seed::UV9R_SETTINGS_SCHEMA;
+        assert!(!schema.contains("txpower3"));
+        let mut img = blank();
+        img[VFOA + 0x17] = 0x41;
+        img[VFOB + 0x17] = 0x41;
+        apply_profile_settings_for(uv9r, &mut img, schema, r#"{"vfoa.txpower":"Low","vfob.txpower":"Low"}"#)
+            .unwrap();
+        assert_eq!(img[VFOA + 0x17], 0xC1);
+        assert_eq!(img[VFOB + 0x17], 0xC1);
+    }
+
     /// Every key in every family schema is one the encoder can locate, and
     /// every select's options fit the bits it is stored in. A key `loc()` does
     /// not know is a form field that silently does nothing; an option list
     /// longer than its field writes the wrong value into the neighbouring bits.
     #[test]
     fn family_schemas_only_name_keys_the_encoder_knows() {
-        let schemas = [
-            ("UV-5R", crate::seed::model_capability_rows()
-                .into_iter()
-                .find(|(n, _, _)| *n == "Baofeng UV-5R")
-                .unwrap()
-                .2),
-            ("UV-82", crate::seed::UV82_SETTINGS_SCHEMA),
-            ("UV-82HP", crate::seed::UV82HP_SETTINGS_SCHEMA),
-            ("UV-82X3", crate::seed::UV82X3_SETTINGS_SCHEMA),
-            ("BF-F8HP", crate::seed::BFF8HP_SETTINGS_SCHEMA),
-            ("UV-6", crate::seed::UV6_SETTINGS_SCHEMA),
-            ("GT-5R", crate::seed::GT5R_SETTINGS_SCHEMA),
-            ("UV-5G", crate::seed::UV5G_SETTINGS_SCHEMA),
-        ];
+        // Every family member, by its seed row: a model added to the family
+        // list is checked here without this test being edited.
+        let rows = crate::seed::model_capability_rows();
+        let schemas: Vec<(&str, &str)> = super::super::family()
+            .iter()
+            .map(|v| {
+                let row = rows.iter().find(|(n, _, _)| *n == v.display_name);
+                (v.short, row.unwrap_or_else(|| panic!("{} is not seeded", v.display_name)).2)
+            })
+            .collect();
         for (name, schema) in schemas {
             let fields: Value = serde_json::from_str(schema).unwrap();
             for f in fields.as_array().unwrap() {
@@ -1021,6 +1108,7 @@ mod tests {
                     let room = match loc {
                         Loc::Bits(_, _, width) => 1usize << width,
                         Loc::Byte(_) => 256,
+                        Loc::Mapped(_, _, _, values) => values.len(),
                         _ => panic!("{name}: {key} is a select on a non-integer field"),
                     };
                     assert!(opts.len() <= room, "{name}: {key} has {} options in {room}", opts.len());
@@ -1068,6 +1156,29 @@ mod tests {
         apply_profile_settings(&mut hn, schema, r#"{"pttid/0.code":"1A*"}"#).unwrap();
         assert_eq!(&hn[PTTID..PTTID + 3], &[1, 10, 14]);
         assert_eq!(decode_settings_from_image(&hn, schema).unwrap()["pttid/0.code"], "1A*");
+    }
+
+    /// A blank DTMF field is "not set": the code stays as read. On a WP970I
+    /// model with HN5RV01 firmware a code holding A-D, * or # is not shown, so
+    /// the form saves it as "", and writing that would wipe the radio's code.
+    #[test]
+    fn a_blank_dtmf_field_leaves_the_code_as_read() {
+        let schema = r#"[{"key":"pttid/0.code","type":"text"}]"#;
+        let s9 = &crate::radios::baofeng_uvs9x3::BAOFENG_UVS9X3;
+        let mut hn = blank();
+        hn[0x1838..0x1838 + 7].copy_from_slice(b"HN5RV01");
+        hn[PTTID..PTTID + 5].copy_from_slice(&[1, 2, 10, 0xFF, 0xFF]);
+        let shown = decode_settings_from_image_for(s9, &hn, schema).unwrap();
+        assert!(shown.get("pttid/0.code").is_none());
+        for blank_value in [r#"{"pttid/0.code":""}"#, r#"{"pttid/0.code":"  "}"#] {
+            assert_eq!(apply_profile_settings_for(s9, &mut hn, schema, blank_value).unwrap(), 0);
+            assert_eq!(&hn[PTTID..PTTID + 5], &[1, 2, 10, 0xFF, 0xFF]);
+        }
+        // The UV-5R too: blank never clears a code.
+        let mut img = blank();
+        img[PTTID..PTTID + 3].copy_from_slice(&[1, 2, 3]);
+        apply_profile_settings(&mut img, schema, r#"{"pttid/0.code":""}"#).unwrap();
+        assert_eq!(&img[PTTID..PTTID + 3], &[1, 2, 3]);
     }
     /// An image whose firmware string says BFB251, as Tim's UV-5R's does, with
     /// that radio's own `limits_old` bytes (identical in all 40 of its backups:

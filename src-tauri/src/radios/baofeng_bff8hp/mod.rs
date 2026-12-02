@@ -12,7 +12,7 @@
 //! model has been confirmed on a radio, so it ships Experimental and the app
 //! warns before every write. See `docs/radios/baofeng-uv5r-family.md`.
 
-use crate::radios::baofeng_uv5r::{BaofengUv5r, Variant, MAGIC_291, MAGIC_A58};
+use crate::radios::baofeng_uv5r::{BaofengUv5r, Chirp, Power, Variant, MAGIC_291, MAGIC_A58};
 
 pub(crate) static BAOFENG_BFF8HP: Variant = Variant {
     key: "baofeng_bff8hp",
@@ -20,8 +20,11 @@ pub(crate) static BAOFENG_BFF8HP: Variant = Variant {
     short: "BF-F8HP",
     idents: &[MAGIC_291, MAGIC_A58],
     aux_block: true,
-    tri_power: true,
+    power: Power::HighMedLow,
+    name_len: 7,
+    chirp: Chirp::Uv5r,
     orig_by_firmware: false,
+    chirp_models: &["BF-F8HP", "RT5(tri-power)", "GA-5S", "UV-5XP", "TI-F8+", "UV-5R Pro", "TS-T9+", "TD-UV5R TriPower"],
     file_prefix: "bff8hp",
     hardware_verified: false,
 };

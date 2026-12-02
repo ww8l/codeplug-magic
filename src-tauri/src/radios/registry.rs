@@ -23,7 +23,7 @@ use crate::models::RadioModel;
 /// Every driver compiled into the app. Order is not significant — lookups are
 /// by `key()`, which is unique. (A static array rather than a slice literal:
 /// references to statics aren't const-promotable inside a returned temporary.)
-static DRIVERS: [&dyn RadioDriver; 28] = [
+static DRIVERS: [&dyn RadioDriver; 37] = [
     &super::baofeng_uv5r::DRIVER,
     &super::baofeng_uv82::DRIVER,
     &super::baofeng_uv82hp::DRIVER,
@@ -32,6 +32,15 @@ static DRIVERS: [&dyn RadioDriver; 28] = [
     &super::baofeng_uv6::DRIVER,
     &super::baofeng_gt5r::DRIVER,
     &super::radioddity_uv5g::DRIVER,
+    &super::baofeng_bfa58::DRIVER,
+    &super::baofeng_uv82wp::DRIVER,
+    &super::baofeng_gt3wp::DRIVER,
+    &super::retevis_rt6::DRIVER,
+    &super::baofeng_bfa58s::DRIVER,
+    &super::baofeng_uvs9x3::DRIVER,
+    &super::baofeng_5rx::DRIVER,
+    &super::baofeng_uv9r::DRIVER,
+    &super::baofeng_uv9g::DRIVER,
     &super::binteradio_bt9000::DRIVER,
     &super::tidradio_tdh3::DRIVER,
     &super::anytone_atd890uv::DRIVER,
@@ -284,6 +293,15 @@ mod tests {
                     | "baofeng_uv6"
                     | "baofeng_gt5r"
                     | "radioddity_uv5g"
+                    | "baofeng_bfa58"
+                    | "baofeng_uv82wp"
+                    | "baofeng_gt3wp"
+                    | "retevis_rt6"
+                    | "baofeng_bfa58s"
+                    | "baofeng_uvs9x3"
+                    | "baofeng_5rx"
+                    | "baofeng_uv9r"
+                    | "baofeng_uv9g"
                     | "tidradio_tdh3"
                     | "kenwood_thd72"
                     | "binteradio_bt9000"

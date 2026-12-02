@@ -73,18 +73,64 @@ pub(crate) struct Variant {
     /// The aux block at radio 0x1EC0 (firmware string, power-on message, band
     /// limits). CHIRP's `_aux_block`; only the UV-6 lacks it.
     pub aux_block: bool,
-    /// High / Med / Low (`lowpower` 0/1/2) rather than High / Low (0/1).
-    pub tri_power: bool,
+    /// How the channel's `lowpower` bits encode the power levels.
+    pub power: Power,
+    /// Name characters the radio shows: 7, or 6 on the WP970I-class UV-82WP
+    /// and RT6 (CHIRP `LENGTH_NAME`). The cell is 7 bytes either way.
+    pub name_len: usize,
+    /// Which CHIRP driver the model's map is ported from.
+    pub chirp: Chirp,
     /// Whether the firmware string decides CHIRP's `_is_orig()` (pre-BFB291:
     /// old band-limit block, 6-entry VFO step list). True where CHIRP's class
     /// leaves it to the firmware (UV-5R, GT-5R, UV-5G); false where the class
     /// pins it to "not orig" (the UV-82 family, BF-F8HP, UV-6).
     pub orig_by_firmware: bool,
+    /// The model names CHIRP writes in an `.img`'s metadata for this radio:
+    /// its class's `MODEL` and its `ALIASES`. A file CHIRP saved restores only
+    /// onto a model its metadata names (see [`restore_image_for`]).
+    pub chirp_models: &'static [&'static str],
     /// Backup file-name prefix (`uv5r-prewrite-….img`). Also how a restore
     /// refuses a sibling's backup, whose image looks exactly like this one's.
     pub file_prefix: &'static str,
     /// [`RadioDriver::hardware_verified`].
     pub hardware_verified: bool,
+}
+
+/// The channel power encodings CHIRP uses across the family (`lowpower:2`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Power {
+    /// High 0, Low 1 (the UV-5R). Also the WP970I class's two-level models
+    /// (BF-A58, UV-82WP, GT-3WP, RT6, UV-9R, UV-9G): CHIRP gives them High /
+    /// Med / Low, but Baofeng's WP970I and GT-3WP programmers offer High / Low
+    /// and store Low as 1, and we follow the programmer (Tim, 2026-12-02).
+    HighLow,
+    /// High 0, Med 1, Low 2 (CHIRP `UV5R_POWER_LEVELS3`: UV-82HP, BF-F8HP).
+    HighMedLow,
+    /// High 0, Low 2: two levels, skipping 1 (`baofeng_common`'s `_tri_band`
+    /// models, the BF-A58S, UV-S9X3 and 5RX; `TXPOWER_HIGH` / `TXPOWER_LOW`).
+    HighLowAt2,
+}
+
+impl Power {
+    /// The model has a Med level.
+    pub(crate) fn has_med(self) -> bool {
+        self == Power::HighMedLow
+    }
+}
+
+/// The CHIRP driver a model's map comes from. The radio-address map is the
+/// same in both (`baofeng_wp970i.py`'s `#seekto`s are radio addresses, `uv5r.py`'s
+/// are the same addresses plus its 8-byte ident prefix); what differs is what
+/// each driver does with it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Chirp {
+    /// `uv5r.py`: the UV-5R and its seven siblings.
+    Uv5r,
+    /// `baofeng_wp970i.py` on `baofeng_common.py`: the BF-A58 / UV-9R class.
+    /// It has one DTMF map whatever the firmware. (Its VFO frequency write
+    /// also leaves the band bit as read; we set it, as the radio-authored
+    /// images and the vendor CPS do -- see the family doc.)
+    Wp970i,
 }
 
 /// The Baofeng UV-5R — the hardware-verified member of the family.
@@ -94,8 +140,11 @@ pub(crate) static UV5R: Variant = Variant {
     short: "UV-5R",
     idents: IDENTS,
     aux_block: true,
-    tri_power: false,
+    power: Power::HighLow,
+    name_len: 7,
+    chirp: Chirp::Uv5r,
     orig_by_firmware: true,
+    chirp_models: &["UV-5R", "UV-5X", "RT5R", "RT5RV", "RT5", "RH5R", "UV-5R EX", "A-5R"],
     file_prefix: "uv5r",
     hardware_verified: true,
 };
@@ -108,6 +157,13 @@ pub(crate) const MAGIC_UV6: (&str, &[u8]) = ("UV6", &[0x50, 0xBB, 0xFF, 0x20, 0x
 pub(crate) const MAGIC_UV6_ORIG: (&str, &[u8]) = ("UV6_ORIG", &[0x50, 0xBB, 0xFF, 0x12, 0x03, 0x98, 0x4D]);
 pub(crate) const MAGIC_A58: (&str, &[u8]) = ("A58", &[0x50, 0xBB, 0xFF, 0x20, 0x14, 0x04, 0x13]);
 pub(crate) const MAGIC_UV5G: (&str, &[u8]) = ("UV5G", &[0x50, 0xBB, 0xFF, 0x20, 0x12, 0x06, 0x25]);
+
+/// `baofeng_wp970i.py`'s magics. The WP970I one is byte for byte the A58 magic
+/// above, and the UV-S9X3 one is the UV-5R's 291 magic: CHIRP names them per
+/// driver, and so do we, so the label reported back says which model asked.
+pub(crate) const MAGIC_WP970I: (&str, &[u8]) = ("WP970I", &[0x50, 0xBB, 0xFF, 0x20, 0x14, 0x04, 0x13]);
+pub(crate) const MAGIC_UV9G: (&str, &[u8]) = ("UV9G", &[0x50, 0xBB, 0xFF, 0x20, 0x12, 0x05, 0x25]);
+pub(crate) const MAGIC_UVS9X3: (&str, &[u8]) = ("UVS9X3", &[0x50, 0xBB, 0xFF, 0x20, 0x12, 0x07, 0x25]);
 
 /// Every name a family member's backup can start with, and the model it
 /// belongs to, so a restore can tell a sibling's backup from an unrelated file
@@ -132,6 +188,24 @@ const FAMILY_PREFIXES: &[(&str, &str)] = &[
     ("baofeng_gt5r", "GT-5R"),
     ("uv5g", "UV-5G"),
     ("radioddity_uv5g", "UV-5G"),
+    ("bfa58", "BF-A58"),
+    ("baofeng_bfa58", "BF-A58"),
+    ("uv82wp", "UV-82WP"),
+    ("baofeng_uv82wp", "UV-82WP"),
+    ("gt3wp", "GT-3WP"),
+    ("baofeng_gt3wp", "GT-3WP"),
+    ("rt6", "RT6"),
+    ("retevis_rt6", "RT6"),
+    ("bfa58s", "BF-A58S"),
+    ("baofeng_bfa58s", "BF-A58S"),
+    ("uvs9x3", "UV-S9X3"),
+    ("baofeng_uvs9x3", "UV-S9X3"),
+    ("5rx", "5RX"),
+    ("baofeng_5rx", "5RX"),
+    ("uv9r", "UV-9R"),
+    ("baofeng_uv9r", "UV-9R"),
+    ("uv9g", "UV-9G"),
+    ("baofeng_uv9g", "UV-9G"),
 ];
 
 // Buffer-offset memory map (image includes the 8-byte ident prefix).
@@ -169,6 +243,92 @@ const IDENT_TERMINATOR: u8 = 0xDD;
 #[cfg(test)]
 pub(crate) fn check_restore_image(image: &[u8]) -> Result<(), String> {
     check_restore_image_for(&UV5R, image)
+}
+
+/// The start of the metadata CHIRP appends to every `.img` it saves, after the
+/// radio's bytes (`chirp_common.FileBackedRadio`'s `MAGIC`, then base64 JSON).
+const CHIRP_METADATA_MAGIC: &[u8] = b"\x00\xffchirp\xeeimg\x00\x01";
+
+/// CHIRP's `baofeng_wp970i` image: radio 0x0000-0x2000, then the 8-byte ident.
+const WP970I_CHIRP_LEN: usize = 0x2008;
+
+/// A file picked for restore, as this driver's image. Two shapes CHIRP saves
+/// are rearranged; anything else comes back as given, for
+/// [`check_restore_image_for`] to judge:
+///
+/// - CHIRP's metadata trailer is dropped, when it starts exactly where one of
+///   the image lengths a family member uses ends (so a stray match inside
+///   radio data never truncates a file). The trailer names the model CHIRP
+///   saved the file as, and a file is refused unless that is one of this
+///   model's [`Variant::chirp_models`]: the shape alone would let any
+///   `baofeng_common` radio's file (a GMRS-V1, a UV-6R) through;
+/// - on the WP970I class, CHIRP's ident-last layout becomes ours: ident, main
+///   block, aux from 0x1EC0. The 0x1800-0x1EC0 gap, which neither driver maps,
+///   is dropped. Every file CHIRP's `baofeng_wp970i` writes carries the
+///   trailer, so one in this layout without it is refused: nothing says which
+///   radio it is. A TD-H3 backup is the same 0x2008 bytes, but its last byte
+///   is not the ident's 0xDD, so it is left alone and then refused on shape.
+pub(crate) fn restore_image_for<'a>(v: &Variant, file: &'a [u8]) -> Result<std::borrow::Cow<'a, [u8]>, String> {
+    let lens = [MIN_IMAGE_LEN, FULL_IMAGE_LEN, WP970I_CHIRP_LEN];
+    let cut = lens.iter().copied().find(|&n| file.len() > n && file[n..].starts_with(CHIRP_METADATA_MAGIC));
+    let body = match cut {
+        Some(n) => {
+            let model = chirp_metadata_model(&file[n + CHIRP_METADATA_MAGIC.len()..]).ok_or_else(|| {
+                "this file has CHIRP's metadata, but it does not say which radio it came from, \
+                 so it is not written to one."
+                    .to_string()
+            })?;
+            if !v.chirp_models.iter().any(|m| m.eq_ignore_ascii_case(&model)) {
+                return Err(format!(
+                    "CHIRP saved this file as a {model}, not a {}. Pick a backup taken from a {}.",
+                    v.short, v.short
+                ));
+            }
+            &file[..n]
+        }
+        None => file,
+    };
+    let ident_last = body.len() == WP970I_CHIRP_LEN && body[WP970I_CHIRP_LEN - 1] == IDENT_TERMINATOR;
+    if v.chirp == Chirp::Wp970i && ident_last {
+        if cut.is_none() {
+            return Err(format!(
+                "this file is laid out as CHIRP saves a {}, but it has none of the metadata \
+                 CHIRP writes with one, so which radio it came from is not known.",
+                v.short
+            ));
+        }
+        let mut out = body[0x2000..WP970I_CHIRP_LEN].to_vec();
+        out.extend_from_slice(&body[..0x1800]);
+        out.extend_from_slice(&body[0x1EC0..0x2000]);
+        return Ok(std::borrow::Cow::Owned(out));
+    }
+    Ok(std::borrow::Cow::Borrowed(body))
+}
+
+/// The `model` named in a CHIRP metadata trailer: base64 of a JSON object.
+fn chirp_metadata_model(b64: &[u8]) -> Option<String> {
+    let mut bits = 0u32;
+    let mut n = 0;
+    let mut raw = Vec::with_capacity(b64.len() * 3 / 4);
+    for &c in b64 {
+        let d = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' | b'\n' | b'\r' => continue,
+            _ => return None,
+        };
+        bits = (bits << 6) | u32::from(d);
+        n += 6;
+        if n >= 8 {
+            n -= 8;
+            raw.push((bits >> n) as u8);
+        }
+    }
+    let meta: serde_json::Value = serde_json::from_slice(&raw).ok()?;
+    meta.get("model")?.as_str().map(str::to_string)
 }
 
 /// [`check_restore_image`] for any family member. A model without the aux
@@ -251,6 +411,47 @@ const UV5R_DTCS: [u16; 105] = [
 /// itself is stateless, so one static instance per model serves the registry.
 pub(crate) struct BaofengUv5r(pub &'static Variant);
 
+/// Every model on this driver, the UV-5R first. Tests walk it so that a model
+/// added here is covered without each test being edited.
+#[cfg(test)]
+pub(crate) fn family() -> Vec<&'static Variant> {
+    use crate::radios as r;
+    vec![
+        &UV5R,
+        &r::baofeng_uv82::BAOFENG_UV82,
+        &r::baofeng_uv82hp::BAOFENG_UV82HP,
+        &r::radioddity_uv82x3::RADIODDITY_UV82X3,
+        &r::baofeng_bff8hp::BAOFENG_BFF8HP,
+        &r::baofeng_uv6::BAOFENG_UV6,
+        &r::baofeng_gt5r::BAOFENG_GT5R,
+        &r::radioddity_uv5g::RADIODDITY_UV5G,
+        &r::baofeng_bfa58::BAOFENG_BFA58,
+        &r::baofeng_uv82wp::BAOFENG_UV82WP,
+        &r::baofeng_gt3wp::BAOFENG_GT3WP,
+        &r::retevis_rt6::RETEVIS_RT6,
+        &r::baofeng_bfa58s::BAOFENG_BFA58S,
+        &r::baofeng_uvs9x3::BAOFENG_UVS9X3,
+        &r::baofeng_5rx::BAOFENG_5RX,
+        &r::baofeng_uv9r::BAOFENG_UV9R,
+        &r::baofeng_uv9g::BAOFENG_UV9G,
+    ]
+}
+
+/// Every family member is registered under its own key and display name, and
+/// a sibling's backup can be told from it by file name.
+#[cfg(test)]
+#[test]
+fn family_members_are_registered_with_backup_prefixes() {
+    for v in family() {
+        let d = crate::radios::registry::driver_for_key(v.key)
+            .unwrap_or_else(|| panic!("{} is not registered", v.key));
+        assert_eq!(d.display_name(), v.display_name);
+        assert_eq!(d.hardware_verified(), v.hardware_verified);
+        assert!(FAMILY_PREFIXES.contains(&(v.file_prefix, v.short)), "{}: file prefix", v.key);
+        assert!(FAMILY_PREFIXES.contains(&(v.key, v.short)), "{}: key prefix", v.key);
+    }
+}
+
 /// Registry entry (see `radios/registry.rs`) for the UV-5R itself.
 pub(crate) static DRIVER: BaofengUv5r = BaofengUv5r(&UV5R);
 
@@ -314,8 +515,16 @@ impl RadioDriver for BaofengUv5r {
 }
 
 impl ImageRestorer for BaofengUv5r {
+    /// Judged as [`restore_image_for`] rearranges it, so a file CHIRP saved
+    /// passes on the same terms as one this app took.
     fn check_restore_image(&self, image: &[u8]) -> Result<(), String> {
-        check_restore_image_for(self.0, image)
+        check_restore_image_for(self.0, &restore_image_for(self.0, image)?)
+    }
+
+    /// What [`restore_image`](ImageRestorer::restore_image) writes: CHIRP's
+    /// trailer and the WP970I layout's unmapped gap are not sent.
+    fn restore_len(&self, image: &[u8]) -> usize {
+        restore_image_for(self.0, image).map_or(image.len(), |i| i.len())
     }
 
     fn check_restore_file_name(&self, file_name: &str) -> Result<(), String> {
@@ -327,8 +536,9 @@ impl ImageRestorer for BaofengUv5r {
     /// stays — the file having the right shape does not make the radio on the
     /// cable this model.
     fn restore_image(&self, port: &str, image: &[u8]) -> Result<(), String> {
+        let image = restore_image_for(self.0, image)?;
         let (mut p, _magic, _ident) = self.connect(port)?;
-        upload_full_image(&mut *p, image, settings::aux_ranges(self.0, image))
+        upload_full_image(&mut *p, &image, settings::aux_ranges(self.0, &image))
     }
 }
 
@@ -829,7 +1039,7 @@ pub struct DecodedChannel {
 }
 
 /// Decode programmed channels from an image for a sanity display. Empty slots
-/// (rxfreq all 0xFF) are skipped.
+/// (first rxfreq byte 0xFF) are skipped.
 #[cfg(test)]
 pub(crate) fn decode_channels(image: &[u8]) -> Vec<DecodedChannel> {
     decode_channels_for(&UV5R, image)
@@ -844,7 +1054,13 @@ pub(crate) fn decode_channels_for(v: &Variant, image: &[u8]) -> Vec<DecodedChann
             break;
         }
         let rx = &image[off..off + 4];
-        if rx.iter().all(|&b| b == 0xFF) {
+        // Empty is the first byte alone, as both CHIRP drivers test it
+        // (`get_raw()[:1] == b"\xff"`). A radio that deletes a memory may set
+        // only that byte and leave the rest of the old record: CHIRP's
+        // BF-A58S, UV-S9X3 and 5RX images hold `ff 25 89 25 …` in every unused
+        // slot. None of Tim's 35 UV-5R backups has a slot like that, so on his
+        // radio this is the same test as all four bytes 0xFF.
+        if rx[0] == 0xFF {
             continue; // unprogrammed slot
         }
         let rx_mhz = lbcd_to_u32(rx) as f64 * 10.0 / 1_000_000.0;
@@ -1066,7 +1282,7 @@ pub(crate) fn patch_image_for(v: &Variant, model: &RadioModel, image: &mut [u8],
             image[co..co + ENTRY_LEN].copy_from_slice(&encode_channel_for(v, &s.channel, rx_only));
             // Names: write the 7 char cells; leave the trailing 9 bytes as read
             // (matches CHIRP, which only touches name[0..7]).
-            image[no..no + NAME_LEN].copy_from_slice(&name_bytes(&s.name));
+            image[no..no + NAME_LEN].copy_from_slice(&name_bytes(&s.name, v.name_len));
         } else {
             image[co..co + ENTRY_LEN].fill(0xFF);
             image[no..no + ENTRY_LEN].fill(0xFF);
@@ -1119,9 +1335,13 @@ fn encode_channel_for(v: &Variant, c: &Channel, rx_only: bool) -> [u8; ENTRY_LEN
 /// show only A-Z and 0-9: they displayed "Simplex" as `S` and an all-lower-case
 /// name as blank (#168, the CPS check). Upper case is what both sources agree
 /// every radio in the family can show.
-fn name_bytes(name: &str) -> [u8; NAME_LEN] {
+///
+/// `len` is the model's name length (7, or 6 on the UV-82WP and RT6): CHIRP
+/// fills only that many cells, so the seventh of a six-character model is
+/// left 0xFF, as on a blank slot.
+fn name_bytes(name: &str, len: usize) -> [u8; NAME_LEN] {
     let mut out = [0xFFu8; NAME_LEN];
-    for (i, ch) in name.to_uppercase().chars().take(NAME_LEN).enumerate() {
+    for (i, ch) in name.to_uppercase().chars().take(len.min(NAME_LEN)).enumerate() {
         out[i] = if ch.is_ascii() { ch as u8 } else { 0xFF };
     }
     out
@@ -1153,11 +1373,17 @@ fn encode_power(c: &Channel) -> u8 {
 /// [`encode_power`] for a family member. A tri-power model (CHIRP
 /// `UV5R_POWER_LEVELS3`) stores High 0, Med 1, Low 2; an unset or unknown level
 /// is High, as on the UV-5R.
+///
+/// [`Power::HighLowAt2`] (CHIRP `_tri_band`) stores Low as 2 and anything else
+/// as High 0, as `baofeng_common.set_memory` does.
 fn encode_power_for(v: &Variant, c: &Channel) -> u8 {
     let p = c.power.as_deref().unwrap_or("");
     if p.eq_ignore_ascii_case("Low") {
-        if v.tri_power { 2 } else { 1 }
-    } else if v.tri_power
+        match v.power {
+            Power::HighLow => 1,
+            Power::HighMedLow | Power::HighLowAt2 => 2,
+        }
+    } else if v.power.has_med()
         && (p.eq_ignore_ascii_case("Med")
             || p.eq_ignore_ascii_case("Medium")
             || p.eq_ignore_ascii_case("Mid"))
@@ -1170,13 +1396,13 @@ fn encode_power_for(v: &Variant, c: &Channel) -> u8 {
 
 /// The stored `lowpower` bits as the app's power label.
 fn decode_power(v: &Variant, byte14: u8) -> &'static str {
-    match (byte14 & 0x03, v.tri_power) {
+    match (byte14 & 0x03, v.power) {
         (0, _) => "High",
-        (1, true) => "Med",
-        (2, true) => "Low",
+        (1, Power::HighMedLow) => "Med",
+        (2, Power::HighMedLow | Power::HighLowAt2) => "Low",
         // CHIRP shows an out-of-range level as the first one; say Low for a
         // two-level radio's 1, and High for anything else unexplained.
-        (1, false) => "Low",
+        (1, Power::HighLow) => "Low",
         _ => "High",
     }
 }
@@ -1779,13 +2005,75 @@ mod tests {
 
     #[test]
     fn names_uppercase_and_pad() {
-        assert_eq!(&name_bytes("Simplex"), b"SIMPLEX");
-        assert_eq!(name_bytes("CO")[2..], [0xFF; 5]);
+        assert_eq!(&name_bytes("Simplex", 7), b"SIMPLEX");
+        assert_eq!(name_bytes("CO", 7)[2..], [0xFF; 5]);
     }
     // ---- the Experimental family (#168) ----
 
     fn ch(power: &str) -> Channel {
         Channel { rx_freq: 146.520, power: Some(power.into()), ..Default::default() }
+    }
+
+    /// `baofeng_common`'s `_tri_band` models: High 0, Low 2, and Med (which they
+    /// do not have) is High, as CHIRP's `set_memory` writes anything not Low.
+    #[test]
+    fn tri_band_wp970i_models_store_low_as_2() {
+        let s9 = &crate::radios::baofeng_uvs9x3::BAOFENG_UVS9X3;
+        assert_eq!(encode_power_for(s9, &ch("High")), 0);
+        assert_eq!(encode_power_for(s9, &ch("Med")), 0);
+        assert_eq!(encode_power_for(s9, &ch("Low")), 2);
+        assert_eq!(decode_power(s9, 0), "High");
+        assert_eq!(decode_power(s9, 2), "Low");
+        assert_eq!(decode_power(s9, 1), "High");
+    }
+
+    /// The WP970I class's two-level models store power as Baofeng's WP970I /
+    /// GT-3WP programmers do: High 0, Low 1 (CHIRP would write Low as 2, which
+    /// those programmers show as HIGH). Med, which they do not offer, is High;
+    /// a stored 2 reads as High, as the programmers show it.
+    #[test]
+    fn two_level_wp970i_models_store_power_as_the_vendor_cps_does() {
+        for v in [
+            &crate::radios::baofeng_bfa58::BAOFENG_BFA58,
+            &crate::radios::baofeng_uv82wp::BAOFENG_UV82WP,
+            &crate::radios::baofeng_gt3wp::BAOFENG_GT3WP,
+            &crate::radios::retevis_rt6::RETEVIS_RT6,
+            &crate::radios::baofeng_uv9r::BAOFENG_UV9R,
+            &crate::radios::baofeng_uv9g::BAOFENG_UV9G,
+        ] {
+            assert_eq!(encode_power_for(v, &ch("High")), 0, "{}", v.key);
+            assert_eq!(encode_power_for(v, &ch("Low")), 1, "{}", v.key);
+            assert_eq!(encode_power_for(v, &ch("Med")), 0, "{}", v.key);
+            assert_eq!(decode_power(v, 1), "Low", "{}", v.key);
+            assert_eq!(decode_power(v, 2), "High", "{}", v.key);
+        }
+    }
+
+    /// The UV-82WP and RT6 keep six characters, and the seventh cell blank.
+    #[test]
+    fn six_character_models_leave_the_seventh_cell_blank() {
+        let wp = &crate::radios::baofeng_uv82wp::BAOFENG_UV82WP;
+        let mut img = vec![0xFFu8; FULL_IMAGE_LEN];
+        img[7] = 0xDD;
+        let slot = SlotChannel { slot: 0, name: "Simplex".into(), channel: ch("High") };
+        patch_image_for(wp, &RadioModel::default(), &mut img, &[slot]);
+        assert_eq!(&img[NAME_BASE..NAME_BASE + 7], b"SIMPLE\xFF");
+    }
+
+    #[test]
+    fn a_slot_is_empty_when_its_first_byte_is_ff() {
+        // The pattern CHIRP's BF-A58S image holds in slots 23-127: only byte 0
+        // cleared, the old record left behind.
+        let mut img = vec![0xFFu8; FULL_IMAGE_LEN];
+        img[7] = 0xDD;
+        let stale = [0xFF, 0x25, 0x89, 0x25, 0x00, 0x25, 0x89, 0x25, 0, 0, 0, 0, 0, 0, 0, 0x44];
+        img[CHANNEL_BASE..CHANNEL_BASE + ENTRY_LEN].copy_from_slice(&stale);
+        let live = [0x00, 0x25, 0x21, 0x45, 0x00, 0x25, 0x21, 0x45, 0, 0, 0, 0, 0, 0, 0, 0x44];
+        img[CHANNEL_BASE + ENTRY_LEN..CHANNEL_BASE + 2 * ENTRY_LEN].copy_from_slice(&live);
+        let ch = decode_channels(&img);
+        assert_eq!(ch.len(), 1);
+        assert_eq!(ch[0].index, 1);
+        assert!((ch[0].rx_mhz - 452.125).abs() < 1e-9);
     }
 
     /// CHIRP's `UV5R_POWER_LEVELS3` is High, Med, Low = 0, 1, 2; the UV-5R's
@@ -1810,7 +2098,7 @@ mod tests {
     /// Upper case for every model: the vendor CPS shows nothing else.
     #[test]
     fn names_are_upper_case_on_every_family_member() {
-        assert_eq!(&name_bytes("Simplex"), b"SIMPLEX");
+        assert_eq!(&name_bytes("Simplex", 7), b"SIMPLEX");
     }
 
     /// The GT-5R transmits only on 144-148 / 420-450. A channel it can only
