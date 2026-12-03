@@ -150,7 +150,8 @@ async fn export_impl(pool: &sqlx::SqlitePool, path: String) -> Result<String, St
 
     // VACUUM INTO takes a string literal, not a bind parameter; escape quotes.
     let escaped = tmp.to_string_lossy().replace('\'', "''");
-    let vacuumed = sqlx::query(&format!("VACUUM INTO '{escaped}'"))
+    let vacuumed = // The only dynamic part is the path, with `'` doubled above.
+    sqlx::query(sqlx::AssertSqlSafe(format!("VACUUM INTO '{escaped}'")))
         .execute(pool)
         .await;
     if let Err(e) = vacuumed {
@@ -173,12 +174,14 @@ async fn export_impl(pool: &sqlx::SqlitePool, path: String) -> Result<String, St
 async fn shared_columns(conn: &mut SqliteConnection, table: &str) -> Result<Vec<String>, String> {
     let t = table.replace('\'', "''");
     let main_cols: Vec<String> =
-        sqlx::query_scalar(&format!("SELECT name FROM pragma_table_info('{t}')"))
+        sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT name FROM pragma_table_info('{t}')")))
             .fetch_all(&mut *conn)
             .await
             .estr()?;
     let src_cols: Vec<String> =
-        sqlx::query_scalar(&format!("SELECT name FROM pragma_table_info('{t}', 'restore_src')"))
+        sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT name FROM pragma_table_info('{t}', 'restore_src')"
+        )))
             .fetch_all(&mut *conn)
             .await
             .estr()?;
@@ -319,7 +322,8 @@ async fn run_script(conn: &mut SqliteConnection, sql: &str) -> Result<(), sqlx::
         if trimmed.is_empty() {
             continue;
         }
-        conn.execute(trimmed).await?;
+        // Fixed migration text from DATA_FIXUPS, never user input.
+        conn.execute(sqlx::AssertSqlSafe(trimmed.to_string())).await?;
     }
     Ok(())
 }
@@ -343,13 +347,14 @@ async fn replace_one_table(conn: &mut SqliteConnection, table: &str) -> Result<(
         .collect::<Vec<_>>()
         .join(", ");
     let qt = format!("\"{}\"", table.replace('"', "\"\""));
-    sqlx::query(&format!("DELETE FROM main.{qt}"))
+    // Table and column names come from both schemas and are `""`-quoted.
+    sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM main.{qt}")))
         .execute(&mut *conn)
         .await
         .estr()?;
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "INSERT INTO main.{qt} ({list}) SELECT {list} FROM restore_src.{qt}"
-    ))
+    )))
     .execute(&mut *conn)
     .await
     .estr()?;
@@ -437,7 +442,7 @@ async fn contents_impl(pool: &sqlx::SqlitePool) -> Result<Vec<BackupTable>, Stri
     let mut out = Vec::with_capacity(tables.len());
     for table in tables {
         let quoted = table.replace('"', "\"\"");
-        let rows: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM \"{quoted}\""))
+        let rows: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM \"{quoted}\"")))
             .fetch_one(pool)
             .await
             .estr()?;
@@ -498,7 +503,8 @@ async fn import_impl(pool: &sqlx::SqlitePool, path: String) -> Result<String, St
         .execute(&mut *conn)
         .await
         .estr()?;
-    sqlx::query(&format!("ATTACH DATABASE '{escaped}' AS restore_src"))
+    // The only dynamic part is the path, with `'` doubled above.
+    sqlx::query(sqlx::AssertSqlSafe(format!("ATTACH DATABASE '{escaped}' AS restore_src")))
         .execute(&mut *conn)
         .await
         .estr()?;
@@ -560,7 +566,7 @@ mod tests {
 
         // Snapshot via the same online backup the export command uses.
         let escaped = backup_path.to_string_lossy().replace('\'', "''");
-        sqlx::query(&format!("VACUUM INTO '{escaped}'"))
+        sqlx::query(sqlx::AssertSqlSafe(format!("VACUUM INTO '{escaped}'")))
             .execute(&pool)
             .await
             .unwrap();
@@ -587,7 +593,7 @@ mod tests {
             .execute(&mut *conn)
             .await
             .unwrap();
-        sqlx::query(&format!("ATTACH DATABASE '{escaped}' AS restore_src"))
+        sqlx::query(sqlx::AssertSqlSafe(format!("ATTACH DATABASE '{escaped}' AS restore_src")))
             .execute(&mut *conn)
             .await
             .unwrap();
@@ -781,10 +787,10 @@ mod tests {
         // Restore claiming the backup predates both fixups.
         let mut conn = pool.acquire().await.unwrap();
         sqlx::query("PRAGMA foreign_keys = OFF").execute(&mut *conn).await.unwrap();
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "ATTACH DATABASE '{}' AS restore_src",
             backup_path.to_string_lossy()
-        ))
+        )))
         .execute(&mut *conn)
         .await
         .unwrap();

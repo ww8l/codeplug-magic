@@ -429,9 +429,9 @@ pub async fn get_channel(state: State<'_, AppState>, id: i64) -> Result<Channel,
 /// `get_channel` without a Tauri handle, so the command implementations (and
 /// their tests) can read a row back.
 async fn fetch_channel(pool: &sqlx::SqlitePool, id: i64) -> Result<Channel, String> {
-    sqlx::query_as::<_, Channel>(&format!(
+    sqlx::query_as::<_, Channel>(sqlx::AssertSqlSafe(format!(
         "SELECT {CHANNEL_COLUMNS} FROM channels WHERE id = ?1"
-    ))
+    )))
     .bind(id)
     .fetch_one(pool)
     .await
@@ -603,9 +603,9 @@ pub(super) async fn update_impl(
     validate_channel_input(&input)?;
     // Load the existing row so we can compute override flags against the
     // RepeaterBook-supplied baseline values.
-    let existing = sqlx::query_as::<_, Channel>(&format!(
+    let existing = sqlx::query_as::<_, Channel>(sqlx::AssertSqlSafe(format!(
         "SELECT {CHANNEL_COLUMNS} FROM channels WHERE id = ?1"
-    ))
+    )))
     .bind(id)
     .fetch_one(pool)
     .await

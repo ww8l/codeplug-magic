@@ -276,7 +276,8 @@ pub async fn list_dmr_users(
     let sql = format!("{base}{where_clause} ORDER BY callsign LIMIT ?{} OFFSET ?{}",
         clauses.len() + 1, clauses.len() + 2);
 
-    let mut q = sqlx::query_as::<_, DmrUser>(&sql);
+    // Fixed clauses and `?N` placeholders only; every value is bound below.
+    let mut q = sqlx::query_as::<_, DmrUser>(sqlx::AssertSqlSafe(sql));
     if !term.is_empty() {
         q = q.bind(like);
     }
@@ -386,7 +387,8 @@ pub async fn preview_dmr_export(
             SELECT country FROM dmr_users ORDER BY {case_sql}, dmr_id LIMIT ?
          ) GROUP BY country ORDER BY n DESC"
     );
-    let mut q = sqlx::query_as::<_, (Option<String>, i64)>(&sql);
+    // priority_case_sql emits `?` placeholders; the countries are bound below.
+    let mut q = sqlx::query_as::<_, (Option<String>, i64)>(sqlx::AssertSqlSafe(sql));
     for c in &priority {
         q = q.bind(c);
     }
@@ -466,7 +468,8 @@ pub async fn select_prioritized_dmr_users(
         Option<String>,
         Option<String>,
         Option<String>,
-    )>(&sql);
+    // priority_case_sql emits `?` placeholders; the countries are bound below.
+    )>(sqlx::AssertSqlSafe(sql));
     for c in &priority {
         q = q.bind(c);
     }
