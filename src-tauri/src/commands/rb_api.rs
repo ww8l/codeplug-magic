@@ -954,7 +954,9 @@ pub struct RbStatus {
 
 #[tauri::command]
 pub async fn rb_status(app: AppHandle, state: State<'_, AppState>) -> Result<RbStatus, String> {
-    let stale_count: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM channels WHERE {STALE_WHERE}"))
+    let stale_count: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT COUNT(*) FROM channels WHERE {STALE_WHERE}"
+    )))
         .fetch_one(&state.pool)
         .await
         .estr()?;
@@ -1394,7 +1396,9 @@ pub async fn rb_refresh_channel(
 /// "refresh or delete" prompt.
 #[tauri::command]
 pub async fn rb_stale_channel_ids(state: State<'_, AppState>) -> Result<Vec<i64>, String> {
-    sqlx::query_scalar(&format!("SELECT id FROM channels WHERE {STALE_WHERE} ORDER BY id"))
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT id FROM channels WHERE {STALE_WHERE} ORDER BY id"
+    )))
         .fetch_all(&state.pool)
         .await
         .estr()

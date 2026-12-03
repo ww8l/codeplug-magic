@@ -11,9 +11,9 @@ const MODEL_COLUMNS: &str = "id, manufacturer, model, display_name, analog_capab
 // ============================================================
 #[tauri::command]
 pub async fn list_radio_models(state: State<'_, AppState>) -> Result<Vec<RadioModel>, String> {
-    sqlx::query_as::<_, RadioModel>(&format!(
+    sqlx::query_as::<_, RadioModel>(sqlx::AssertSqlSafe(format!(
         "SELECT {MODEL_COLUMNS} FROM radio_models ORDER BY manufacturer, model"
-    ))
+    )))
     .fetch_all(&state.pool)
     .await
     .estr()
@@ -21,9 +21,9 @@ pub async fn list_radio_models(state: State<'_, AppState>) -> Result<Vec<RadioMo
 
 #[tauri::command]
 pub async fn get_radio_model(state: State<'_, AppState>, id: i64) -> Result<RadioModel, String> {
-    sqlx::query_as::<_, RadioModel>(&format!(
+    sqlx::query_as::<_, RadioModel>(sqlx::AssertSqlSafe(format!(
         "SELECT {MODEL_COLUMNS} FROM radio_models WHERE id = ?1"
-    ))
+    )))
     .bind(id)
     .fetch_one(&state.pool)
     .await

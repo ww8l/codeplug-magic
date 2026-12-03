@@ -23,9 +23,9 @@ const CODEPLUG_SUMMARY_SQL: &str = r#"
 
 #[tauri::command]
 pub async fn list_codeplugs(state: State<'_, AppState>) -> Result<Vec<CodeplugSummary>, String> {
-    sqlx::query_as::<_, CodeplugSummary>(&format!(
+    sqlx::query_as::<_, CodeplugSummary>(sqlx::AssertSqlSafe(format!(
         "{CODEPLUG_SUMMARY_SQL} ORDER BY COALESCE(cp.updated_at, cp.created_at) DESC"
-    ))
+    )))
     .fetch_all(&state.pool)
     .await
     .estr()

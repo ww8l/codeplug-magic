@@ -15,7 +15,7 @@ pub(crate) async fn codeplug_model(
     pool: &sqlx::SqlitePool,
     codeplug_id: i64,
 ) -> Result<RadioModel, String> {
-    sqlx::query_as::<_, RadioModel>(&format!(
+    sqlx::query_as::<_, RadioModel>(sqlx::AssertSqlSafe(format!(
         r#"
         SELECT {MODEL_COLUMNS_PREFIXED}
         FROM codeplugs cp
@@ -23,7 +23,7 @@ pub(crate) async fn codeplug_model(
         JOIN radio_models rm ON rm.id = rp.radio_model_id
         WHERE cp.id = ?1
         "#
-    ))
+    )))
     .bind(codeplug_id)
     .fetch_optional(pool)
     .await
@@ -1775,10 +1775,10 @@ mod tests {
 
         let model = RadioModel {
             max_name_length: Some(16),
-            ..sqlx::query_as::<_, RadioModel>(&format!(
+            ..sqlx::query_as::<_, RadioModel>(sqlx::AssertSqlSafe(format!(
                 "SELECT {} FROM radio_models rm LIMIT 1",
                 MODEL_COLUMNS_PREFIXED
-            ))
+            )))
             .fetch_one(&pool)
             .await
             .unwrap()
@@ -1860,10 +1860,10 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        let model = sqlx::query_as::<_, RadioModel>(&format!(
+        let model = sqlx::query_as::<_, RadioModel>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM radio_models rm WHERE rm.model = 'DMR-878'",
             MODEL_COLUMNS_PREFIXED
-        ))
+        )))
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -2245,7 +2245,9 @@ mod tests {
         let sql =
             format!("SELECT {MODEL_COLUMNS_PREFIXED} FROM radio_models rm WHERE rm.model = ?1");
         let model_named = |m: &str| {
-            sqlx::query_as::<_, RadioModel>(&sql).bind(m.to_string()).fetch_one(&pool)
+            sqlx::query_as::<_, RadioModel>(sqlx::AssertSqlSafe(sql.as_str()))
+                .bind(m.to_string())
+                .fetch_one(&pool)
         };
         // Declares no zones at all.
         assert!(fixed_zone_layout(&model_named("UV-5R").await.unwrap()).is_none());

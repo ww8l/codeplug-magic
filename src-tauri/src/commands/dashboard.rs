@@ -61,7 +61,7 @@ const DMR_WITHOUT_TALKGROUP: &str = "c.mode = 'DMR' AND c.dmr_talkgroup IS NULL 
 
 async fn warning_items(
     pool: &sqlx::SqlitePool,
-    sql: &str,
+    sql: impl sqlx::SqlSafeStr,
 ) -> Result<Vec<DashboardWarningItem>, String> {
     sqlx::query_as::<_, DashboardWarningItem>(sql).fetch_all(pool).await.estr()
 }
@@ -72,7 +72,10 @@ async fn channel_items(
 ) -> Result<Vec<DashboardWarningItem>, String> {
     warning_items(
         pool,
-        &format!("SELECT c.id, {CHANNEL_LABEL} AS label FROM channels c WHERE {filter} ORDER BY label"),
+        // `filter` is always built from this file's constants and rb_api::STALE_WHERE.
+        sqlx::AssertSqlSafe(format!(
+            "SELECT c.id, {CHANNEL_LABEL} AS label FROM channels c WHERE {filter} ORDER BY label"
+        )),
     )
     .await
 }
