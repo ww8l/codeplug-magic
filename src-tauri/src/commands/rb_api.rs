@@ -1173,6 +1173,10 @@ fn filter_records(
     endpoint: Endpoint,
     n: &Narrowing,
 ) -> Vec<ParsedChannel> {
+    // One row per repeater: the dialog selects by `repeaterbook_id`, so two
+    // rows sharing one would tick together, and "select all" could never see
+    // its whole batch picked (#167). The import drops repeats the same way.
+    let mut seen = HashSet::new();
     export
         .iter()
         .filter(|rec| n.mode_flags.is_empty() || n.mode_flags.iter().any(|f| record_has_mode(rec, f)))
@@ -1192,6 +1196,7 @@ fn filter_records(
                 _ => false,
             })
         })
+        .filter(|p| seen.insert(p.repeaterbook_id.clone()))
         .collect()
 }
 
@@ -1604,6 +1609,9 @@ mod tests {
             &Narrowing { mode_flags: vec!["FM Analog", "DMR"], ..Default::default() },
         );
         assert_eq!(fm_or_dmr.len(), 2);
+        // A repeater the response lists twice is one row (#167).
+        let twice = vec![na_record(1, "W8FM", "146.94000"), na_record(1, "W8FM", "146.94000")];
+        assert_eq!(filter_records(&twice, Endpoint::NorthAmerica, &Narrowing::default()).len(), 1);
         // One API-known mode goes to RepeaterBook; D-STAR, or two modes, do not.
         let m = |keys: &[&str]| mode_entries(&keys.iter().map(|k| k.to_string()).collect::<Vec<_>>()).unwrap();
         assert_eq!(api_mode_param(&m(&["DMR"])), Some("DMR"));
