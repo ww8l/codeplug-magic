@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { listen } from "@tauri-apps/api/event";
 import { Search, KeyRound, SlidersHorizontal } from "lucide-react";
@@ -306,13 +306,43 @@ export function RepeaterBookDialog({
   // "Select all" takes repeaters not yet imported from the API, up to the
   // per-import limit, so a search bigger than one import is a few presses of
   // the same button rather than hunting for the rows the last import missed.
+  // Already-imported rows are never mixed in: importing one again refreshes
+  // it, overwriting the fields RepeaterBook owns (offset, duplex, mode...),
+  // and a hand edit there would be lost unasked. Only when every row is
+  // already imported does it take them, to refresh them on purpose — a row
+  // can always be ticked, so the box above them must work too (#167).
   const pickable = rows.filter((r) => r.in_library !== "api");
-  const nextBatch = pickable.slice(0, maxSelected).map((r) => r.repeaterbook_id);
+  const refreshing = pickable.length === 0;
+  // Unique ids: `selected` is a Set, so a repeated id would keep the box from
+  // ever reading as checked, and a second press could not clear it (#167).
+  const nextBatch = [
+    ...new Set((refreshing ? rows : pickable).map((r) => r.repeaterbook_id)),
+  ].slice(0, maxSelected);
   const allPicked =
     nextBatch.length > 0 &&
     selected.size === nextBatch.length &&
     nextBatch.every((id) => selected.has(id));
-  const toggleAll = () => setSelected(allPicked ? new Set() : new Set(nextBatch));
+  // #167: the rows select-all takes can all sit below the fold (the ones on
+  // screen already imported), and then ticking it looked like nothing
+  // happened. Bring the first one it took into view.
+  const tableRef = useRef<HTMLDivElement>(null);
+  const [revealId, setRevealId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!revealId) return;
+    tableRef.current
+      ?.querySelector(`tr[data-rb-id="${CSS.escape(revealId)}"]`)
+      ?.scrollIntoView({ block: "center" });
+    setRevealId(null);
+  }, [revealId]);
+  const toggleAll = () => {
+    if (allPicked) {
+      setSelected(new Set());
+      return;
+    }
+    setSelected(new Set(nextBatch));
+    const batch = new Set(nextBatch);
+    setRevealId(rows.find((r) => batch.has(r.repeaterbook_id))?.repeaterbook_id ?? null);
+  };
 
   const doImport = async () => {
     const picked = rows.filter((r) => selected.has(r.repeaterbook_id));
@@ -422,7 +452,10 @@ export function RepeaterBookDialog({
             {result.from_cache ? " (same search a moment ago — not asked again)" : ""}. Tick
             the ones to keep; nothing is saved until you import. At most {maxSelected} per import.
           </p>
-          <div className="min-h-0 flex-1 overflow-auto rounded-md border border-slate-200 dark:border-slate-700">
+          <div
+            ref={tableRef}
+            className="min-h-0 flex-1 overflow-auto rounded-md border border-slate-200 dark:border-slate-700"
+          >
             <table className="w-full text-left text-[11px]">
               <thead className="sticky top-0 z-10 bg-slate-100 text-[10px] uppercase tracking-wide text-slate-500 dark:bg-slate-900 dark:text-slate-400">
                 <tr>
@@ -432,13 +465,12 @@ export function RepeaterBookDialog({
                       className="h-3.5 w-3.5 accent-sky-600"
                       checked={allPicked}
                       onChange={toggleAll}
-                      disabled={nextBatch.length === 0}
                       title={
-                        nextBatch.length === 0
-                          ? "Everything here is already imported"
+                        refreshing
+                          ? `Everything here is already imported — select ${nextBatch.length} to refresh`
                           : pickable.length > maxSelected
-                            ? `Select the next ${maxSelected} not yet imported`
-                            : `Select the ${pickable.length} not yet imported`
+                            ? `Select the next ${nextBatch.length} not yet imported`
+                            : `Select the ${nextBatch.length} not yet imported`
                       }
                     />
                   </th>
@@ -453,6 +485,7 @@ export function RepeaterBookDialog({
                 {rows.map((r) => (
                   <tr
                     key={r.repeaterbook_id}
+                    data-rb-id={r.repeaterbook_id}
                     onClick={() => toggle(r.repeaterbook_id)}
                     className="cursor-pointer text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/30"
                   >
