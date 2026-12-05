@@ -1,0 +1,332 @@
+[
+ {
+  "key": "section-general",
+  "label": "General",
+  "type": "section",
+  "group": "General"
+ },
+ {
+  "key": "keyautolock",
+  "label": "Auto Keypad Lock",
+  "type": "boolean"
+ },
+ {
+  "key": "lang",
+  "label": "Language",
+  "type": "select",
+  "options": [
+   "Chinese",
+   "English"
+  ]
+ },
+ {
+  "key": "save",
+  "label": "Battery Save",
+  "type": "boolean"
+ },
+ {
+  "key": "pritx",
+  "label": "Priority TX",
+  "type": "select",
+  "options": [
+   "Edit",
+   "Busy"
+  ]
+ },
+ {
+  "key": "section-display",
+  "label": "Display",
+  "type": "section",
+  "group": "Display"
+ },
+ {
+  "key": "txled",
+  "label": "Display LCD on TX",
+  "type": "boolean"
+ },
+ {
+  "key": "rxled",
+  "label": "Display LCD on RX",
+  "type": "boolean"
+ },
+ {
+  "key": "poweron_msg.msg1",
+  "label": "Power-On Message 1",
+  "type": "text",
+  "max_length": 16
+ },
+ {
+  "key": "poweron_msg.msg2",
+  "label": "Power-On Message 2",
+  "type": "text",
+  "max_length": 16
+ },
+ {
+  "key": "poweron_msg.msg3",
+  "label": "Power-On Message 3",
+  "type": "text",
+  "max_length": 16
+ },
+ {
+  "key": "poweron_msg.msg4",
+  "label": "Power-On Message 4",
+  "type": "text",
+  "max_length": 16
+ },
+ {
+  "key": "ligcon",
+  "label": "Backlight Time",
+  "type": "select",
+  "options": [
+   "CONT",
+   "10s",
+   "20s",
+   "30s"
+  ]
+ },
+ {
+  "key": "mdfa",
+  "label": "Display Mode A",
+  "type": "boolean"
+ },
+ {
+  "key": "section-sounds",
+  "label": "Sounds",
+  "type": "section",
+  "group": "Sounds"
+ },
+ {
+  "key": "voiceprompt",
+  "label": "Voice Prompt",
+  "type": "boolean"
+ },
+ {
+  "key": "btnvoice",
+  "label": "Key Beep",
+  "type": "boolean"
+ },
+ {
+  "key": "press.rogerprompt",
+  "label": "Roger Beep",
+  "type": "select",
+  "options": [
+   "Off",
+   "BOT",
+   "EOT",
+   "Both"
+  ]
+ },
+ {
+  "key": "section-transmit-receive",
+  "label": "Transmit & Receive",
+  "type": "section",
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "squelch",
+  "label": "Squelch Level",
+  "type": "select",
+  "options": [
+   "0",
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9"
+  ]
+ },
+ {
+  "key": "dbrx",
+  "label": "Dual Receive",
+  "type": "boolean"
+ },
+ {
+  "key": "tot",
+  "label": "Time-out Timer",
+  "type": "select",
+  "options": [
+   "Off",
+   "30 sec",
+   "60 sec",
+   "90 sec",
+   "120 sec",
+   "150 sec",
+   "180 sec",
+   "210 sec"
+  ]
+ },
+ {
+  "key": "hoptype",
+  "label": "Hop Type",
+  "type": "select",
+  "options": [
+   "A",
+   "B",
+   "C",
+   "D"
+  ]
+ },
+ {
+  "key": "tailclean",
+  "label": "QT/DQT Tail Elimination",
+  "type": "boolean"
+ },
+ {
+  "key": "voxgain",
+  "label": "VOX Gain",
+  "type": "select",
+  "options": [
+   "Off",
+   "1",
+   "2",
+   "3"
+  ]
+ },
+ {
+  "key": "voxdelay",
+  "label": "VOX Delay",
+  "type": "select",
+  "options": [
+   "0.5s",
+   "1.0s",
+   "2.0s",
+   "3.0s"
+  ]
+ },
+ {
+  "key": "section-memory-vfo",
+  "label": "Memory & VFO",
+  "type": "section",
+  "group": "Memory & VFO"
+ },
+ {
+  "key": "fmworkmode",
+  "label": "FM Radio Work Mode",
+  "type": "select",
+  "options": [
+   "CH",
+   "VFO"
+  ]
+ },
+ {
+  "key": "fmroad",
+  "label": "FM Radio Channel",
+  "type": "select",
+  "options": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9",
+   "10",
+   "11",
+   "12",
+   "13",
+   "14",
+   "15",
+   "16",
+   "17",
+   "18",
+   "19",
+   "20",
+   "21",
+   "22",
+   "23",
+   "24",
+   "25"
+  ]
+ },
+ {
+  "key": "fmrec",
+  "label": "Forbid FM Radio Receive",
+  "type": "boolean"
+ },
+ {
+  "key": "section-scan",
+  "label": "Scan",
+  "type": "section",
+  "group": "Scan"
+ },
+ {
+  "key": "scanmode",
+  "label": "Scan Mode",
+  "type": "select",
+  "options": [
+   "TO",
+   "CO",
+   "SE"
+  ]
+ },
+ {
+  "key": "section-keys",
+  "label": "Keys",
+  "type": "section",
+  "group": "Keys"
+ },
+ {
+  "key": "press.ssidekey1",
+  "label": "PF1 Short Press",
+  "type": "select",
+  "options": [
+   "None",
+   "Scan",
+   "FM",
+   "Warn",
+   "TONE",
+   "Weather",
+   "Copy CH"
+  ]
+ },
+ {
+  "key": "press.lsidekey1",
+  "label": "PF1 Long Press",
+  "type": "select",
+  "options": [
+   "None",
+   "Scan",
+   "FM",
+   "Warn",
+   "TONE",
+   "Weather",
+   "Copy CH",
+   "Monitor"
+  ]
+ },
+ {
+  "key": "press.ssidekey2",
+  "label": "PF2 Short Press",
+  "type": "select",
+  "options": [
+   "None",
+   "Scan",
+   "FM",
+   "Warn",
+   "TONE",
+   "Weather",
+   "Copy CH"
+  ]
+ },
+ {
+  "key": "press.lsidekey2",
+  "label": "PF2 Long Press",
+  "type": "select",
+  "options": [
+   "None",
+   "Scan",
+   "FM",
+   "Warn",
+   "TONE",
+   "Weather",
+   "Copy CH",
+   "Monitor"
+  ]
+ }
+]

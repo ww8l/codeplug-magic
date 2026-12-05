@@ -23,7 +23,7 @@ use crate::models::RadioModel;
 /// Every driver compiled into the app. Order is not significant — lookups are
 /// by `key()`, which is unique. (A static array rather than a slice literal:
 /// references to statics aren't const-promotable inside a returned temporary.)
-static DRIVERS: [&dyn RadioDriver; 51] = [
+static DRIVERS: [&dyn RadioDriver; 56] = [
     &super::baofeng_uv5r::DRIVER,
     &super::baofeng_uv82::DRIVER,
     &super::baofeng_uv82hp::DRIVER,
@@ -57,6 +57,11 @@ static DRIVERS: [&dyn RadioDriver; 51] = [
     &super::baofeng_uv32::DRIVER,
     &super::binteradio_bt9000::DRIVER,
     &super::tidradio_tdh3::DRIVER,
+    &super::tidradio_tdh8::DRIVER,
+    &super::tidradio_tdh8ham::DRIVER,
+    &super::tidradio_tdh8g3::DRIVER,
+    &super::tidradio_tdh8g3ham::DRIVER,
+    &super::radtel_rt730::DRIVER,
     &super::anytone_atd890uv::DRIVER,
     &super::anytone_atd578uv::DRIVER,
     &super::anytone_atd868uv::DRIVER,
@@ -121,6 +126,11 @@ mod tests {
             "baofeng_uv5r",
             "binteradio_bt9000",
             "tidradio_tdh3",
+            "tidradio_tdh8",
+            "tidradio_tdh8ham",
+            "tidradio_tdh8g3",
+            "tidradio_tdh8g3ham",
+            "radtel_rt730",
             "anytone_atd890uv",
             "anytone_atd578uv",
             "anytone_atd868uv",
@@ -331,6 +341,11 @@ mod tests {
                     | "baofeng_uv28plus"
                     | "baofeng_uv32"
                     | "tidradio_tdh3"
+                    | "tidradio_tdh8"
+                    | "tidradio_tdh8ham"
+                    | "tidradio_tdh8g3"
+                    | "tidradio_tdh8g3ham"
+                    | "radtel_rt730"
                     | "kenwood_thd72"
                     | "binteradio_bt9000"
                     | "icom_id5100"
