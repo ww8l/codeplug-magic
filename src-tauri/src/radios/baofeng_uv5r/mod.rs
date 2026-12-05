@@ -933,8 +933,9 @@ pub(crate) fn reident_with_retry(
 }
 
 /// Read one memory block. `first_command` skips the leading-ack read used for
-/// the very first block after identify.
-fn read_block(
+/// the very first block after identify. Also the BTECH UV-5X3's block read
+/// (`btech_uv5x3`): CHIRP's `baofeng_common._read_block` is this, byte for byte.
+pub(crate) fn read_block(
     p: &mut dyn SerialPort,
     start: u16,
     size: u8,

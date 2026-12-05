@@ -124,6 +124,8 @@ fn label_for(key: &str) -> String {
         "tdh8g3" | "tidradio_tdh8g3" => "TIDRADIO TD-H8 3rd Gen",
         "tdh8g3ham" | "tidradio_tdh8g3ham" => "TIDRADIO TD-H8 3rd Gen HAM",
         "rt730" | "radtel_rt730" => "Radtel RT-730",
+        "uv5x3" | "btech_uv5x3" => "BTECH UV-5X3",
+        "uv5r3" | "mtc_uv5r3" => "MTC UV-5R-3",
         other => return other.to_string(),
     }
     .to_string()

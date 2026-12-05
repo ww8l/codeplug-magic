@@ -94,6 +94,8 @@ pub(crate) mod tidradio_tdh8ham;
 pub(crate) mod tidradio_tdh8g3;
 pub(crate) mod tidradio_tdh8g3ham;
 pub(crate) mod radtel_rt730;
+pub(crate) mod btech_uv5x3;
+pub(crate) mod mtc_uv5r3;
 pub(crate) mod tyt_md380;
 #[cfg(test)]
 mod wiring;
