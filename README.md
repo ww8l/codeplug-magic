@@ -55,6 +55,11 @@ including programming several different radios from the same codeplug.
 | **Baofeng UV-28Plus** | Experimental (CHIRP-based) | Analog FM/NFM/AM | 136–174 / 220–260 / 400–480 MHz TX, 108–174 / 220–260 / 350–390 / 400–520 MHz RX | Programming cable — read, write, settings | 1000 channels, High / Medium / Low power; 105 settings — the UV-17Pro GPS's plus Bluetooth |
 | **Baofeng UV-32** | Experimental (CHIRP-based) | Analog FM/NFM/AM | 136–174 / 200–260 / 400–520 MHz TX, 108–174 / 200–260 / 350–390 / 400–520 MHz RX | Programming cable — read, write, settings | 1000 channels, High / Medium / Low power; the UV-17Pro GPS's 104 settings |
 | **TIDRADIO TD-H3** | ✓ | Analog FM/NFM/AM | VHF / UHF / 1.25 m | Direct USB — read, write, settings | 200 channels, tri-band |
+| **TIDRADIO TD-H8** | Experimental (CHIRP-based) | Analog FM/NFM | 136–175 / 400–521 MHz | Programming cable — read, write, settings | 1st / 2nd generation, unrestricted. 199 channels with 8-character names, Low / Mid / High power; 57 settings, including the VFO power and bandwidth, the four programmable key presses and the DTMF group and PTT-ID codes. The FM radio's work-mode and receive labels follow TIDRADIO's and Radtel's programmers, which both contradict CHIRP's; that is not measured on this model. The TD-H3's clone protocol with the TD-H8's own magic and memory map, ported from CHIRP's `tdh8.py` |
+| **TIDRADIO TD-H8 HAM** | Experimental (CHIRP-based) | Analog FM/NFM | 144–149 / 420–451 MHz TX, 136–174 / 400–521 MHz RX | Programming cable — read, write, settings | The HAM-locked 1st / 2nd generation (it identifies differently, and the app refuses the other model's radio). The TD-H8's 57 settings plus time-out timer and language, 59 in all, checked against TIDRADIO's own programmer for this model, which also corrected CHIRP's FM-radio work mode and receive labels and its power-on display label, and added a 50 kHz VFO A step. Channels outside the TX bands are programmed receive-only |
+| **TIDRADIO TD-H8 3rd Gen** | Experimental (CHIRP-based) | Analog FM/NFM/AM | 136–600 MHz TX, 18–600 MHz RX | Programming cable — read, write, settings | The third generation, on the TD-H3's memory layout. 199 channels, Low / Mid / High (2 / 6 / 10 W); the TD-H8's 57 settings, as CHIRP offers them for this model, with the TD-H8's FM-radio labels (not measured on this model). Air-band channels are programmed AM and receive-only |
+| **TIDRADIO TD-H8 3rd Gen HAM** | Experimental (CHIRP-based) | Analog FM/NFM/AM | 144–149 / 420–451 MHz TX, 18–136 / 144–420 / 420–600 MHz RX | Programming cable — read, write, settings | The HAM-locked third generation; as the 3rd Gen otherwise. CHIRP gives this model no receive coverage at 136–144 MHz, so channels there are left out |
+| **Radtel RT-730** | Experimental (CHIRP-based) | Analog FM/NFM/AM | 136–630 MHz TX, 10–630 MHz RX | Programming cable — read, write, settings | 199 channels, Low / Mid / High power; 30 settings, including four power-on message lines and the PF-key presses. Checked against Radtel's own programmer, which corrected three of CHIRP's FM-radio labels and added Priority TX. The TD-H8's protocol with a memory layout of its own. Bands as CHIRP gives them; retailers also sell a build that transmits only on 144–148 / 420–450 MHz, which the radio itself enforces |
 | **AnyTone AT-D890UV** | ✓ | DMR + Analog | VHF / UHF | Direct USB — channels, zones, scan lists, settings, call-sign DB | 4000 channels; full DMR: zones, talkgroups, 308k-entry caller-ID database |
 | **AnyTone AT-D578UV** | ✓ | DMR + Analog mobile | 2 m / 1.25 m / 70 cm | Direct USB — channels, zones, scan lists, talkgroups, settings, call-sign DB | 4000 channels in 250 zones; 264 menu settings including the FM and DMR APRS setup; 500k-entry caller-ID database. AM channels in 108–136 MHz go to the air-band memory, which only the D578UV **PLUS** receives — that part is written to the published map but has not been checked on a PLUS. Same protocol as the D890UV over a different memory map |
 | **AnyTone AT-D868UV** | ✓ | DMR + Analog handheld | VHF / UHF | Direct USB — channels, zones, scan lists, talkgroups, settings, call-sign DB | 4000 channels in 250 zones; 156 settings including the DMR APRS position setup and the 5-Tone, 2-Tone, DTMF and alarm setup; 200k-entry caller-ID database. The D578UV's memory map (the D868UV is the base of that family), so the same programmer writes both. Hardware V1.1 / firmware 2.x radios (`V102`); the older V1.0 / firmware 1.xx units have no published map and are refused |
@@ -86,11 +91,12 @@ the app's; the differences are listed in the family's notes. Save a backup from 
 If you own one, an issue saying what works and what doesn't is what moves it to ✓. See
 [docs/radios/baofeng-uv5r-family.md](docs/radios/baofeng-uv5r-family.md) and
 [docs/radios/baofeng-uv17pro-family.md](docs/radios/baofeng-uv17pro-family.md) for the Baofeng
-families' evidence.
+families' evidence, and [docs/radios/tidradio-tdh8-family.md](docs/radios/tidradio-tdh8-family.md)
+for the TIDRADIO TD-H8 family and the Radtel RT-730.
 
 Direct USB and cable programming reads the radio's current image, applies your changes, backs up
 the original, writes, and can verify the result byte-for-byte. On the Baofeng UV-5R and UV-17Pro
-families a backup can also be put back whole, and that includes a `.img` saved by CHIRP, which is accepted only for
+families and the TD-H8 family a backup can also be put back whole, and that includes a `.img` saved by CHIRP, which is accepted only for
 the model CHIRP's own metadata in the file names. The Kenwood TM-D710 and the Yaesu
 FT-891 have no image to clone: they are programmed live, one memory at a time, and each memory is
 read back after it is written. The ID-5100 clones its whole
@@ -145,7 +151,8 @@ bench. If you own one of these and want to help measure or test it, say so on it
   models the UV-82, UV-82HP, UV-82X3, BF-F8HP, UV-6, GT-5R, UV-5G, BF-A58, BF-A58S, UV-82WP,
   GT-3WP, UV-S9X3, 5RX, UV-9R, UV-9G, UV-17Pro, UV-21Pro V2, UV-25, UV-17R Plus, 5RM,
   K5-Plus, UV-5RH, UV-5RM Plus, UV-17Pro GPS, UV-21Pro GPS, UV-28Plus and UV-32, the Retevis RT6
-  and the MaxTalker P15 and MT-5RM; TIDRADIO TD-H3,
+  and the MaxTalker P15 and MT-5RM; TIDRADIO TD-H3, and as Experimental models the TD-H8, TD-H8 HAM,
+  TD-H8 3rd Gen and 3rd Gen HAM and the Radtel RT-730;
   AnyTone D890UV, D578UV and D868UV, Binteradio BT-9000, Icom ID-5100, Kenwood TH-D72 and TM-D710,
   Quansheng UV-K5 (stock and egzumer), TYT MD-380, Yaesu FT-857D / FT-897 and FT-891) with backup, write, and
   read-back verify.

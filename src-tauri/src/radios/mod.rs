@@ -89,6 +89,11 @@ pub(crate) mod quansheng_uvk5_egzumer;
 pub(crate) mod registry;
 pub(crate) mod settings_bounds;
 pub(crate) mod tidradio_tdh3;
+pub(crate) mod tidradio_tdh8;
+pub(crate) mod tidradio_tdh8ham;
+pub(crate) mod tidradio_tdh8g3;
+pub(crate) mod tidradio_tdh8g3ham;
+pub(crate) mod radtel_rt730;
 pub(crate) mod tyt_md380;
 #[cfg(test)]
 mod wiring;
