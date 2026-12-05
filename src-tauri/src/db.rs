@@ -65,7 +65,7 @@ mod tests {
         // FTM-300DR, FTM-400 and FTM-510DR, the FT-857D, FT-897D and FT-891, the Icom ID-51 Plus, the Quansheng UV-K5 (stock and egzumer), and
         // the UV-5R family's sixteen Experimental models and the UV-17Pro
         // family's fourteen, the TD-H8 family's five and the FT5D's three
-        // siblings, FT-1D, FT2D and FT3D (#168). (0015
+        // siblings, FT-1D, FT2D and FT3D, and the BTECH UV-5X3 and MTC UV-5R-3 (#168). (0015
         // removed the Vero VR-N76 placeholder.) None of the last five has a
         // migration of its own — seeding INSERTs new (manufacturer, model)
         // rows, so a new model reaches existing databases on the next startup
@@ -75,12 +75,12 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(
-            count.0, 60,
+            count.0, 62,
             "expected the UV-5R, TD-H3, AT-D890UV, AT-D578UV, AT-D868UV, FT5D, ID-52, TH-D75, TH-D72, BT-9000, \
              TM-D710, ID-5100, MD-380, FTM-300DR, FTM-400, FTM-510DR, FT-857D, FT-897D, FT-891, ID-51 Plus, UV-K5, UV-K5 (egzumer), \
              UV-82, UV-82HP, UV-82X3, BF-F8HP, UV-6, GT-5R, UV-5G, BF-A58, UV-82WP, GT-3WP, RT6, BF-A58S, UV-S9X3, 5RX, UV-9R, UV-9G, \
              UV-17Pro, UV-21Pro V2, UV-25, UV-17R Plus, 5RM, P15, MT-5RM, K5-Plus, UV-5RH, UV-5RM Plus, UV-17Pro GPS, \
-             UV-21Pro GPS, UV-28Plus, UV-32, TD-H8, TD-H8 HAM, TD-H8 3rd Gen, TD-H8 3rd Gen HAM, RT-730, FT-1D, FT2D and FT3D seeded models"
+             UV-21Pro GPS, UV-28Plus, UV-32, TD-H8, TD-H8 HAM, TD-H8 3rd Gen, TD-H8 3rd Gen HAM, RT-730, FT-1D, FT2D, FT3D, UV-5X3 and UV-5R-3 seeded models"
         );
 
         let models: Vec<(String,)> =
@@ -95,7 +95,7 @@ mod tests {
                 "5RM", "5RX", "AT-D578UV", "AT-D868UV", "AT-D890UV", "BF-A58", "BF-A58S", "BF-F8HP", "BT-9000", "FT-1D", "FT-857D", "FT-891", "FT-897D",
                 "FT2D", "FT3D", "FT5D", "FTM-300DR", "FTM-400", "FTM-510DR", "GT-3WP", "GT-5R", "ID-51 Plus", "ID-5100", "ID-52", "K5-Plus", "MD-380", "MT-5RM",
                 "P15", "RT-730", "RT6", "TD-H3", "TD-H8", "TD-H8 3rd Gen", "TD-H8 3rd Gen HAM", "TD-H8 HAM", "TH-D72", "TH-D75", "TM-D710", "UV-17Pro", "UV-17Pro GPS", "UV-17R Plus", "UV-21Pro GPS", "UV-21Pro V2",
-                "UV-25", "UV-28Plus", "UV-32", "UV-5G", "UV-5R", "UV-5RH", "UV-5RM Plus", "UV-6", "UV-82", "UV-82HP", "UV-82WP", "UV-82X3", "UV-9G",
+                "UV-25", "UV-28Plus", "UV-32", "UV-5G", "UV-5R", "UV-5R-3", "UV-5RH", "UV-5RM Plus", "UV-5X3", "UV-6", "UV-82", "UV-82HP", "UV-82WP", "UV-82X3", "UV-9G",
                 "UV-9R", "UV-K5", "UV-K5 (egzumer)", "UV-S9X3"
             ]
         );
@@ -106,7 +106,7 @@ mod tests {
             .fetch_one(&pool)
             .await
             .unwrap();
-        assert_eq!(count2.0, 60, "seeding should be idempotent");
+        assert_eq!(count2.0, 62, "seeding should be idempotent");
 
         // A new database starts with NO talkgroups. The BrandMeister list used
         // to be compiled in and seeded here; it is downloaded on request now,
