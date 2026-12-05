@@ -386,18 +386,33 @@
       <tr><td><b>TIDRADIO TD-H3</b></td><td>Analog</td><td>USB programming cable</td><td>200 memories. Its Program dialog adds a Radio Options tab.</td></tr>
       <tr><td><b>AnyTone AT-D890UV</b></td><td>DMR + analog</td><td>USB</td><td>Channels, zones, scan lists, talkgroups, settings, call-sign database.</td></tr>
       <tr><td><b>AnyTone AT-D578UV</b></td><td>DMR + analog</td><td>USB</td><td>4000 channels in 250 zones; settings incl. APRS; call-sign database.</td></tr>
+      <tr><td><b>AnyTone AT-D868UV</b></td><td>DMR + analog</td><td>USB</td><td>4000 channels in 250 zones; settings incl. DMR APRS; call-sign database.</td></tr>
       <tr><td><b>TYT MD-380</b></td><td>DMR + analog</td><td>USB (the radio itself)</td><td>Zones of 16, talkgroup contacts, scan lists.</td></tr>
       <tr><td><b>Binteradio BT-9000</b></td><td>Analog</td><td>USB programming cable</td><td>960 memories in 15 fixed zones. Also sold as Radtel RT-950 Pro.</td></tr>
       <tr><td><b>Kenwood TH-D72</b></td><td>APRS + analog</td><td>USB</td><td>1000 memories; menu settings.</td></tr>
+      <tr><td><b>Quansheng UV-K5</b></td><td>Analog</td><td>USB programming cable</td><td>200 memories; menu settings. Stock firmware, or egzumer's as a model of its own.</td></tr>
+      <tr><td><b>Yaesu FT-857D / FT-897</b></td><td>Analog incl. SSB, CW</td><td>Data cable, CAT/LINEAR jack</td><td>200 memories incl. SSB, CW and AM; menu settings.</td></tr>
+      <tr><td><b>Yaesu FT-891</b></td><td>Analog incl. SSB, CW</td><td>USB</td><td>99 memories with 12-character tags; menu settings.</td></tr>
       <tr><td><b>Kenwood TM-D710</b></td><td>APRS + analog</td><td>Serial, operation-panel port</td><td>Programmed one memory at a time; settings incl. APRS.</td></tr>
       <tr><td><b>Icom ID-5100</b></td><td>D-STAR + analog</td><td>Data cable</td><td>1000 memories in named banks A–Z; settings in the same upload.</td></tr>
       <tr><td><b>Yaesu FT5D</b></td><td>Fusion + analog</td><td>microSD: <code>BACKUP.dat</code></td><td>900 memories in 24 banks; settings.</td></tr>
       <tr><td><b>Yaesu FTM-300DR</b></td><td>Fusion + analog</td><td>microSD: <code>CLNFTM300D.dat</code></td><td>999 memories, no banks; one M-GRP memory group; settings incl. APRS.</td></tr>
+      <tr><td><b>Yaesu FTM-400DR / XDR</b></td><td>Fusion + analog</td><td>microSD</td><td>500 memories on each band, the codeplug written to both; settings incl. APRS.</td></tr>
+      <tr><td><b>Yaesu FTM-510DR</b></td><td>Fusion + analog</td><td>microSD</td><td>999 memories; settings incl. APRS.</td></tr>
+      <tr><td><b>Icom ID-51 Plus</b></td><td>D-STAR + analog</td><td>microSD: <code>.icf</code></td><td>500 memories in 26 named banks; settings.</td></tr>
       <tr><td><b>Icom ID-52</b></td><td>D-STAR + analog</td><td>microSD: <code>.icf</code></td><td>1000 memories in 100 groups; settings.</td></tr>
       <tr><td><b>Kenwood TH-D75</b></td><td>D-STAR + APRS + analog</td><td>microSD: <code>.d75</code></td><td>1000 memories in 30 groups; settings incl. APRS.</td></tr>
+      <tr><td><b>Baofeng UV-5R family</b> <i>Experimental</i></td><td>Analog</td><td>USB programming cable</td><td>UV-82, UV-82HP, UV-82X3, BF-F8HP, UV-6, GT-5R, UV-5G, BF-A58, BF-A58S, UV-82WP, GT-3WP, Retevis RT6, UV-S9X3, 5RX, UV-9R, UV-9G. 128 memories; settings.</td></tr>
+      <tr><td><b>Baofeng UV-17Pro family</b> <i>Experimental</i></td><td>Analog</td><td>USB programming cable</td><td>UV-17Pro, UV-21Pro V2, UV-25, UV-17R Plus, 5RM, MaxTalker P15 and MT-5RM, K5-Plus, UV-5RH, UV-5RM Plus, UV-17Pro GPS, UV-21Pro GPS, UV-28Plus, UV-32. 1000 memories; settings.</td></tr>
+      <tr><td><b>TIDRADIO TD-H8 family</b> <i>Experimental</i></td><td>Analog</td><td>USB programming cable</td><td>TD-H8, TD-H8 HAM, TD-H8 3rd Gen, 3rd Gen HAM, and the Radtel RT-730. 199 memories; settings.</td></tr>
       <tr><td><b>Anything else</b></td><td>—</td><td>Export a CHIRP CSV</td><td>Program it with CHIRP.</td></tr>
     </tbody>
   </table>
+
+  <div class="callout plain">
+    <b class="label">Experimental radios</b>
+    A radio marked <i>Experimental</i> is supported from published research and CHIRP's driver, checked against the maker's own programming software where it could be had, but has not yet been tested on a real radio here. The app labels these models and warns before every write. Every write still saves a backup of the radio first and reads the radio back to confirm. If you program one, please report how it went.
+  </div>
 
   <h2>Cable radios</h2>
   <p>Choose the serial port and click <strong class="ui">Program radio</strong>. Every cable write saves a backup of the radio first. Where the radio offers them, <strong class="ui">Identify</strong>, <strong class="ui">Download backup</strong> and <strong class="ui">Restore backup…</strong> sit beside it. AnyTone radios reboot after a write; rescan the port and run <strong class="ui">Verify</strong>.</p>

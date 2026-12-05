@@ -116,6 +116,11 @@ fn label_for(key: &str) -> String {
         "uv21progps" | "baofeng_uv21progps" => "Baofeng UV-21Pro GPS",
         "uv28plus" | "baofeng_uv28plus" => "Baofeng UV-28Plus",
         "uv32" | "baofeng_uv32" => "Baofeng UV-32",
+        "tdh8" | "tidradio_tdh8" => "TIDRADIO TD-H8",
+        "tdh8ham" | "tidradio_tdh8ham" => "TIDRADIO TD-H8 HAM",
+        "tdh8g3" | "tidradio_tdh8g3" => "TIDRADIO TD-H8 3rd Gen",
+        "tdh8g3ham" | "tidradio_tdh8g3ham" => "TIDRADIO TD-H8 3rd Gen HAM",
+        "rt730" | "radtel_rt730" => "Radtel RT-730",
         other => return other.to_string(),
     }
     .to_string()

@@ -409,10 +409,22 @@ fn read_exact(p: &mut dyn SerialPort, n: usize) -> Result<Vec<u8>, String> {
 
 /// TIDRADIO clone-mode handshake. Returns the ident bytes the radio reports.
 pub(crate) fn do_ident(p: &mut dyn SerialPort) -> Result<Vec<u8>, String> {
+    do_ident_with(p, MAGIC, "TD-H3")
+}
+
+/// [`do_ident`] with another model's magic (the TD-H8 family, `tidradio_tdh8`).
+/// `model` only names the radio in the error.
+pub(crate) fn do_ident_with(
+    p: &mut dyn SerialPort,
+    magic: &[u8],
+    model: &str,
+) -> Result<Vec<u8>, String> {
     let _ = p.clear(ClearBuffer::All);
-    p.write_all(MAGIC).estr()?;
+    p.write_all(magic).estr()?;
     if read_byte(p)? != Some(0x06) {
-        return Err("no response to identify (radio off, wrong cable/port, or not a TD-H3?)".into());
+        return Err(format!(
+            "no response to identify (radio off, wrong cable/port, or not a {model}?)"
+        ));
     }
     p.write_all(&[0x02]).estr()?;
 
@@ -456,7 +468,7 @@ pub(crate) fn do_ident(p: &mut dyn SerialPort) -> Result<Vec<u8>, String> {
 
 /// Read one memory block: `R` + addr(BE) + size, then header `W`+addr+size,
 /// `size` data bytes, and a trailing checksum byte (verified).
-fn read_block(p: &mut dyn SerialPort, start: u16, size: u8) -> Result<Vec<u8>, String> {
+pub(crate) fn read_block(p: &mut dyn SerialPort, start: u16, size: u8) -> Result<Vec<u8>, String> {
     let msg = [b'R', (start >> 8) as u8, (start & 0xFF) as u8, size];
     p.write_all(&msg).estr()?;
 
@@ -484,9 +496,18 @@ fn read_block(p: &mut dyn SerialPort, start: u16, size: u8) -> Result<Vec<u8>, S
 /// Faithful port of `_do_download`: ident prefix, then 0x20-byte blocks from
 /// radio 0x0000 up to `_memsize` (the final block reads to a 0x2000 span).
 pub(crate) fn download(p: &mut dyn SerialPort, ident: &[u8]) -> Result<Vec<u8>, String> {
+    download_to(p, ident, MEMSIZE)
+}
+
+/// [`download`] up to another model's `_memsize`.
+pub(crate) fn download_to(
+    p: &mut dyn SerialPort,
+    ident: &[u8],
+    memsize: u16,
+) -> Result<Vec<u8>, String> {
     let mut data = ident.to_vec();
     let mut addr = 0u16;
-    while addr < MEMSIZE {
+    while addr < memsize {
         data.extend(read_block(p, addr, BLOCK as u8)?);
         addr += BLOCK;
     }
@@ -600,7 +621,7 @@ fn decode_tone_field(val: u32) -> String {
 }
 
 /// Combine the decoded RX/TX tone fields into one summary cell.
-fn decode_tone_summary(rxtone: u32, txtone: u32) -> String {
+pub(crate) fn decode_tone_summary(rxtone: u32, txtone: u32) -> String {
     let tx = decode_tone_field(txtone);
     let rx = decode_tone_field(rxtone);
     match (tx.is_empty(), rx.is_empty()) {
@@ -614,7 +635,7 @@ fn decode_tone_summary(rxtone: u32, txtone: u32) -> String {
 
 /// Little-endian BCD (CHIRP `lbcd`): byte[0] is the least-significant digit
 /// pair; within a byte the high nibble is tens, the low nibble is ones.
-fn lbcd_to_u32(b: &[u8]) -> u32 {
+pub(crate) fn lbcd_to_u32(b: &[u8]) -> u32 {
     let mut v = 0u32;
     let mut mult = 1u32;
     for &byte in b {
@@ -676,11 +697,20 @@ pub(crate) fn slug_label(label: &str) -> String {
 /// Re-establish a clone session, retrying over a few seconds since the radio can
 /// still be settling right after a full read.
 pub(crate) fn reident(p: &mut dyn SerialPort) -> Result<Vec<u8>, String> {
+    reident_with(p, MAGIC, "TD-H3")
+}
+
+/// [`reident`] with another model's magic.
+pub(crate) fn reident_with(
+    p: &mut dyn SerialPort,
+    magic: &[u8],
+    model: &str,
+) -> Result<Vec<u8>, String> {
     const ATTEMPTS: usize = 5;
     let mut last = String::from("no contact with radio");
     for attempt in 0..ATTEMPTS {
         let _ = p.clear(ClearBuffer::All);
-        match do_ident(p) {
+        match do_ident_with(p, magic, model) {
             Ok(ident) => return Ok(ident),
             Err(e) => {
                 last = e;
@@ -805,7 +835,7 @@ fn name_bytes(name: &str) -> [u8; NAME_LEN] {
 }
 
 /// Encode RX/TX frequency (MHz) as the radio's little-endian BCD (freq/10 Hz).
-fn freq_to_lbcd(mhz: f64) -> [u8; 4] {
+pub(crate) fn freq_to_lbcd(mhz: f64) -> [u8; 4] {
     let mut value = (mhz * 100_000.0).round() as u32; // MHz -> units of 10 Hz
     let mut out = [0u8; 4];
     for b in out.iter_mut() {
@@ -873,7 +903,7 @@ fn tone_dtcs(code: &Option<String>, reverse: bool) -> [u8; 2] {
 /// (rxtone, txtone) field pair using the TD-H3 BCD tone encoding. tone_mode
 /// follows the project's universal scheme (off/Tone/TSQL/DTCS/Cross); the
 /// per-side split mirrors CHIRP `split_tone_encode` (see the UV-5R `encode_tones`).
-fn encode_tones(c: &Channel) -> ([u8; 2], [u8; 2]) {
+pub(crate) fn encode_tones(c: &Channel) -> ([u8; 2], [u8; 2]) {
     let pol = c.dcs_polarity.as_bytes();
     let tx_rev = pol.first() == Some(&b'R');
     let rx_rev = pol.get(1) == Some(&b'R');
@@ -915,8 +945,13 @@ fn encode_tones(c: &Channel) -> ([u8; 2], [u8; 2]) {
 /// Upload the whole main range in 0x20-byte `W` blocks (data + 1 checksum byte),
 /// then send `E` to leave programming mode. Buffer offset = radio address + 8.
 pub(crate) fn upload(p: &mut dyn SerialPort, image: &[u8]) -> Result<(), String> {
+    upload_to(p, image, UPLOAD_END)
+}
+
+/// [`upload`] up to another model's end of range (CHIRP `_ranges_main`).
+pub(crate) fn upload_to(p: &mut dyn SerialPort, image: &[u8], end: u16) -> Result<(), String> {
     let mut addr = 0u16;
-    while addr < UPLOAD_END {
+    while addr < end {
         let off = addr as usize + 8;
         send_block(p, addr, &image[off..off + BLOCK as usize])?;
         addr += BLOCK;
