@@ -1,0 +1,994 @@
+[
+ {
+  "key": "section-general",
+  "label": "General",
+  "type": "section",
+  "group": "General"
+ },
+ {
+  "key": "settings.voice",
+  "label": "Voice Prompt",
+  "type": "select",
+  "options": [
+   "English",
+   "Chinese"
+  ]
+ },
+ {
+  "key": "settings.autolock",
+  "label": "Key Auto Lock",
+  "type": "boolean"
+ },
+ {
+  "key": "settings.savemode",
+  "label": "Save Mode",
+  "type": "select",
+  "options": [
+   "Off",
+   "On"
+  ]
+ },
+ {
+  "key": "settings.alarmmode",
+  "label": "Alarm Mode",
+  "type": "select",
+  "options": [
+   "Local",
+   "Send Tone",
+   "Send Code"
+  ]
+ },
+ {
+  "key": "settings.alarmtone",
+  "label": "Sound Alarm",
+  "type": "boolean"
+ },
+ {
+  "key": "settings.keylock",
+  "label": "Key Lock",
+  "type": "boolean"
+ },
+ {
+  "key": "settings.menuquittime",
+  "label": "Menu Quit Timer",
+  "type": "select",
+  "options": [
+   "5 sec",
+   "10 sec",
+   "15 sec",
+   "20 sec",
+   "25 sec",
+   "30 sec",
+   "35 sec",
+   "40 sec",
+   "45 sec",
+   "50 sec",
+   "60 sec"
+  ]
+ },
+ {
+  "key": "settings.rstmenu",
+  "label": "Enable Menu Rst",
+  "type": "boolean"
+ },
+ {
+  "key": "settings.fmenable",
+  "label": "Disable FM radio",
+  "type": "boolean"
+ },
+ {
+  "key": "section-display",
+  "label": "Display",
+  "type": "section",
+  "group": "Display"
+ },
+ {
+  "key": "settings.powerondistype",
+  "label": "Power On Display Type",
+  "type": "select",
+  "options": [
+   "LOGO",
+   "BATT voltage"
+  ]
+ },
+ {
+  "key": "settings.backlight",
+  "label": "Backlight Timer",
+  "type": "select",
+  "options": [
+   "Always On",
+   "5 sec",
+   "10 sec",
+   "15 sec",
+   "20 sec"
+  ]
+ },
+ {
+  "key": "settings.chadistype",
+  "label": "Channel A display type",
+  "type": "select",
+  "options": [
+   "Name",
+   "Frequency",
+   "Channel Number"
+  ]
+ },
+ {
+  "key": "settings.chbdistype",
+  "label": "Channel B display type",
+  "type": "select",
+  "options": [
+   "Name",
+   "Frequency",
+   "Channel Number"
+  ]
+ },
+ {
+  "key": "section-sounds",
+  "label": "Sounds",
+  "type": "section",
+  "group": "Sounds"
+ },
+ {
+  "key": "settings.voicesw",
+  "label": "Enable Voice",
+  "type": "boolean"
+ },
+ {
+  "key": "settings.beep",
+  "label": "Beep",
+  "type": "select",
+  "options": [
+   "Off",
+   "Beep",
+   "Voice",
+   "Both"
+  ]
+ },
+ {
+  "key": "settings.roger",
+  "label": "Roger",
+  "type": "boolean"
+ },
+ {
+  "key": "section-transmit-receive",
+  "label": "Transmit & Receive",
+  "type": "section",
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "settings.squelch",
+  "label": "Squelch",
+  "type": "select",
+  "options": [
+   "Off",
+   "1",
+   "2",
+   "3",
+   "4",
+   "5"
+  ]
+ },
+ {
+  "key": "settings.tot",
+  "label": "Timeout Timer",
+  "type": "select",
+  "options": [
+   "Off",
+   "15 sec",
+   "30 sec",
+   "45 sec",
+   "60 sec",
+   "75 sec",
+   "90 sec",
+   "105 sec",
+   "120 sec",
+   "135 sec",
+   "150 sec",
+   "165 sec",
+   "180 sec"
+  ]
+ },
+ {
+  "key": "settings.dualstandby",
+  "label": "Dual Watch",
+  "type": "select",
+  "options": [
+   "Off",
+   "On"
+  ]
+ },
+ {
+  "key": "settings.totalarm",
+  "label": "Timeout Timer Alarm",
+  "type": "select",
+  "options": [
+   "Off",
+   "1 sec",
+   "2 sec",
+   "3 sec",
+   "4 sec",
+   "5 sec",
+   "6 sec",
+   "7 sec",
+   "8 sec",
+   "9 sec",
+   "10 sec"
+  ]
+ },
+ {
+  "key": "settings.tone",
+  "label": "Pilot Tone",
+  "type": "select",
+  "options": [
+   "1000 Hz",
+   "1450 Hz",
+   "1750 Hz",
+   "2100 Hz"
+  ]
+ },
+ {
+  "key": "settings.tailclear",
+  "label": "Tail Clear",
+  "type": "boolean"
+ },
+ {
+  "key": "settings.rpttailclear",
+  "label": "Rpt Tail Clear",
+  "type": "select",
+  "options": [
+   "0 ms",
+   "100 ms",
+   "200 ms",
+   "300 ms",
+   "400 ms",
+   "500 ms",
+   "600 ms",
+   "700 ms",
+   "800 ms",
+   "900 ms",
+   "1000 ms"
+  ]
+ },
+ {
+  "key": "settings.rpttaildet",
+  "label": "Rpt Tail Delay",
+  "type": "select",
+  "options": [
+   "0 ms",
+   "100 ms",
+   "200 ms",
+   "300 ms",
+   "400 ms",
+   "500 ms",
+   "600 ms",
+   "700 ms",
+   "800 ms",
+   "900 ms",
+   "1000 ms"
+  ]
+ },
+ {
+  "key": "settings.voxsw",
+  "label": "Vox Switch",
+  "type": "boolean"
+ },
+ {
+  "key": "settings.vox",
+  "label": "Vox Level",
+  "type": "select",
+  "options": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9"
+  ]
+ },
+ {
+  "key": "settings.voxdlytime",
+  "label": "Vox Delay Time",
+  "type": "select",
+  "options": [
+   "500 ms",
+   "600 ms",
+   "700 ms",
+   "800 ms",
+   "900 ms",
+   "1000 ms",
+   "1100 ms",
+   "1200 ms",
+   "1300 ms",
+   "1400 ms",
+   "1500 ms",
+   "1600 ms",
+   "1700 ms",
+   "1800 ms",
+   "1900 ms",
+   "2000 ms"
+  ]
+ },
+ {
+  "key": "section-scan",
+  "label": "Scan",
+  "type": "section",
+  "group": "Scan"
+ },
+ {
+  "key": "settings.scanmode",
+  "label": "Scan Mode",
+  "type": "select",
+  "options": [
+   "Time",
+   "Carrier",
+   "Search"
+  ]
+ },
+ {
+  "key": "settings.ctsdcsscantype",
+  "label": "QT Save Mode",
+  "type": "select",
+  "options": [
+   "Both",
+   "RX",
+   "TX"
+  ]
+ },
+ {
+  "key": "section-gps",
+  "label": "GPS",
+  "type": "section",
+  "group": "GPS"
+ },
+ {
+  "key": "settings.gpsw",
+  "label": "GPS On",
+  "type": "boolean"
+ },
+ {
+  "key": "settings.gpsmode",
+  "label": "GPS Mode",
+  "type": "select",
+  "options": [
+   "GPS",
+   "Beidou",
+   "GPS + Beidou"
+  ]
+ },
+ {
+  "key": "settings.gpstimezone",
+  "label": "GPS Timezone",
+  "type": "select",
+  "options": [
+   "-12",
+   "-11",
+   "-10",
+   "-9",
+   "-8",
+   "-7",
+   "-6",
+   "-5",
+   "-4",
+   "-3",
+   "-2",
+   "-1",
+   "0",
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9",
+   "10",
+   "11",
+   "12"
+  ]
+ },
+ {
+  "key": "section-bluetooth",
+  "label": "Bluetooth",
+  "type": "section",
+  "group": "Bluetooth"
+ },
+ {
+  "key": "settings.bluetooth",
+  "label": "Bluetooth",
+  "type": "boolean"
+ },
+ {
+  "key": "section-memory-vfo",
+  "label": "Memory & VFO",
+  "type": "section",
+  "group": "Memory & VFO"
+ },
+ {
+  "key": "settings.chaworkmode",
+  "label": "Channel A work mode",
+  "type": "select",
+  "options": [
+   "Frequency",
+   "Channel"
+  ]
+ },
+ {
+  "key": "settings.chbworkmode",
+  "label": "Channel B work mode",
+  "type": "select",
+  "options": [
+   "Frequency",
+   "Channel"
+  ]
+ },
+ {
+  "key": "vfo.a.freq",
+  "label": "VFO A Frequency",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "vfo.a.sftd",
+  "label": "VFO A Shift",
+  "type": "select",
+  "options": [
+   "Off",
+   "+",
+   "-"
+  ]
+ },
+ {
+  "key": "vfo.a.offset",
+  "label": "VFO A Offset (0.0-999.999)",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "vfo.a.lowpower",
+  "label": "VFO A Power",
+  "type": "select",
+  "options": [
+   "High",
+   "Low",
+   "Medium"
+  ]
+ },
+ {
+  "key": "vfo.a.wide",
+  "label": "VFO A Bandwidth",
+  "type": "select",
+  "options": [
+   "Wide",
+   "Narrow"
+  ]
+ },
+ {
+  "key": "vfo.a.scode",
+  "label": "VFO A Signal Code",
+  "type": "select",
+  "options": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9",
+   "10",
+   "11",
+   "12",
+   "13",
+   "14",
+   "15",
+   "16",
+   "17",
+   "18",
+   "19",
+   "20"
+  ]
+ },
+ {
+  "key": "vfo.a.step",
+  "label": "VFO A Tuning Step",
+  "type": "select",
+  "options": [
+   "2.5",
+   "5.0",
+   "6.25",
+   "10.0",
+   "12.5",
+   "20.0",
+   "25.0",
+   "50.0"
+  ]
+ },
+ {
+  "key": "vfo.b.freq",
+  "label": "VFO B Frequency",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "vfo.b.sftd",
+  "label": "VFO B Shift",
+  "type": "select",
+  "options": [
+   "Off",
+   "+",
+   "-"
+  ]
+ },
+ {
+  "key": "vfo.b.offset",
+  "label": "VFO B Offset (0.0-999.999)",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "vfo.b.lowpower",
+  "label": "VFO B Power",
+  "type": "select",
+  "options": [
+   "High",
+   "Low",
+   "Medium"
+  ]
+ },
+ {
+  "key": "vfo.b.wide",
+  "label": "VFO B Bandwidth",
+  "type": "select",
+  "options": [
+   "Wide",
+   "Narrow"
+  ]
+ },
+ {
+  "key": "vfo.b.scode",
+  "label": "VFO B Signal Code",
+  "type": "select",
+  "options": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9",
+   "10",
+   "11",
+   "12",
+   "13",
+   "14",
+   "15",
+   "16",
+   "17",
+   "18",
+   "19",
+   "20"
+  ]
+ },
+ {
+  "key": "vfo.b.step",
+  "label": "VFO B Tuning Step",
+  "type": "select",
+  "options": [
+   "2.5",
+   "5.0",
+   "6.25",
+   "10.0",
+   "12.5",
+   "20.0",
+   "25.0",
+   "50.0"
+  ]
+ },
+ {
+  "key": "bank_name/0.name",
+  "label": "Bank name 1",
+  "type": "text",
+  "max_length": 16
+ },
+ {
+  "key": "bank_name/1.name",
+  "label": "Bank name 2",
+  "type": "text",
+  "max_length": 16
+ },
+ {
+  "key": "bank_name/2.name",
+  "label": "Bank name 3",
+  "type": "text",
+  "max_length": 16
+ },
+ {
+  "key": "bank_name/3.name",
+  "label": "Bank name 4",
+  "type": "text",
+  "max_length": 16
+ },
+ {
+  "key": "bank_name/4.name",
+  "label": "Bank name 5",
+  "type": "text",
+  "max_length": 16
+ },
+ {
+  "key": "bank_name/5.name",
+  "label": "Bank name 6",
+  "type": "text",
+  "max_length": 16
+ },
+ {
+  "key": "bank_name/6.name",
+  "label": "Bank name 7",
+  "type": "text",
+  "max_length": 16
+ },
+ {
+  "key": "bank_name/7.name",
+  "label": "Bank name 8",
+  "type": "text",
+  "max_length": 16
+ },
+ {
+  "key": "bank_name/8.name",
+  "label": "Bank name 9",
+  "type": "text",
+  "max_length": 16
+ },
+ {
+  "key": "bank_name/9.name",
+  "label": "Bank name 10",
+  "type": "text",
+  "max_length": 16
+ },
+ {
+  "key": "section-dtmf-signaling",
+  "label": "DTMF & Signaling",
+  "type": "section",
+  "group": "DTMF & Signaling"
+ },
+ {
+  "key": "settings.sidetone",
+  "label": "Side Tone",
+  "type": "select",
+  "options": [
+   "Off",
+   "KB Side Tone",
+   "ANI Side Tone",
+   "KB + ANI Side Tone"
+  ]
+ },
+ {
+  "key": "settings.pttdly",
+  "label": "Send ID Delay",
+  "type": "select",
+  "options": [
+   "100 ms",
+   "200 ms",
+   "300 ms",
+   "400 ms",
+   "500 ms",
+   "600 ms",
+   "700 ms",
+   "800 ms",
+   "900 ms",
+   "1000 ms",
+   "1100 ms",
+   "1200 ms",
+   "1300 ms",
+   "1400 ms",
+   "1500 ms",
+   "1600 ms",
+   "1700 ms",
+   "1800 ms",
+   "1900 ms",
+   "2000 ms",
+   "2100 ms",
+   "2200 ms",
+   "2300 ms",
+   "2400 ms",
+   "2500 ms",
+   "2600 ms",
+   "2700 ms",
+   "2800 ms",
+   "2900 ms",
+   "3000 ms"
+  ]
+ },
+ {
+  "key": "pttid/0.code",
+  "label": "Signal Code 1",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/0.name",
+  "label": "Signal Code 1 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "pttid/1.code",
+  "label": "Signal Code 2",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/1.name",
+  "label": "Signal Code 2 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "pttid/2.code",
+  "label": "Signal Code 3",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/2.name",
+  "label": "Signal Code 3 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "pttid/3.code",
+  "label": "Signal Code 4",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/3.name",
+  "label": "Signal Code 4 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "pttid/4.code",
+  "label": "Signal Code 5",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/4.name",
+  "label": "Signal Code 5 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "pttid/5.code",
+  "label": "Signal Code 6",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/5.name",
+  "label": "Signal Code 6 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "pttid/6.code",
+  "label": "Signal Code 7",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/6.name",
+  "label": "Signal Code 7 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "pttid/7.code",
+  "label": "Signal Code 8",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/7.name",
+  "label": "Signal Code 8 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "pttid/8.code",
+  "label": "Signal Code 9",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/8.name",
+  "label": "Signal Code 9 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "pttid/9.code",
+  "label": "Signal Code 10",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/9.name",
+  "label": "Signal Code 10 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "pttid/10.code",
+  "label": "Signal Code 11",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/10.name",
+  "label": "Signal Code 11 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "pttid/11.code",
+  "label": "Signal Code 12",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/11.name",
+  "label": "Signal Code 12 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "pttid/12.code",
+  "label": "Signal Code 13",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/12.name",
+  "label": "Signal Code 13 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "pttid/13.code",
+  "label": "Signal Code 14",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/13.name",
+  "label": "Signal Code 14 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "pttid/14.code",
+  "label": "Signal Code 15",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/14.name",
+  "label": "Signal Code 15 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "pttid/15.code",
+  "label": "Signal Code 16",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/15.name",
+  "label": "Signal Code 16 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "pttid/16.code",
+  "label": "Signal Code 17",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/16.name",
+  "label": "Signal Code 17 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "pttid/17.code",
+  "label": "Signal Code 18",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/17.name",
+  "label": "Signal Code 18 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "pttid/18.code",
+  "label": "Signal Code 19",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/18.name",
+  "label": "Signal Code 19 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "pttid/19.code",
+  "label": "Signal Code 20",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "pttid/19.name",
+  "label": "Signal Code 20 Name",
+  "type": "text",
+  "max_length": 10
+ },
+ {
+  "key": "ani.code",
+  "label": "ANI Code",
+  "type": "text",
+  "max_length": 5
+ },
+ {
+  "key": "ani.dtmfon",
+  "label": "DTMF Speed (on)",
+  "type": "select",
+  "options": [
+   "50 ms",
+   "100 ms",
+   "200 ms",
+   "300 ms",
+   "500 ms"
+  ]
+ },
+ {
+  "key": "ani.dtmfoff",
+  "label": "DTMF Speed (off)",
+  "type": "select",
+  "options": [
+   "50 ms",
+   "100 ms",
+   "200 ms",
+   "300 ms",
+   "500 ms"
+  ]
+ },
+ {
+  "key": "settings.hangup",
+  "label": "Hang-up time",
+  "type": "select",
+  "options": [
+   "3 s",
+   "4 s",
+   "5 s",
+   "6 s",
+   "7 s",
+   "8 s",
+   "9 s",
+   "10 s"
+  ]
+ }
+]
