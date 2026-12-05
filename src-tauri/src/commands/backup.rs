@@ -217,6 +217,7 @@ const DATA_FIXUPS: &[(i64, &str)] = &[
     (11, include_str!("../../migrations/0011_repeaterbook_id_city.sql")),
     (13, include_str!("../../migrations/0013_scan_list_revert_last_called.sql")),
     (15, include_str!("../../migrations/0015_remove_vero_vrn76.sql")),
+    (22, include_str!("../../migrations/0022_ft5d_settings_vendor_labels.sql")),
 ];
 
 /// Replace the contents of every user table present in both databases from the

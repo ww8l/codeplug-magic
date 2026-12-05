@@ -231,6 +231,7 @@ pub fn run() {
             commands::program::download_image,
             commands::program::read_radio_settings,
             commands::program::read_ft5d_settings_from_backup,
+            commands::program::read_yaesu_family_settings_from_backup,
             commands::program::read_id52_settings_from_card,
             commands::program::write_card_settings,
             commands::program::read_thd75_settings_from_card,

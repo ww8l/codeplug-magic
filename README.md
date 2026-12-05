@@ -64,6 +64,9 @@ including programming several different radios from the same codeplug.
 | **AnyTone AT-D578UV** | ✓ | DMR + Analog mobile | 2 m / 1.25 m / 70 cm | Direct USB — channels, zones, scan lists, talkgroups, settings, call-sign DB | 4000 channels in 250 zones; 264 menu settings including the FM and DMR APRS setup; 500k-entry caller-ID database. AM channels in 108–136 MHz go to the air-band memory, which only the D578UV **PLUS** receives — that part is written to the published map but has not been checked on a PLUS. Same protocol as the D890UV over a different memory map |
 | **AnyTone AT-D868UV** | ✓ | DMR + Analog handheld | VHF / UHF | Direct USB — channels, zones, scan lists, talkgroups, settings, call-sign DB | 4000 channels in 250 zones; 156 settings including the DMR APRS position setup and the 5-Tone, 2-Tone, DTMF and alarm setup; 200k-entry caller-ID database. The D578UV's memory map (the D868UV is the base of that family), so the same programmer writes both. Hardware V1.1 / firmware 2.x radios (`V102`); the older V1.0 / firmware 1.xx units have no published map and are refused |
 | **Yaesu FT5D** | ✓ | C4FM (System Fusion) + Analog | VHF / UHF TX, wideband RX | microSD — patches the radio's own backup file | 900 channels in 24 banks; channels, banks, and menu settings |
+| **Yaesu FT-1D** | Experimental (CHIRP-based) | C4FM (System Fusion) + Analog | 2 m / 70 cm TX, 0.51–774 / 803–824 / 850–869 / 895–915 / 944–960 / 989–999.995 MHz RX (US cellular blocks excluded) | microSD — patches the radio's own backup file | The FT5D's arrangement: 900 channels in 24 banks, and 64 menu settings — the FT5D's less the vibrate alerts, which the FT-1D does not have. Names use the radio's own character set. Checked in CHIRP and by loading the app's files into Yaesu's own ADMS-6; the backup file carries no model, so the app goes by the FT1D folder the radio writes it to |
+| **Yaesu FT2D** | Experimental (CHIRP-based) | C4FM (System Fusion) + Analog | 2 m / 70 cm TX, 0.51–774 / 803–824 / 850–869 / 895–915 / 944–960 / 989–999.995 MHz RX (US cellular blocks excluded) | microSD — patches the radio's own backup file | The FT5D's arrangement: 900 channels in 24 banks, and 66 menu settings — the FT5D's less DIG VW, which the FT2D does not have; RX/TX DG-ID sit where ADMS-8 puts them, not where CHIRP does. Checked in CHIRP and by loading the app's files into Yaesu's own ADMS-8; the backup file carries no model, so the app goes by the FT2D folder the radio writes it to |
+| **Yaesu FT3D** | Experimental (CHIRP-based) | C4FM (System Fusion) + Analog | 2 m / 70 cm TX, 0.51–774 / 803–824 / 850–869 / 895–915 / 944–960 / 989–999.995 MHz RX (US cellular blocks excluded) | microSD — patches the radio's own backup file | The FT5D's arrangement and file format: 900 channels in 24 banks, and 64 menu settings — the FT5D's less LCD contrast, which the FT3D's colour screen has no setting for, and the global DG-ID pair (on the FT3D DG-ID is per memory). Checked in CHIRP and by loading the app's files into Yaesu's own ADMS-11 |
 | **Yaesu FTM-300DR** | ✓ | C4FM (System Fusion) + Analog | 2 m / 70 cm TX, 108–999 MHz RX | microSD — patches the radio's own backup file | 999 memories; memories and 147 menu settings, including the APRS and SmartBeaconing setup |
 | **Yaesu FTM-400DR / XDR** | ✓ | C4FM (System Fusion) + Analog | 2 m / 70 cm TX, 108–999 MHz RX | microSD — patches the radio's own backup file | 500 memories on each of Band A and Band B, the codeplug written to both; memories and 260 set-up menu settings including the APRS, SmartBeaconing and digipath setup |
 | **Yaesu FTM-510DR** | ✓ | C4FM (System Fusion) + Analog | 2 m / 70 cm TX, 108–550 MHz RX | microSD — patches the radio's own backup file | 999 memories; memories and 284 settings — Setup Menu items, band skip, DTMF memories, and the APRS setup down to digi paths, message texts and status texts |
@@ -104,7 +107,7 @@ image at once and refuses a clone it cannot accept by resetting itself to factor
 app checks every memory against the radio's receive coverage before anything is sent.
 
 Cable-free radios are programmed through their own microSD card instead: the app patches the file
-the radio itself wrote — the FT5D's `BACKUP.dat`, the FTM-300DR's, FTM-400's and FTM-510DR's own backup
+the radio itself wrote — the `BACKUP.dat` of the FT5D and its Experimental siblings the FT-1D, FT2D and FT3D, the FTM-300DR's, FTM-400's and FTM-510DR's own backup
 files, the ID-52's and ID-51 Plus's `.icf`, the TH-D75's `.d75` — so the radio restores it from its
 own menu with no vendor software involved. Because those files carry
 the radio's settings as well as its memories, the codeplug and the radio profile travel together.
@@ -156,7 +159,7 @@ bench. If you own one of these and want to help measure or test it, say so on it
   AnyTone D890UV, D578UV and D868UV, Binteradio BT-9000, Icom ID-5100, Kenwood TH-D72 and TM-D710,
   Quansheng UV-K5 (stock and egzumer), TYT MD-380, Yaesu FT-857D / FT-897 and FT-891) with backup, write, and
   read-back verify.
-- **microSD programming** for radios that take a card instead of a cable (Yaesu FT5D, FTM-300DR,
+- **microSD programming** for radios that take a card instead of a cable (Yaesu FT5D, FT-1D, FT2D, FT3D, FTM-300DR,
   FTM-400 and FTM-510DR, Icom ID-51 Plus and ID-52, Kenwood TH-D75), patching the radio's own
   backup/settings file so its menus and memories come back together.
 - **D-STAR call signs** — per-channel URCALL / RPT1 / RPT2, so a D-STAR repeater channel carries
@@ -250,8 +253,8 @@ Every borrowing is also cited at its use site in the source. This section is the
 **[CHIRP](https://chirpmyradio.com)** — GPLv3, compatible. Struct layouts, tone tables, and
 encode/decode routines for the Baofeng and TIDRADIO drivers, including the sixteen Experimental
 UV-5R-family models (from `uv5r.py`, and from `baofeng_wp970i.py` and `baofeng_common.py` for the
-BF-A58 / UV-9R class: idents, power levels, bands and per-model settings); the FT5D settings map (from
-`ft1d.py`); the Icom `.icf` container format and the Icom clone protocol (from `icf.py`); the
+BF-A58 / UV-9R class: idents, power levels, bands and per-model settings); the FT5D settings map and the
+FT-1D, FT2D and FT3D memory and settings maps (from `ft1d.py` and `ft2d.py`); the Icom `.icf` container format and the Icom clone protocol (from `icf.py`); the
 ID-5100 memory, bank and bitmap layout (from `id5100.py`); the ID-51 Plus memory, bank and
 bitmap layout (from `id51plus.py`); and the TH-D75 channel memory layout (from `thd74.py`).
 

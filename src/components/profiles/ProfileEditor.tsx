@@ -237,6 +237,9 @@ const CARD_SETTINGS_READERS: Record<
   (path: string) => Promise<RadioSettingsRead>
 > = {
   yaesu_ft5d_sd: api.readFt5dSettingsFromBackup,
+  yaesu_ft1d_sd: (path) => api.readYaesuFamilySettingsFromBackup("yaesu_ft1d_sd", path),
+  yaesu_ft2d_sd: (path) => api.readYaesuFamilySettingsFromBackup("yaesu_ft2d_sd", path),
+  yaesu_ft3d_sd: (path) => api.readYaesuFamilySettingsFromBackup("yaesu_ft3d_sd", path),
   icom_id51_icf: api.readId51SettingsFromCard,
   icom_id52_icf: api.readId52SettingsFromCard,
   kenwood_thd75_sd: api.readThd75SettingsFromCard,
