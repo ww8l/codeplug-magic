@@ -154,6 +154,21 @@ pub async fn seed_radio_models(pool: &SqlitePool) -> Result<(), sqlx::Error> {
 /// the settings module can assert the two halves still describe the same fields.
 pub const FT5D_SETTINGS_SCHEMA: &str = include_str!("ft5d_settings_schema.json");
 
+/// The FT-1D's: the FT5D schema less the three APRS vibrate fields, which CHIRP
+/// (`_has_vibrate = False`) and Yaesu's ADMS-6 both say the FT-1D does not have.
+/// The decode table is shared by the family, filtered per model by
+/// `Variant::settings_skip` and re-encoded by `Variant::settings_override`.
+pub const FT1D_SETTINGS_SCHEMA: &str = include_str!("ft1d_settings_schema.json");
+
+/// The FT2D's: the FT5D schema less DIG VW, which neither the FT2D's manual nor
+/// ADMS-8 has (ADMS-8 keeps DG-ID RX on the byte CHIRP calls VW).
+pub const FT2D_SETTINGS_SCHEMA: &str = include_str!("ft2d_settings_schema.json");
+
+/// The FT3D's: the FT5D schema less LCD contrast, which ADMS-11 has no setting
+/// for on the FT3D's colour screen, and less the global RX/TX DG-ID pair — on the
+/// FT3D DG-ID is per memory and per band (ADMS-11).
+pub const FT3D_SETTINGS_SCHEMA: &str = include_str!("ft3d_settings_schema.json");
+
 /// The ID-52 profile-settings schema, GENERATED alongside the Rust decode table
 /// by `scratchpad/id52/gen_id52_table.py` from the measurement sheet. Exposed
 /// for the same reason as the FT5D's: the settings module asserts the two halves
@@ -2346,6 +2361,126 @@ fn models() -> Vec<ModelSeed> {
             // so the form and the decoder cannot drift. Read out of and written
             // back into the microSD backup, not over a cable.
             non_channel_settings_schema: FT5D_SETTINGS_SCHEMA,
+        },
+        // --------------------------------------------------------
+        // 4a. Yaesu FT-1D / FT2D / FT3D — the FT5D's siblings, Experimental
+        //    (#168): built from CHIRP's ft1d.py / ft2d.py and Yaesu's own
+        //    ADMS-6 / ADMS-8 / ADMS-11 programmers, decompiled; nobody here
+        //    owns one. Programmed exactly as the FT5D is — patch the radio's
+        //    own <MODEL>/BACKUP/BACKUP.dat on its microSD card — so the same
+        //    900 memories, 24 banks and 16-character names. Only microSD:
+        //    the cable clone (SCU-19) is not implemented for any of them.
+        //    rx_bands are the US manuals' A-band receiver (FT2DR EH060M203,
+        //    FT1DR EH044M204 specifications): 0.5–774 MHz and 803–999 MHz,
+        //    cellular blocked. tx_bands the US 2 m / 70 cm.
+        // --------------------------------------------------------
+        ModelSeed {
+            manufacturer: "Yaesu",
+            model: "FT-1D",
+            driver_key: Some("yaesu_ft1d"),
+            programming_ui: Some("generic"),
+            display_name: "Yaesu FT-1D",
+            analog_capable: true,
+            dmr_capable: false,
+            dstar_capable: false,
+            ysf_capable: true,
+            nxdn_capable: false,
+            p25_capable: false,
+            m17_capable: false,
+            aprs_capable: true,
+            covers_hf: false,
+            covers_vhf: true,
+            covers_uhf: true,
+            covers_220: false,
+            covers_900: false,
+            freq_min: 144.0,
+            freq_max: 450.0,
+            tx_bands: Some("[[144.0,148.0],[430.0,450.0]]"),
+            rx_bands: Some("[[0.51,773.995],[803.0,823.995],[850.0,868.995],[895.0,914.995],[944.0,959.995],[989.0,999.995]]"),
+            memory_channels: 900,
+            zones_supported: false,
+            max_zones: None,
+            channels_per_zone: None,
+            scan_lists_supported: false,
+            max_scan_lists: None,
+            banks_supported: true,
+            max_name_length: 16,
+            export_format: "yaesu_ft1d_sd",
+            connection_type: "microSD",
+            // 64 settings: the FT5D's 67 less the APRS vibrate trio.
+            non_channel_settings_schema: FT1D_SETTINGS_SCHEMA,
+        },
+        ModelSeed {
+            manufacturer: "Yaesu",
+            model: "FT2D",
+            driver_key: Some("yaesu_ft2d"),
+            programming_ui: Some("generic"),
+            display_name: "Yaesu FT2D",
+            analog_capable: true,
+            dmr_capable: false,
+            dstar_capable: false,
+            ysf_capable: true,
+            nxdn_capable: false,
+            p25_capable: false,
+            m17_capable: false,
+            aprs_capable: true,
+            covers_hf: false,
+            covers_vhf: true,
+            covers_uhf: true,
+            covers_220: false,
+            covers_900: false,
+            freq_min: 144.0,
+            freq_max: 450.0,
+            tx_bands: Some("[[144.0,148.0],[430.0,450.0]]"),
+            rx_bands: Some("[[0.51,773.995],[803.0,823.995],[850.0,868.995],[895.0,914.995],[944.0,959.995],[989.0,999.995]]"),
+            memory_channels: 900,
+            zones_supported: false,
+            max_zones: None,
+            channels_per_zone: None,
+            scan_lists_supported: false,
+            max_scan_lists: None,
+            banks_supported: true,
+            max_name_length: 16,
+            export_format: "yaesu_ft2d_sd",
+            connection_type: "microSD",
+            // The FT5D's 67 settings — CHIRP's FT2D settings code is the same.
+            non_channel_settings_schema: FT2D_SETTINGS_SCHEMA,
+        },
+        ModelSeed {
+            manufacturer: "Yaesu",
+            model: "FT3D",
+            driver_key: Some("yaesu_ft3d"),
+            programming_ui: Some("generic"),
+            display_name: "Yaesu FT3D",
+            analog_capable: true,
+            dmr_capable: false,
+            dstar_capable: false,
+            ysf_capable: true,
+            nxdn_capable: false,
+            p25_capable: false,
+            m17_capable: false,
+            aprs_capable: true,
+            covers_hf: false,
+            covers_vhf: true,
+            covers_uhf: true,
+            covers_220: false,
+            covers_900: false,
+            freq_min: 144.0,
+            freq_max: 450.0,
+            tx_bands: Some("[[144.0,148.0],[430.0,450.0]]"),
+            rx_bands: Some("[[0.51,773.995],[803.0,823.995],[850.0,868.995],[895.0,914.995],[944.0,959.995],[989.0,999.995]]"),
+            memory_channels: 900,
+            zones_supported: false,
+            max_zones: None,
+            channels_per_zone: None,
+            scan_lists_supported: false,
+            max_scan_lists: None,
+            banks_supported: true,
+            max_name_length: 16,
+            export_format: "yaesu_ft3d_sd",
+            connection_type: "microSD",
+            // The FT5D's 67 settings less LCD contrast, which the FT3D lacks.
+            non_channel_settings_schema: FT3D_SETTINGS_SCHEMA,
         },
         // --------------------------------------------------------
         // 5. Icom ID-52 — D-STAR + analog FM dual-band HT, 1000

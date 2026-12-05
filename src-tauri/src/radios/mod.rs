@@ -97,6 +97,9 @@ pub(crate) mod radtel_rt730;
 pub(crate) mod tyt_md380;
 #[cfg(test)]
 mod wiring;
+pub(crate) mod yaesu_ft1d;
+pub(crate) mod yaesu_ft2d;
+pub(crate) mod yaesu_ft3d;
 pub(crate) mod yaesu_ft5d;
 pub(crate) mod usb_ports;
 pub(crate) mod yaesu_ft857d;

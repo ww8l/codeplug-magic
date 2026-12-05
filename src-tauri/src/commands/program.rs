@@ -555,6 +555,9 @@ pub async fn find_memory_cards(format: String) -> Vec<MemoryCard> {
         "yaesu_ftm300_sd" => ftm300_cards(),
         "yaesu_ftm400_sd" => ftm400_cards(),
         "yaesu_ftm510_sd" => ftm510_cards(),
+        "yaesu_ft1d_sd" => yaesu_family_cards("yaesu_ft1d_sd"),
+        "yaesu_ft2d_sd" => yaesu_family_cards("yaesu_ft2d_sd"),
+        "yaesu_ft3d_sd" => yaesu_family_cards("yaesu_ft3d_sd"),
         _ => Vec::new(),
     })
     .await
@@ -573,6 +576,32 @@ fn ft5d_cards() -> Vec<MemoryCard> {
         // Validate rather than trust the name — a stale file from another
         // model would otherwise be offered as a safe target.
         if crate::radios::yaesu_ft5d::sd_image::validate_backup(&image).is_err() {
+            continue;
+        }
+        out.push(MemoryCard {
+            has_original: path.with_extension("dat.orig").exists(),
+            volume: volume_name(&root),
+            path: path.to_string_lossy().into_owned(),
+        });
+    }
+    out
+}
+
+/// The FT5D's siblings (FT-1D, FT2D, FT3D) back up to `<MODEL>/BACKUP/BACKUP.dat`
+/// the way it does. The folder is what names the model: the FT-1D's and
+/// FT2D's files carry no model token, so the size and checksum are all the
+/// file itself can be checked for.
+fn yaesu_family_cards(format: &str) -> Vec<MemoryCard> {
+    let Some(v) = crate::radios::yaesu_ft5d::family::variant_for_format(format) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for root in mounted_roots() {
+        let path = root.join(v.folder).join("BACKUP").join("BACKUP.dat");
+        let Ok(image) = std::fs::read(&path) else {
+            continue;
+        };
+        if crate::radios::yaesu_ft5d::sd_image::validate_backup_v(v, &image).is_err() {
             continue;
         }
         out.push(MemoryCard {
@@ -768,6 +797,39 @@ pub async fn read_ft5d_settings_from_backup(path: String) -> Result<RadioSetting
         })?;
         crate::radios::yaesu_ft5d::sd_image::validate_backup(&image)?;
         let settings = crate::radios::yaesu_ft5d::settings::decode_settings(&image);
+        let count = settings.as_object().map(|o| o.len()).unwrap_or(0);
+        Ok(RadioSettingsRead {
+            settings,
+            count,
+            backup_path: path,
+        })
+    })
+    .await
+    .estr()?
+}
+
+/// [`read_ft5d_settings_from_backup`] for the FT5D's siblings, keyed on the
+/// card format (`yaesu_ft1d_sd`, `yaesu_ft2d_sd`, `yaesu_ft3d_sd`). Refuses a
+/// file sitting in another family model's folder before decoding anything.
+#[tauri::command]
+pub async fn read_yaesu_family_settings_from_backup(
+    format: String,
+    path: String,
+) -> Result<RadioSettingsRead, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let v = crate::radios::yaesu_ft5d::family::variant_for_format(&format)
+            .ok_or_else(|| format!("{format} is not a Yaesu FT-1D / FT2D / FT3D card format"))?;
+        if let Some(e) = crate::radios::yaesu_ft5d::family::folder_mismatch(v, &path) {
+            return Err(e);
+        }
+        let image = std::fs::read(&path).map_err(|e| {
+            format!(
+                "Could not read {path}: {e}. Pick {}/BACKUP/BACKUP.dat from the \
+                 radio's microSD card.",
+                v.folder
+            )
+        })?;
+        let settings = crate::radios::yaesu_ft5d::sd_image::read_settings_v(v, &image)?;
         let count = settings.as_object().map(|o| o.len()).unwrap_or(0);
         Ok(RadioSettingsRead {
             settings,

@@ -50,8 +50,11 @@
 //! - **The offset field on simplex channels.** RT keeps the band's default
 //!   shift; we write 0. `duplex = 0` means the radio never looks at it.
 //! - **`0x01`'s tune_step on 12 channels** where RT chose 25 or 12.5 kHz. We
-//!   always store 5 kHz, which only matters when dialling off a memory, and
-//!   every one of those channels is in a band this model does not program.
+//!   store 5 kHz on the 5 kHz grid, which only matters when dialling off a
+//!   memory. Off that grid the step is NOT inert: Yaesu's decoder rebuilds the
+//!   sub-kHz digits from it, so we store 12.5 or 6.25 kHz there — as the radio
+//!   itself did for the dump's one off-grid channel, 927.7875 at 12.5 kHz
+//!   (see `tune_step_index`).
 //! - **The `skip` flag bit** — the channel database has no per-channel skip, so
 //!   the 3 skipped channels come back unskipped.
 //! - **Split (`duplex = 3`) is never emitted.** An odd split is encoded as a
@@ -78,14 +81,100 @@ use crate::radios::driver::{CardSettingsWriter, CodeplugExporter, ExportRequest}
 
 use super::YaesuFt5d;
 
-/// Exact size of `FT5D/BACKUP/BACKUP.dat`. The FT3D clone image is 130507 =
-/// this + a 10-byte ident header + 1 checksum byte.
+// ---------------------------------------------------------------------------
+// The family: FT-1D, FT2D, FT3D and FT5D (#168)
+// ---------------------------------------------------------------------------
+//
+// All four keep the same memory map — CHIRP's `ft1d.py` MEM_FORMAT, which
+// `ft2d.py` subclasses for the FT2D, FT3D and FT5D — and every address below is
+// in that shared *body* coordinate system (the clone image minus its 10-byte
+// ident header). What differs is how the body sits in the card file and how
+// text is encoded. Both were read out of Yaesu's own programmers, decompiled
+// (ADMS-6 for the FT-1D, ADMS-8 for the FT2D, ADMS-11 for the FT3D;
+// `scratchpad/yaesu_ft3d/cps/decomp/`), not inferred from the FT5D.
+
+/// How a model's `BACKUP.dat` holds the body.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Container {
+    /// FT3D / FT5D: the file IS the body, 130496 bytes, with a u32 big-endian
+    /// sum of the first 0x1FDBC bytes in its last four (ADMS-11
+    /// `calc_chkSum` / `setChkSum`; the FT5D's measured on its radio).
+    Linear,
+    /// FT2D / FT-1D: a 131072-byte file in two 64 KiB halves. Body
+    /// `0..0xFEC0` is file `0..0xFEC0`, body `0xFEC0..0x1FDC0` is file
+    /// `0x10000..0x1FF00`; the gaps between are not data. The checksum is a u32
+    /// big-endian sum of those two data runs, stored at file `0x1FF00` (ADMS-6
+    /// and ADMS-8 `ReadSdData` / `WriteSdData` / `calc_chkSum`, identical).
+    Split,
+}
+
+/// How names are stored.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Charset {
+    /// FT2D, FT3D, FT5D: plain ASCII, `0xFF`-padded.
+    Ascii,
+    /// FT-1D: Yaesu's own 7-bit table — `0-9` = 0..9, `A-Z` = 10..35, space =
+    /// 36, `a-z` = 37..62, then `.,:;*#_-/&()@!?^` — `0xFF`-padded. ADMS-6
+    /// `mojiConvert.tbl_HalfCode`, which CHIRP's `ft1d.CHARSET` agrees with.
+    Yaesu,
+}
+
+/// One model of the family.
+pub(crate) struct Variant {
+    /// Driver key, which is also the prefix of backups the app saves.
+    pub key: &'static str,
+    /// The model as Yaesu writes it, for messages ("FT3D").
+    pub short: &'static str,
+    pub display_name: &'static str,
+    /// `export_format`, keyed on by the card finder and the UI's card steps.
+    pub export_format: &'static str,
+    /// The radio's folder at the root of its card: `<folder>/BACKUP/BACKUP.dat`.
+    pub folder: &'static str,
+    pub container: Container,
+    /// The model token at body `0x220`, family prefix only (`AH72` for the
+    /// FT3D). `None` for the FT2D and FT-1D, whose card file carries no model
+    /// at all — ADMS-6 and ADMS-8 load any file whose sum checks out.
+    pub model_prefix: Option<&'static [u8]>,
+    pub charset: Charset,
+    /// Settings keys this model does not have (the FT-1D has no vibrator).
+    pub settings_skip: &'static [&'static str],
+    /// Shared-table fields this model stores differently, matched by key: the
+    /// form is the same, the bytes are the model's own.
+    pub settings_override: &'static [super::settings::SF],
+}
+
+/// The FT5D. Hardware-verified; every constant here is what its writer used
+/// before the family existed.
+pub(crate) static FT5D: Variant = Variant {
+    key: "yaesu_ft5d",
+    short: "FT5D",
+    display_name: "Yaesu FT5D",
+    export_format: "yaesu_ft5d_sd",
+    folder: "FT5D",
+    container: Container::Linear,
+    model_prefix: Some(b"AH82"),
+    charset: Charset::Ascii,
+    settings_skip: &[],
+    settings_override: &[],
+};
+
+/// Exact size of `FT5D/BACKUP/BACKUP.dat` (and of the FT3D's). The FT3D clone
+/// image is 130507 = this + a 10-byte ident header + 1 checksum byte.
 const IMAGE_LEN: usize = 130496;
+
+/// The FT2D's and FT-1D's file: two 64 KiB halves.
+const SPLIT_LEN: usize = 131072;
+/// Data bytes in the low half; the body's high part starts at file 0x10000.
+const SPLIT_LOW: usize = 0xFEC0;
+const SPLIT_HIGH_AT: usize = 0x10000;
+const SPLIT_HIGH_LEN: usize = 0xFF00;
+const SPLIT_CKSUM_AT: usize = 0x1FF00;
 
 /// Model token, e.g. `AH82M` for the FT5DR. Only the family prefix is checked:
 /// the FT2D's second firmware revision ships `AH60G` where the first ships
 /// `AH60M`, so an FT5D variant may well differ in that last byte.
 const MODEL_OFF: usize = 0x220;
+#[cfg(test)]
 const MODEL_PREFIX: &[u8] = b"AH82";
 
 /// `struct memslot memory[900]`, 32 bytes each.
@@ -110,6 +199,13 @@ const BANK_BASE: usize = 0x1540;
 const BANK_STRIDE: usize = 200;
 const BANK_SLOTS: usize = 100;
 const BANK_COUNT: usize = 24;
+
+/// `struct { u16 in_use; } bank_used[24]` — `0x0000` for a bank with members,
+/// `0xFFFF` for one without. Yaesu's ADMS-11 resets all 24 to `0xFFFF` and then
+/// clears the word of every bank it puts a memory in (`Database.cs`, the bank
+/// converter); Tim's FT5D wrote `0x0000` for the one bank it used. CHIRP's bank
+/// model reads no members at all from a bank marked `0xFFFF`.
+const BANK_USED_BASE: usize = 0x540;
 
 /// `struct { u8 unknown[2]; u8 name[16]; } bank_info[24]`. Names are plain
 /// ASCII (the FT1D's packed charset does not apply from the FT2D on),
@@ -141,19 +237,36 @@ const DTCS: [u16; 104] = [
 
 /// Reject anything that is not an FT5D SD backup before we overwrite it.
 pub(crate) fn validate_backup(image: &[u8]) -> Result<(), String> {
-    if image.len() != IMAGE_LEN {
+    validate_backup_v(&FT5D, image)
+}
+
+/// Reject anything that is not this model's SD backup before we overwrite it.
+pub(crate) fn validate_backup_v(v: &Variant, image: &[u8]) -> Result<(), String> {
+    let want_len = file_len(v);
+    if image.len() != want_len {
+        let other = match v.container {
+            Container::Linear if image.len() == SPLIT_LEN => {
+                " That size is an FT2D or FT-1D backup."
+            }
+            Container::Split if image.len() == IMAGE_LEN => {
+                " That size is an FT3D or FT5D backup."
+            }
+            _ => "",
+        };
         return Err(format!(
-            "This is not an FT5D backup: expected {IMAGE_LEN} bytes, got {}. \
-             Select FT5D/BACKUP/BACKUP.dat from the radio's microSD card.",
-            image.len()
+            "This is not an {short} backup: expected {want_len} bytes, got {}.{other} \
+             Select {folder}/BACKUP/BACKUP.dat from the radio's microSD card.",
+            image.len(),
+            short = v.short,
+            folder = v.folder,
         ));
     }
     // Reject an image whose checksum already disagrees with its contents. The
     // radio would refuse it and reset itself, and patching it would only bake
     // our channels into a file that was never going to load — better to say so
     // while the operator can still take a fresh backup.
-    let want = image_sum(image);
-    let got = stored_checksum(image);
+    let want = file_sum(v, image);
+    let got = stored_checksum_v(v, image);
     if want != got {
         return Err(format!(
             "This backup is corrupt: its checksum is {got:08X} but its contents \
@@ -161,16 +274,54 @@ pub(crate) fn validate_backup(image: &[u8]) -> Result<(), String> {
              → Backup → Memory → SD card) and pick that."
         ));
     }
-    let token = &image[MODEL_OFF..MODEL_OFF + MODEL_PREFIX.len()];
-    if token != MODEL_PREFIX {
-        return Err(format!(
-            "This backup is from a different radio (model token {}, expected {}). \
-             The FT5D writer only patches FT5D backups.",
-            String::from_utf8_lossy(token),
-            String::from_utf8_lossy(MODEL_PREFIX)
-        ));
+    if let Some(prefix) = v.model_prefix {
+        let token = &image[MODEL_OFF..MODEL_OFF + prefix.len()];
+        if token != prefix {
+            return Err(format!(
+                "This backup is from a different radio (model token {}, expected {}). \
+                 The {short} writer only patches {short} backups.",
+                String::from_utf8_lossy(token),
+                String::from_utf8_lossy(prefix),
+                short = v.short,
+            ));
+        }
     }
     Ok(())
+}
+
+/// The exact size of this model's `BACKUP.dat`.
+pub(crate) fn file_len(v: &Variant) -> usize {
+    match v.container {
+        Container::Linear => IMAGE_LEN,
+        Container::Split => SPLIT_LEN,
+    }
+}
+
+/// The body (CHIRP clone coordinates − 10) out of a card file.
+pub(crate) fn body_of(v: &Variant, file: &[u8]) -> Vec<u8> {
+    match v.container {
+        Container::Linear => file.to_vec(),
+        Container::Split => {
+            let mut b = Vec::with_capacity(IMAGE_LEN);
+            b.extend_from_slice(&file[..SPLIT_LOW]);
+            b.extend_from_slice(&file[SPLIT_HIGH_AT..SPLIT_HIGH_AT + SPLIT_HIGH_LEN]);
+            b
+        }
+    }
+}
+
+/// Put a (patched) body back into the card file it came out of. The gaps of
+/// a split file are the template's, untouched.
+fn file_of(v: &Variant, template: &[u8], body: &[u8]) -> Vec<u8> {
+    match v.container {
+        Container::Linear => body.to_vec(),
+        Container::Split => {
+            let mut f = template.to_vec();
+            f[..SPLIT_LOW].copy_from_slice(&body[..SPLIT_LOW]);
+            f[SPLIT_HIGH_AT..SPLIT_HIGH_AT + SPLIT_HIGH_LEN].copy_from_slice(&body[SPLIT_LOW..]);
+            f
+        }
+    }
 }
 
 /// Six BCD digits, big-endian — the frequency/offset encoding, in kHz.
@@ -185,11 +336,45 @@ fn bcd3(v: u32) -> [u8; 3] {
 }
 
 /// Hz → the stored kHz value. Yaesu truncates rather than rounds, so a
-/// 12.5 kHz-spaced 145.0125 MHz stores 145012 and the radio infers the missing
-/// 500 Hz on read (CHIRP's `fix_rounded_step`). Rounding here would put the
+/// 12.5 kHz-spaced 145.0125 MHz stores 145012 and the missing 500 Hz comes back
+/// from the record's step ([`tune_step_index`]). Rounding here would put the
 /// channel 500 Hz high.
 fn khz(hz: i64) -> u32 {
     (hz / 1000).max(0) as u32
+}
+
+/// The `tune_step` nibble a frequency needs so that Yaesu's own decoder gets
+/// the sub-kHz part back. ADMS-8/-6/-11 (`add_StepFreq`) read the stored kHz
+/// and round it UP to the record's step grid: with the 5 kHz step (index 0),
+/// 462.5625 stored as 462562 comes back 462.565. CHIRP's `fix_rounded_step`
+/// guesses instead, so CHIRP agreeing with us proved nothing here. Index 4 is
+/// 12.5 kHz, 1 is 6.25 kHz (ADMS `tbl_StepDec`). A frequency already on the
+/// 5 kHz grid keeps index 0 — the FT5D's measured bytes are unchanged.
+///
+/// Index 2 is 8.33 kHz, for airband channels on the 25/3 kHz raster
+/// (118.00833, 118.01667 …). ADMS-11 restores every such slot exactly from the
+/// truncated kHz (`DataForm.tbl_Add833KHz`); ADMS-6/-8 get only the first of
+/// each pair right (`srF % 0.025` plus 8.33). Under the 5 kHz step every one of
+/// them came back wrong. The radio's own decoder is unverified.
+fn tune_step_index(hz: i64) -> u8 {
+    if hz % 5_000 == 0 {
+        0
+    } else if hz % 12_500 == 0 {
+        4
+    } else if hz % 6_250 == 0 {
+        1
+    } else if on_833_raster(hz) {
+        2
+    } else {
+        0
+    }
+}
+
+/// On the 8.33 kHz (25/3 kHz) channel raster, allowing for the database's
+/// MHz-with-decimals rounding (118.0083 is 118.008333…).
+fn on_833_raster(hz: i64) -> bool {
+    let r = (hz * 3).rem_euclid(25_000);
+    r <= 300 || r >= 25_000 - 300
 }
 
 /// MHz as the database stores it → Hz, the integer domain everything else uses.
@@ -241,7 +426,7 @@ fn flag_byte(mhz: f64) -> u8 {
 }
 
 /// Encode one channel into its 32-byte `memslot`.
-fn encode_record(ec: &ExpandedChannel, name: &str) -> [u8; MEM_STRIDE] {
+fn encode_record(ec: &ExpandedChannel, name: &str, charset: Charset) -> [u8; MEM_STRIDE] {
     let c = &ec.channel;
     let mut r = [0u8; MEM_STRIDE];
 
@@ -258,11 +443,12 @@ fn encode_record(ec: &ExpandedChannel, name: &str) -> [u8; MEM_STRIDE] {
 
     // 0x01: mode:2 | duplex:2 | tune_step:4. Mode 1 is AM (the FT5D's own
     // airband setting); everything else we program is FM or C4FM, which both
-    // ride on mode 0. tune_step is left at 5 kHz because autostep below tells
-    // the radio to pick the step from the band anyway.
+    // ride on mode 0. tune_step carries the sub-kHz digits the stored kHz
+    // drops ([`tune_step_index`]): Yaesu's decoders round the kHz up onto
+    // the record's step grid, so it matters even with autostep set.
     let am = c.mode.as_deref().map(|m| m.eq_ignore_ascii_case("AM")) == Some(true);
     let mode_bits: u8 = if am { 1 } else { 0 };
-    r[1] = (mode_bits << 6) | (duplex << 4);
+    r[1] = (mode_bits << 6) | (duplex << 4) | tune_step_index(rx_hz);
 
     r[2..5].copy_from_slice(&bcd3(khz(rx_hz)));
 
@@ -287,9 +473,11 @@ fn encode_record(ec: &ExpandedChannel, name: &str) -> [u8; MEM_STRIDE] {
     let (tone_mode, tone, dcs) = encode_tone(c);
     r[5] = (power << 6) | (digmode << 4) | tone_mode;
 
-    // 0x06-0x07 charsetbits: zero for the plain-ASCII label the FT2D family
-    // switched to. 0x08-0x17 label, 0xFF-padded.
-    r[8..8 + NAME_LEN].copy_from_slice(&ascii_field(name));
+    // 0x06-0x07 charsetbits: one bit per character marking a double-width
+    // (kanji) one — zero, since every character we write is single-width, on
+    // the FT-1D's table and ASCII alike (ADMS-6 `cnvDisplayToMemory`).
+    // 0x08-0x17 label, 0xFF-padded.
+    r[8..8 + NAME_LEN].copy_from_slice(&label_field(charset, name));
 
     // 0x18-0x1A: the repeater offset, same BCD-kHz encoding as the frequency.
     r[0x18..0x1B].copy_from_slice(&bcd3(khz(offset_hz)));
@@ -354,10 +542,24 @@ pub(crate) fn patch_backup(
     model: &RadioModel,
     profile_settings: Option<&str>,
 ) -> Result<Vec<u8>, String> {
-    validate_backup(template)?;
+    patch_backup_v(&FT5D, template, channels, groups, model, profile_settings)
+}
+
+/// [`patch_backup`] for any model of the family. The patching happens on the
+/// body; the card file's own layout and checksum are this model's.
+pub(crate) fn patch_backup_v(
+    v: &Variant,
+    template: &[u8],
+    channels: &[&ExpandedChannel],
+    groups: &[CodeplugGroup],
+    model: &RadioModel,
+    profile_settings: Option<&str>,
+) -> Result<Vec<u8>, String> {
+    validate_backup_v(v, template)?;
+    let short = v.short;
     if channels.len() > MEM_SLOTS {
         return Err(format!(
-            "This codeplug has {} channels; the FT5D holds {MEM_SLOTS}. \
+            "This codeplug has {} channels; the {short} holds {MEM_SLOTS}. \
              Remove {} before exporting.",
             channels.len(),
             channels.len() - MEM_SLOTS
@@ -365,14 +567,14 @@ pub(crate) fn patch_backup(
     }
     if groups.len() > BANK_COUNT {
         return Err(format!(
-            "This codeplug has {} channel lists; the FT5D has {BANK_COUNT} banks. \
+            "This codeplug has {} channel lists; the {short} has {BANK_COUNT} banks. \
              Remove {} before exporting.",
             groups.len(),
             groups.len() - BANK_COUNT
         ));
     }
 
-    let mut img = template.to_vec();
+    let mut img = body_of(v, template);
 
     // Wipe every regular memory and its flag first. Clearing the flag is the
     // part that matters — a leftover record with a live flag would show up as a
@@ -388,15 +590,18 @@ pub(crate) fn patch_backup(
     let mut slot_of: HashMap<i64, usize> = HashMap::new();
     for (i, ec) in channels.iter().enumerate() {
         let at = MEM_BASE + i * MEM_STRIDE;
-        img[at..at + MEM_STRIDE].copy_from_slice(&encode_record(ec, &names[i]));
+        img[at..at + MEM_STRIDE].copy_from_slice(&encode_record(ec, &names[i], v.charset));
         img[FLAG_BASE + i] = flag_byte(ec.channel.rx_freq);
         slot_of.entry(ec.channel.id).or_insert(i + 1);
     }
 
-    // Banks: one channel list each, in codeplug assignment order.
+    // Banks: one channel list each, in codeplug assignment order. Every bank
+    // starts empty and marked unused; a bank that gets a member is marked used
+    // below, ADMS-11's rule.
     for b in 0..BANK_COUNT {
         let at = BANK_BASE + b * BANK_STRIDE;
         img[at..at + BANK_STRIDE].fill(0xFF);
+        img[BANK_USED_BASE + b * 2..BANK_USED_BASE + b * 2 + 2].fill(0xFF);
     }
     for (b, g) in groups.iter().enumerate() {
         // A list can name a channel the codeplug excluded (wrong band for this
@@ -408,7 +613,7 @@ pub(crate) fn patch_backup(
             .collect();
         if members.len() > BANK_SLOTS {
             return Err(format!(
-                "Channel list \"{}\" has {} channels; an FT5D bank holds {BANK_SLOTS}.",
+                "Channel list \"{}\" has {} channels; an {short} bank holds {BANK_SLOTS}.",
                 g.list_name,
                 members.len()
             ));
@@ -419,15 +624,18 @@ pub(crate) fn patch_backup(
             img[at + i * 2] = (entry >> 8) as u8;
             img[at + i * 2 + 1] = entry as u8;
         }
+        if !members.is_empty() {
+            img[BANK_USED_BASE + b * 2..BANK_USED_BASE + b * 2 + 2].fill(0x00);
+        }
 
         // Name the bank after its list; banks we do not fill go back to the
         // radio's factory "BANK n" so a stale label never outlives its contents.
-        write_bank_name(&mut img, b, &g.list_name);
+        write_bank_name(&mut img, b, &g.list_name, v.charset);
     }
     // Right-aligned to match the radio's own factory labels exactly: the dump
     // reads "BANK 1".."BANK 9" then "BANK10".."BANK24".
     for b in groups.len()..BANK_COUNT {
-        write_bank_name(&mut img, b, &format!("BANK{:>2}", b + 1));
+        write_bank_name(&mut img, b, &format!("BANK{:>2}", b + 1), v.charset);
     }
 
     // Non-channel settings from the codeplug's radio profile. A codeplug with
@@ -437,12 +645,13 @@ pub(crate) fn patch_backup(
         let parsed: serde_json::Value = serde_json::from_str(json)
             .map_err(|e| format!("This profile's settings are not valid JSON: {e}"))?;
         if let Some(map) = parsed.as_object() {
-            super::settings::apply_settings(&mut img, map);
+            super::settings::apply_settings_v(v, &mut img, map);
         }
     }
 
-    write_checksum(&mut img);
-    Ok(img)
+    let mut out = file_of(v, template, &img);
+    write_checksum_v(v, &mut out);
+    Ok(out)
 }
 
 /// The image checksum: a **32-bit** big-endian sum of every preceding byte,
@@ -476,42 +685,92 @@ pub(crate) fn patch_backup(
 const CKSUM_AT: usize = 0x1FDBC;
 const CKSUM_LEN: usize = 4;
 
+#[cfg(test)]
 fn image_sum(img: &[u8]) -> u32 {
-    img[..CKSUM_AT].iter().fold(0u32, |acc, &b| acc + b as u32)
+    file_sum(&FT5D, img)
 }
 
+#[cfg(test)]
 fn stored_checksum(img: &[u8]) -> u32 {
-    u32::from_be_bytes([
-        img[CKSUM_AT],
-        img[CKSUM_AT + 1],
-        img[CKSUM_AT + 2],
-        img[CKSUM_AT + 3],
-    ])
+    stored_checksum_v(&FT5D, img)
 }
 
+#[cfg(test)]
 fn write_checksum(img: &mut [u8]) {
-    let sum = image_sum(img).to_be_bytes();
-    img[CKSUM_AT..CKSUM_AT + CKSUM_LEN].copy_from_slice(&sum);
+    write_checksum_v(&FT5D, img)
 }
 
-/// 16 bytes of printable ASCII, `0xFF`-padded — the label encoding shared by
-/// memory names and bank names.
-fn ascii_field(name: &str) -> [u8; NAME_LEN] {
+/// The sum the file's checksum must hold, by this model's container rule.
+fn file_sum(v: &Variant, file: &[u8]) -> u32 {
+    let add = |r: &[u8]| r.iter().fold(0u32, |acc, &b| acc.wrapping_add(b as u32));
+    match v.container {
+        Container::Linear => add(&file[..CKSUM_AT]),
+        Container::Split => add(&file[..SPLIT_LOW])
+            .wrapping_add(add(&file[SPLIT_HIGH_AT..SPLIT_HIGH_AT + SPLIT_HIGH_LEN])),
+    }
+}
+
+fn cksum_at(v: &Variant) -> usize {
+    match v.container {
+        Container::Linear => CKSUM_AT,
+        Container::Split => SPLIT_CKSUM_AT,
+    }
+}
+
+fn stored_checksum_v(v: &Variant, file: &[u8]) -> u32 {
+    let at = cksum_at(v);
+    u32::from_be_bytes([file[at], file[at + 1], file[at + 2], file[at + 3]])
+}
+
+/// ★ Never optional, on any model: a wrong sum makes the FT5D factory-reset
+/// itself, and ADMS refuses the file outright.
+fn write_checksum_v(v: &Variant, file: &mut [u8]) {
+    let sum = file_sum(v, file).to_be_bytes();
+    let at = cksum_at(v);
+    file[at..at + CKSUM_LEN].copy_from_slice(&sum);
+}
+
+/// ADMS-6's half-width table (`mojiConvert.tbl_HalfCode`, first 79 entries;
+/// 79 is a block glyph with no ASCII twin, and 80+ are katakana).
+const YAESU_CHARS: &str =
+    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz.,:;*#_-/&()@!?^";
+
+/// One character in the FT-1D's table, or `None` if it has no code there.
+pub(crate) fn yaesu_code(c: char) -> Option<u8> {
+    YAESU_CHARS.chars().position(|x| x == c).map(|i| i as u8)
+}
+
+/// The character a code stands for, the reverse of [`yaesu_code`].
+pub(crate) fn yaesu_char(code: u8) -> Option<char> {
+    YAESU_CHARS.chars().nth(code as usize)
+}
+
+/// 16 bytes of label, `0xFF`-padded — the encoding shared by memory names and
+/// bank names. A character the model's table lacks is dropped rather than
+/// replaced, the way the ASCII path always has.
+fn label_field(charset: Charset, name: &str) -> [u8; NAME_LEN] {
     let mut buf = [0xFFu8; NAME_LEN];
-    for (i, ch) in name
-        .chars()
-        .filter(|c| c.is_ascii_graphic() || *c == ' ')
-        .take(NAME_LEN)
-        .enumerate()
-    {
-        buf[i] = ch as u8;
+    let codes = name.chars().filter_map(|c| match charset {
+        Charset::Ascii => (c.is_ascii_graphic() || c == ' ').then_some(c as u8),
+        Charset::Yaesu => yaesu_code(c),
+    });
+    for (i, b) in codes.take(NAME_LEN).enumerate() {
+        buf[i] = b;
     }
     buf
 }
 
-fn write_bank_name(img: &mut [u8], bank: usize, name: &str) {
-    let at = BANK_INFO_BASE + bank * BANK_INFO_STRIDE + BANK_NAME_OFF;
-    img[at..at + NAME_LEN].copy_from_slice(&ascii_field(name));
+fn write_bank_name(img: &mut [u8], bank: usize, name: &str, charset: Charset) {
+    let base = BANK_INFO_BASE + bank * BANK_INFO_STRIDE;
+    if charset == Charset::Yaesu {
+        // `bank_info.unknown[2]` is ADMS-6's `bankNameWidth`: one bit per
+        // character marking a double-width one. Every character we write is
+        // single-width, so a stale bit would misread our name. (The FT5D's
+        // bytes are left as they are — that is what its radio accepted.)
+        img[base..base + BANK_NAME_OFF].fill(0);
+    }
+    let at = base + BANK_NAME_OFF;
+    img[at..at + NAME_LEN].copy_from_slice(&label_field(charset, name));
 }
 
 impl CodeplugExporter for YaesuFt5d {
@@ -580,12 +839,57 @@ pub(crate) fn patch_settings(
     template: &[u8],
     settings: &serde_json::Map<String, serde_json::Value>,
 ) -> Result<(Vec<u8>, usize), String> {
-    validate_backup(template)?;
-    let mut img = template.to_vec();
-    let n = super::settings::apply_settings(&mut img, settings);
+    patch_settings_v(&FT5D, template, settings)
+}
+
+/// [`patch_settings`] for any model of the family.
+pub(crate) fn patch_settings_v(
+    v: &Variant,
+    template: &[u8],
+    settings: &serde_json::Map<String, serde_json::Value>,
+) -> Result<(Vec<u8>, usize), String> {
+    validate_backup_v(v, template)?;
+    let mut body = body_of(v, template);
+    let n = super::settings::apply_settings_v(v, &mut body, settings);
+    let mut out = file_of(v, template, &body);
     // ★ Never optional: a wrong sum makes the radio factory-reset itself.
-    write_checksum(&mut img);
-    Ok((img, n))
+    write_checksum_v(v, &mut out);
+    Ok((out, n))
+}
+
+/// A structurally valid card file for `v` — right size, its model token if it
+/// has one, a matching checksum — for tests outside this module.
+#[cfg(test)]
+pub(crate) fn test_backup(v: &Variant, fill: u8) -> Vec<u8> {
+    let mut f = vec![fill; file_len(v)];
+    if let Some(prefix) = v.model_prefix {
+        f[MODEL_OFF..MODEL_OFF + prefix.len()].copy_from_slice(prefix);
+    }
+    write_checksum_v(v, &mut f);
+    f
+}
+
+/// A card file for `v` holding `body` (CHIRP clone coordinates − 10), its gaps
+/// zero and its checksum made to match — how the CHIRP oracle turns CHIRP's
+/// clone images into the file each radio would have written.
+#[cfg(test)]
+pub(crate) fn test_file_from_body(v: &Variant, body: &[u8]) -> Vec<u8> {
+    let mut f = file_of(v, &vec![0u8; file_len(v)], body);
+    write_checksum_v(v, &mut f);
+    f
+}
+
+/// The memory-slot record's label bytes, out of a card file, for tests.
+#[cfg(test)]
+pub(crate) fn test_label(v: &Variant, file: &[u8], slot: usize) -> Vec<u8> {
+    let at = MEM_BASE + slot * MEM_STRIDE + 8;
+    body_of(v, file)[at..at + NAME_LEN].to_vec()
+}
+
+/// Decode a model's settings out of its card file (validated first).
+pub(crate) fn read_settings_v(v: &Variant, file: &[u8]) -> Result<serde_json::Value, String> {
+    validate_backup_v(v, file)?;
+    Ok(super::settings::decode_settings_v(v, &body_of(v, file)))
 }
 
 #[cfg(test)]
@@ -650,6 +954,7 @@ mod tests {
             let patched = (BANK_INFO_BASE..BANK_INFO_BASE + BANK_COUNT * BANK_INFO_STRIDE)
                 .contains(&i)
                 || (BANK_BASE..BANK_BASE + BANK_COUNT * BANK_STRIDE).contains(&i)
+                || (BANK_USED_BASE..BANK_USED_BASE + BANK_COUNT * 2).contains(&i)
                 || (FLAG_BASE..FLAG_BASE + MEM_SLOTS).contains(&i)
                 || (MEM_BASE..MEM_BASE + MEM_SLOTS * MEM_STRIDE).contains(&i)
                 // The checksum describes the patched contents, so it is ours to
@@ -693,7 +998,7 @@ mod tests {
         let digmode_and_automode = |mode: &str| {
             let mut c = chan(1, "C4FM", 438.55);
             c.mode = Some(mode.into());
-            let r = encode_record(&expanded(c), "C4FM");
+            let r = encode_record(&expanded(c), "C4FM", Charset::Ascii);
             ((r[5] >> 4) & 3, r[0x1F] & 0x08)
         };
         assert_eq!(digmode_and_automode("FM"), (0, 0x08));
@@ -735,13 +1040,56 @@ mod tests {
         );
     }
 
-    /// Yaesu truncates the frequency to whole kHz and the radio infers the
-    /// missing 500 Hz. Rounding instead would program the channel 500 Hz high.
+    /// Yaesu truncates the frequency to whole kHz and the record's step brings
+    /// the missing 500 Hz back. Rounding instead would program the channel
+    /// 500 Hz high.
     #[test]
     fn twelve_and_a_half_khz_spacing_truncates_rather_than_rounds() {
         let ec = expanded(chan(1, "ODD", 145.0125));
         let img = patch_backup(&template(), &[&ec], &[], &model(), None).expect("patch");
         assert_eq!(&img[MEM_BASE + 2..MEM_BASE + 5], &[0x14, 0x50, 0x12]);
+        assert_eq!(img[MEM_BASE + 1] & 0x0F, 4, "12.5 kHz step");
+    }
+
+    /// ADMS's own `add_StepFreq`, transcribed: the stored kHz rounded up onto
+    /// the step grid from the band's base. Every off-grid frequency must come
+    /// back exact through it, and an on-grid one must keep the 5 kHz step the
+    /// FT5D's measured bytes carry.
+    #[test]
+    fn the_step_gives_yaesus_decoder_the_exact_frequency() {
+        const STEP_HZ: [i64; 5] = [5_000, 6_250, 8_330, 10_000, 12_500];
+        for hz in [462_562_500i64, 145_012_500, 446_006_250, 446_018_750, 146_520_000, 927_012_500] {
+            let i = tune_step_index(hz) as usize;
+            let stored = (hz / 1000) * 1000;
+            let step = STEP_HZ[i];
+            let base = 420_000_000 * (hz >= 420_000_000) as i64 + 144_000_000 * (hz < 420_000_000) as i64;
+            let rem = (stored - base) % step;
+            let back = if rem == 0 { stored } else { stored + step - rem };
+            assert_eq!(back, hz, "{hz} with step index {i}");
+        }
+        assert_eq!(tune_step_index(146_520_000), 0);
+        assert_eq!(tune_step_index(462_562_500), 4);
+        assert_eq!(tune_step_index(446_006_250), 1);
+
+        // 8.33 kHz air: ADMS-11's `tbl_Add833KHz` decode gets every slot back
+        // to the Hz; the 5 kHz step got none of them.
+        const ADD_833: [i64; 12] =
+            [0, 8_333, 16_666, 25_000, 33_333, 41_666, 50_000, 58_333, 66_666, 75_000, 83_333, 91_666];
+        for hz in [118_008_333i64, 118_016_667, 121_033_300, 132_091_667, 136_983_333] {
+            assert_eq!(tune_step_index(hz), 2, "{hz}");
+            let stored = (hz / 1000) * 1000;
+            let back = ADD_833
+                .iter()
+                .find_map(|&a| {
+                    let t = (a / 1000) * 1000;
+                    ((stored - t).rem_euclid(100_000) == 0).then_some(stored + a - t)
+                })
+                .unwrap_or(stored);
+            // 121.0333 (the database's four decimals) comes back as the true
+            // channel, 121.03333: within 50 Hz either way.
+            assert!((back - hz).abs() < 50, "{hz} came back {back}");
+        }
+        assert_eq!(tune_step_index(118_025_000), 0, "a 25 kHz air channel is on the 5 kHz grid");
     }
 
     /// A 900 MHz channel is out of the sub-band receiver's reach, so it must be
@@ -773,6 +1121,36 @@ mod tests {
         assert_eq!(name, b"Denver");
         // Bank 2 was not used, so it keeps the factory label and no members.
         assert_eq!(&img[BANK_BASE + BANK_STRIDE..BANK_BASE + BANK_STRIDE + 2], &[0xFF, 0xFF]);
+    }
+
+    /// A bank with members is marked in use (`0x0000`), every other bank
+    /// unused (`0xFFFF`) — ADMS-11's rule. Before this, only a bank the radio
+    /// had already marked could show its members: the second list of a
+    /// two-list codeplug landed in a bank CHIRP reads as empty.
+    #[test]
+    fn banks_with_members_are_marked_in_use() {
+        let mut t = template();
+        t[BANK_USED_BASE..BANK_USED_BASE + 2].fill(0x00); // the radio's bank 1, in use
+        write_checksum(&mut t);
+        let a = expanded(chan(10, "A", 146.52));
+        let b = expanded(chan(20, "B", 147.0));
+        let list = |id, name: &str, c: &ExpandedChannel| CodeplugGroup {
+            list_id: id,
+            list_name: name.into(),
+            channels: vec![c.channel.clone()],
+        };
+        let groups = [list(1, "One", &a), CodeplugGroup { channels: vec![], ..list(2, "Empty", &a) }, list(3, "Three", &b)];
+        let img = patch_backup(&t, &[&a, &b], &groups, &model(), None).expect("patch");
+        let used = |b: usize| [img[BANK_USED_BASE + b * 2], img[BANK_USED_BASE + b * 2 + 1]];
+        assert_eq!(used(0), [0x00, 0x00]);
+        assert_eq!(used(1), [0xFF, 0xFF], "a list with no channels on this radio");
+        assert_eq!(used(2), [0x00, 0x00], "a bank the radio had never used");
+        for b in 3..BANK_COUNT {
+            assert_eq!(used(b), [0xFF, 0xFF], "bank {}", b + 1);
+        }
+        // No lists at all: every bank unused, the radio's own bank 1 included.
+        let img = patch_backup(&t, &[&a], &[], &model(), None).expect("patch");
+        assert!(img[BANK_USED_BASE..BANK_USED_BASE + 48].iter().all(|&x| x == 0xFF));
     }
 
     /// The stale-record trap: a slot the new codeplug does not fill must come
@@ -1007,5 +1385,146 @@ mod tests {
         wrong[MODEL_OFF..MODEL_OFF + 5].copy_from_slice(b"AH72M"); // an FT3D
         assert!(validate_backup(&wrong).is_err(), "wrong model token");
         assert!(validate_backup(&template()).is_ok());
+    }
+
+    // ---- The FT5D's siblings (#168) ----
+
+    /// A split-container card file (FT2D / FT-1D) whose gaps carry a pattern
+    /// nothing should touch, with a valid checksum.
+    fn split_template() -> Vec<u8> {
+        let mut t = vec![0xAAu8; SPLIT_LEN];
+        t[SPLIT_LOW..SPLIT_HIGH_AT].fill(0x5C);
+        t[SPLIT_CKSUM_AT + CKSUM_LEN..].fill(0x5C);
+        write_checksum_v(&crate::radios::yaesu_ft2d::VARIANT, &mut t);
+        t
+    }
+
+    /// ADMS-8 and ADMS-6 read the 131072-byte file as two runs, the second
+    /// starting at 0x10000, and sum exactly those runs into 0x1FF00. A body
+    /// offset past 0xFEC0 must therefore land 0x140 further on in the file.
+    #[test]
+    fn split_container_maps_the_body_around_its_gap() {
+        let v = &crate::radios::yaesu_ft2d::VARIANT;
+        let t = split_template();
+        assert!(validate_backup_v(v, &t).is_ok());
+        let mut body = body_of(v, &t);
+        assert_eq!(body.len(), IMAGE_LEN, "the body is the FT3D/FT5D file's length");
+        body[0x10] = 0x01; // low run
+        body[MEM_BASE] = 0x02; // still low: 0x2D40
+        body[0xBEC0] = 0x03; // APRS, low
+        body[SPLIT_LOW] = 0x04; // first byte of the high run
+        body[0x12000] = 0x05; // well inside the high run
+        let f = file_of(v, &t, &body);
+        assert_eq!(f.len(), SPLIT_LEN);
+        assert_eq!(f[0x10], 0x01);
+        assert_eq!(f[MEM_BASE], 0x02);
+        assert_eq!(f[0xBEC0], 0x03);
+        assert_eq!(f[SPLIT_HIGH_AT], 0x04);
+        assert_eq!(f[0x12000 - SPLIT_LOW + SPLIT_HIGH_AT], 0x05);
+        // The gaps are the template's, untouched.
+        assert!(f[SPLIT_LOW..SPLIT_HIGH_AT].iter().all(|&b| b == 0x5C));
+        assert!(f[SPLIT_CKSUM_AT + CKSUM_LEN..].iter().all(|&b| b == 0x5C));
+        assert_eq!(body_of(v, &f), body, "round trip");
+    }
+
+    /// The gap bytes are outside the sum: changing one must not change it,
+    /// and a byte in the high run must.
+    #[test]
+    fn split_checksum_sums_only_the_two_runs() {
+        let v = &crate::radios::yaesu_ft2d::VARIANT;
+        let t = split_template();
+        let base = file_sum(v, &t);
+        let mut gap = t.clone();
+        gap[SPLIT_LOW + 3] ^= 0xFF;
+        assert_eq!(file_sum(v, &gap), base, "gap byte outside the sum");
+        assert!(validate_backup_v(v, &gap).is_ok());
+        let mut hi = t.clone();
+        hi[SPLIT_HIGH_AT + 0x100] = hi[SPLIT_HIGH_AT + 0x100].wrapping_add(1);
+        assert_eq!(file_sum(v, &hi), base.wrapping_add(1));
+        assert!(validate_backup_v(v, &hi).is_err(), "stale checksum refused");
+        // Stored big-endian at 0x1FF00.
+        assert_eq!(&t[SPLIT_CKSUM_AT..SPLIT_CKSUM_AT + 4], &base.to_be_bytes());
+    }
+
+    /// Each container refuses the other's size, and says which radio it is.
+    #[test]
+    fn a_backup_of_the_other_container_is_refused_by_size() {
+        let ft2d = &crate::radios::yaesu_ft2d::VARIANT;
+        let ft3d = &crate::radios::yaesu_ft3d::VARIANT;
+        let e = validate_backup_v(ft2d, &template()).unwrap_err();
+        assert!(e.contains("FT3D or FT5D"), "{e}");
+        let e = validate_backup_v(ft3d, &split_template()).unwrap_err();
+        assert!(e.contains("FT2D or FT-1D"), "{e}");
+    }
+
+    /// The FT3D's file is the FT5D's container with its own token; each
+    /// refuses the other's.
+    #[test]
+    fn ft3d_and_ft5d_refuse_each_others_backups() {
+        let ft3d = &crate::radios::yaesu_ft3d::VARIANT;
+        let mut t = vec![0xAAu8; IMAGE_LEN];
+        t[MODEL_OFF..MODEL_OFF + 5].copy_from_slice(b"AH72M");
+        write_checksum_v(ft3d, &mut t);
+        assert!(validate_backup_v(ft3d, &t).is_ok());
+        assert!(validate_backup(&t).is_err(), "the FT5D refuses an FT3D backup");
+        let e = validate_backup_v(ft3d, &template()).unwrap_err();
+        assert!(e.contains("AH82") && e.contains("AH72"), "{e}");
+    }
+
+    /// The FT-1D's names are in its own table (CHIRP `ft1d.CHARSET`, ADMS-6
+    /// `tbl_HalfCode` — they agree on all 79 codes), 0xFF-padded; a character
+    /// the table lacks is dropped. The FT2D-class names are ASCII.
+    #[test]
+    fn ft1d_names_use_the_radios_character_table() {
+        assert_eq!(
+            &label_field(Charset::Yaesu, "W1aw-2 /?")[..9],
+            &[32, 1, 37, 59, 70, 2, 36, 71, 77]
+        );
+        assert_eq!(label_field(Charset::Yaesu, "W1aw-2 /?")[9], 0xFF);
+        assert_eq!(&label_field(Charset::Yaesu, "A~B")[..3], &[10, 11, 0xFF]);
+        assert_eq!(&label_field(Charset::Ascii, "W1aw")[..5], b"W1aw\xFF");
+        for (i, c) in YAESU_CHARS.chars().enumerate() {
+            assert_eq!(yaesu_code(c), Some(i as u8));
+            assert_eq!(yaesu_char(i as u8), Some(c));
+        }
+        assert_eq!(YAESU_CHARS.chars().count(), 79);
+    }
+
+    /// A whole FT-1D export through the split container: memory name in the
+    /// radio's table, bank name too with its width bytes cleared, the checksum
+    /// rewritten at 0x1FF00, and nothing outside the patched regions moved.
+    #[test]
+    fn ft1d_export_patches_names_banks_and_checksum_through_the_split_file() {
+        let v = &crate::radios::yaesu_ft1d::VARIANT;
+        let t = split_template();
+        let a = expanded(chan(10, "Rpt 1", 146.94));
+        let group = CodeplugGroup {
+            list_id: 1,
+            list_name: "Home".into(),
+            channels: vec![a.channel.clone()],
+        };
+        let f = patch_backup_v(v, &t, &[&a], &[group], &model(), None).expect("patch");
+        assert_eq!(f.len(), SPLIT_LEN);
+        assert!(validate_backup_v(v, &f).is_ok(), "checksum rewritten");
+        let body = body_of(v, &f);
+        let name = &body[MEM_BASE + 8..MEM_BASE + 8 + 6];
+        assert_eq!(name, &[27, 52, 56, 36, 1, 0xFF], "Rpt 1 in the FT-1D table");
+        let bi = BANK_INFO_BASE;
+        assert_eq!(&body[bi..bi + 2], &[0, 0], "bank-name width bits cleared");
+        assert_eq!(&body[bi + 2..bi + 7], &[17, 51, 49, 41, 0xFF], "Home");
+        // The gap is the template's.
+        assert!(f[SPLIT_LOW..SPLIT_HIGH_AT].iter().all(|&b| b == 0x5C));
+        assert!(f[SPLIT_CKSUM_AT + CKSUM_LEN..].iter().all(|&b| b == 0x5C));
+    }
+
+    /// The FT2D: same split file, ASCII names.
+    #[test]
+    fn ft2d_export_writes_ascii_names() {
+        let v = &crate::radios::yaesu_ft2d::VARIANT;
+        let a = expanded(chan(10, "Rpt 1", 146.94));
+        let f = patch_backup_v(v, &split_template(), &[&a], &[], &model(), None).expect("patch");
+        let body = body_of(v, &f);
+        assert_eq!(&body[MEM_BASE + 8..MEM_BASE + 14], b"Rpt 1\xFF");
+        assert!(validate_backup_v(v, &f).is_ok());
     }
 }

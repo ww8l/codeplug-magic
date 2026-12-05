@@ -392,6 +392,13 @@ export const api = {
   // decoded shape, different source. See radios/yaesu_ft5d/settings.rs.
   readFt5dSettingsFromBackup: (path: string) =>
     invoke<RadioSettingsRead>("read_ft5d_settings_from_backup", { path }),
+  // The FT5D's siblings — FT-1D, FT2D, FT3D (#168) — share one reader keyed
+  // on the card format. See radios/yaesu_ft5d/family.rs.
+  readYaesuFamilySettingsFromBackup: (format: string, path: string) =>
+    invoke<RadioSettingsRead>("read_yaesu_family_settings_from_backup", {
+      format,
+      path,
+    }),
   // The ID-52's settings live in the `.icf` it saves to its own card. Same
   // decoded shape again. See radios/icom_id52/settings.rs.
   readId52SettingsFromCard: (path: string) =>

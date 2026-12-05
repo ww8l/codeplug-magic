@@ -23,7 +23,7 @@ use crate::models::RadioModel;
 /// Every driver compiled into the app. Order is not significant — lookups are
 /// by `key()`, which is unique. (A static array rather than a slice literal:
 /// references to statics aren't const-promotable inside a returned temporary.)
-static DRIVERS: [&dyn RadioDriver; 56] = [
+static DRIVERS: [&dyn RadioDriver; 59] = [
     &super::baofeng_uv5r::DRIVER,
     &super::baofeng_uv82::DRIVER,
     &super::baofeng_uv82hp::DRIVER,
@@ -66,6 +66,9 @@ static DRIVERS: [&dyn RadioDriver; 56] = [
     &super::anytone_atd578uv::DRIVER,
     &super::anytone_atd868uv::DRIVER,
     &super::yaesu_ft5d::DRIVER,
+    &super::yaesu_ft1d::DRIVER,
+    &super::yaesu_ft2d::DRIVER,
+    &super::yaesu_ft3d::DRIVER,
     &super::icom_id51::DRIVER,
     &super::icom_id52::DRIVER,
     &super::kenwood_thd75::DRIVER,
@@ -135,6 +138,9 @@ mod tests {
             "anytone_atd578uv",
             "anytone_atd868uv",
             "yaesu_ft5d",
+            "yaesu_ft1d",
+            "yaesu_ft2d",
+            "yaesu_ft3d",
             "icom_id51",
             "icom_id52",
             "kenwood_thd75",
@@ -179,6 +185,8 @@ mod tests {
                 "yaesu_ft5d" | "icom_id52" | "kenwood_thd75" => (false, false),
                 // FTM-300 (#48): the fourth card radio, same reason.
                 "yaesu_ftm300" => (false, false),
+                // FT-1D / FT2D / FT3D (#168): the FT5D's siblings, same card path.
+                "yaesu_ft1d" | "yaesu_ft2d" | "yaesu_ft3d" => (false, false),
                 // FTM-510 (#151): the FTM-300's sibling, programmed the same way.
                 "yaesu_ftm510" => (false, false),
                 // FTM-400 (#52): card radio, settings ride in its CLNFTM400D.dat.

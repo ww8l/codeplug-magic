@@ -129,7 +129,31 @@ export interface MediaWrite {
 /// model so this is the one place a media-programmed radio is described, the
 /// same bargain `PROGRAM_DIALOGS` makes for bespoke dialogs — the dialogs
 /// themselves stay radio-agnostic.
+/// The FT5D's siblings (#168): one backup file at a fixed path, written and
+/// read back from SD CARD → 1 BACKUP. Menu wording is the FT2DR and FT1DR
+/// operating manuals' (FT2DR EH060M203 p. 153, FT1DR EH044M204 p. 138); the
+/// FT3D's is taken to be the FT2D's, its predecessor with the same touch menus.
+/// Experimental — nobody here has run this on one of these radios.
+function yaesuFamilyWrite(model: string, folder: string, menu: string): MediaWrite {
+  return {
+    action: "Write to SD card…",
+    pickTitle: `Select ${folder}/BACKUP/BACKUP.dat on the radio’s microSD card`,
+    filterName: `${model} backup`,
+    extensions: ["dat"],
+    before: `On the radio, back it up to the card: ${menu} → Write to SD. Then eject the card, put it in this computer, and pick ${folder}/BACKUP/BACKUP.dat below.`,
+    after: `Put the card back in the radio and load it: ${menu} → Read from SD. The radio restarts with the new memories and settings.`,
+    found: `It already holds a backup, so there is nothing to pick — just check it is current (the radio writes it with ${menu} → Write to SD).`,
+    preserves:
+      "Channel lists become banks, and everything else already on the radio — APRS, GPS, WIRES-X — is left untouched. The first write saves your untouched file beside it as BACKUP.dat.orig; later writes never overwrite that pristine copy.",
+    carries:
+      "your MYCALL, your APRS call sign and SSID, and the APRS and GPS settings the radio had stored",
+  };
+}
+
 const MEDIA_WRITES: Record<string, MediaWrite> = {
+  yaesu_ft1d_sd: yaesuFamilyWrite("FT-1D", "FT1D", "hold M (Set mode) → 10 SD CARD → 1 BACKUP"),
+  yaesu_ft2d_sd: yaesuFamilyWrite("FT2D", "FT2D", "hold DISP (Set mode) → SD CARD → 1 BACKUP"),
+  yaesu_ft3d_sd: yaesuFamilyWrite("FT3D", "FT3D", "hold DISP (Set mode) → SD CARD → 1 BACKUP"),
   yaesu_ft5d_sd: {
     action: "Write to SD card…",
     pickTitle: "Select FT5D/BACKUP/BACKUP.dat on the radio’s microSD card",

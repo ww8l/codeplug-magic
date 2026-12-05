@@ -96,6 +96,9 @@ mod hw_probe;
 #[cfg(test)]
 mod baud_reality;
 
+pub(crate) mod family;
+#[cfg(test)]
+mod oracle;
 pub(crate) mod sd_image;
 pub(crate) mod settings;
 

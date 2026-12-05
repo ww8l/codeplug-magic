@@ -41,6 +41,8 @@
 
 use serde_json::{Map, Value};
 
+use super::sd_image::{yaesu_char, yaesu_code, Charset, Variant, FT5D};
+
 /// One decodable setting: where it lives in the SD image and how to read it.
 /// Values are shaped like the profile form — booleans, numbers, select labels
 /// or text.
@@ -95,14 +97,30 @@ fn label_for(labels: &[(u32, &'static str)], raw: u32) -> Value {
     match labels.iter().find(|(v, _)| *v == raw) {
         Some((_, l)) => Value::String((*l).to_string()),
         // Pass an unrecognised value through as its number rather than
-        // mislabelling it: the FT5D has at least one enum (digital popup) whose
-        // range runs past the FT3D list CHIRP was written against.
+        // mislabelling it. (Digital popup used to land here: its stored value
+        // is index + 9, which the generator now knows — RAW_VALUES.)
         None => Value::String(raw.to_string()),
     }
 }
 
+/// Is `f` a text field this model stores in Yaesu's own character table? Only
+/// CHIRP's `padded_yaesu` fields are; callsigns are plain ASCII on every model.
+fn yaesu_text(v: &Variant, f: &SF) -> bool {
+    v.charset == Charset::Yaesu && f.key.ends_with("padded-yaesu")
+}
+
+/// The fields this model has: the shared table minus `settings_skip`, with
+/// the model's own encoding in place of any field in `settings_override`.
+pub(crate) fn fields_v(v: &Variant) -> impl Iterator<Item = &'static SF> + '_ {
+    let overrides: &'static [SF] = v.settings_override;
+    FT5D_SETTINGS_FIELDS
+        .iter()
+        .filter(move |f| !v.settings_skip.contains(&f.key))
+        .map(move |f| overrides.iter().find(|o| o.key == f.key).unwrap_or(f))
+}
+
 /// Read one field out of the image, shaped like the profile form.
-fn decode_field(image: &[u8], f: &SF) -> Value {
+fn decode_field(image: &[u8], f: &SF, yaesu: bool) -> Value {
     let at = f.byte as usize;
     match &f.kind {
         SK::Uint { width } => Value::from(read_uint(image, at, *width)),
@@ -115,6 +133,15 @@ fn decode_field(image: &[u8], f: &SF) -> Value {
             bits,
             labels,
         } => label_for(labels, ((image[at] >> shift) & ((1u8 << bits) - 1)) as u32),
+        SK::Text { len } if yaesu => {
+            let end = (at + *len as usize).min(image.len());
+            let s: String = image[at..end]
+                .iter()
+                .take_while(|&&b| b != 0xFF)
+                .map(|&b| yaesu_char(b & 0x7F).unwrap_or('?'))
+                .collect();
+            Value::String(s.trim_end().to_string())
+        }
         SK::Text { len } => {
             let end = (at + *len as usize).min(image.len());
             let raw = &image[at..end];
@@ -130,12 +157,17 @@ fn decode_field(image: &[u8], f: &SF) -> Value {
 /// Decode every known setting out of a microSD image, shaped like the profile
 /// form. Unknown or out-of-range enum values come back as their raw number.
 pub(crate) fn decode_settings(image: &[u8]) -> Value {
+    decode_settings_v(&FT5D, image)
+}
+
+/// [`decode_settings`] for any model of the family, on its body.
+pub(crate) fn decode_settings_v(v: &Variant, image: &[u8]) -> Value {
     let mut out = Map::new();
-    for f in FT5D_SETTINGS_FIELDS {
+    for f in fields_v(v) {
         if (f.byte as usize) >= image.len() {
             continue;
         }
-        out.insert(f.key.to_string(), decode_field(image, f));
+        out.insert(f.key.to_string(), decode_field(image, f, yaesu_text(v, f)));
     }
     Value::Object(out)
 }
@@ -144,9 +176,20 @@ pub(crate) fn decode_settings(image: &[u8]) -> Value {
 /// were applied. Keys the table does not know, and values of the wrong shape,
 /// are skipped rather than guessed at — a profile saved against an older schema
 /// must not corrupt the image.
+#[cfg(test)]
 pub(crate) fn apply_settings(image: &mut [u8], settings: &Map<String, Value>) -> usize {
+    apply_settings_v(&FT5D, image, settings)
+}
+
+/// [`apply_settings`] for any model of the family, on its body.
+pub(crate) fn apply_settings_v(
+    variant: &Variant,
+    image: &mut [u8],
+    settings: &Map<String, Value>,
+) -> usize {
     let mut written = 0;
-    for f in FT5D_SETTINGS_FIELDS {
+    for f in fields_v(variant) {
+        let yaesu = yaesu_text(variant, f);
         let Some(v) = settings.get(f.key) else {
             continue;
         };
@@ -160,7 +203,7 @@ pub(crate) fn apply_settings(image: &mut [u8], settings: &Map<String, Value>) ->
         // MYCALL still went from "WW8L      " to "WW8L\xff\xff\xff\xff\xff\xff"
         // and the radio came up asking for a callsign. In a writer that patches
         // the operator's own image, "no change" must mean "no bytes touched".
-        if decode_field(image, f) == *v {
+        if decode_field(image, f, yaesu) == *v {
             written += 1;
             continue;
         }
@@ -212,6 +255,10 @@ pub(crate) fn apply_settings(image: &mut [u8], settings: &Map<String, Value>) ->
                 None => false,
             },
             SK::Text { len } => match v.as_str() {
+                Some(s) if yaesu => {
+                    write_yaesu_text(image, at, *len as usize, s);
+                    true
+                }
                 Some(s) => {
                     write_text(image, at, *len as usize, s);
                     true
@@ -261,6 +308,15 @@ fn pad_byte(image: &[u8], at: usize, len: usize) -> u8 {
     match image[at..at + len].last() {
         Some(&b @ (0x20 | 0x00 | 0xFF)) => b,
         _ => 0xFF,
+    }
+}
+
+/// Yaesu's table, `0xFF`-padded (CHIRP `apply_ff_padded_yaesu`, ADMS-6
+/// `cnvDisplayToMemory`). A character the table lacks is dropped.
+fn write_yaesu_text(image: &mut [u8], at: usize, len: usize, s: &str) {
+    image[at..at + len].fill(0xFF);
+    for (i, b) in s.chars().filter_map(yaesu_code).take(len).enumerate() {
+        image[at + i] = b;
     }
 }
 
@@ -407,5 +463,190 @@ mod tests {
         s.insert("squelch-vfo-a".into(), Value::Bool(true)); // wrong shape
         assert_eq!(apply_settings(&mut img, &s), 0);
         assert!(img.iter().all(|&b| b == 0), "image untouched");
+    }
+
+    /// Each sibling's seeded schema against its slice of the shared table —
+    /// the FT2D and FT3D take the FT5D's whole, the FT-1D drops the vibrate
+    /// trio. A form field with no table entry would silently do nothing.
+    #[test]
+    fn each_family_schema_matches_its_table() {
+        for (v, schema) in [
+            (&crate::radios::yaesu_ft1d::VARIANT, crate::seed::FT1D_SETTINGS_SCHEMA),
+            (&crate::radios::yaesu_ft2d::VARIANT, crate::seed::FT2D_SETTINGS_SCHEMA),
+            (&crate::radios::yaesu_ft3d::VARIANT, crate::seed::FT3D_SETTINGS_SCHEMA),
+        ] {
+            let schema: Vec<Value> = serde_json::from_str(schema).expect("schema parses");
+            let mut in_schema: Vec<String> = schema
+                .iter()
+                .filter(|f| f["type"] != "section")
+                .map(|f| f["key"].as_str().unwrap_or_default().to_string())
+                .collect();
+            let mut in_table: Vec<String> = fields_v(v).map(|f| f.key.to_string()).collect();
+            in_schema.sort();
+            in_table.sort();
+            assert_eq!(in_schema, in_table, "{}", v.key);
+            for skip in v.settings_skip {
+                assert!(
+                    FT5D_SETTINGS_FIELDS.iter().any(|f| f.key == *skip),
+                    "{}: settings_skip names {skip}, which the table does not have",
+                    v.key
+                );
+            }
+        }
+        assert_eq!(fields_v(&crate::radios::yaesu_ft1d::VARIANT).count(), 64);
+        assert_eq!(fields_v(&crate::radios::yaesu_ft2d::VARIANT).count(), 66);
+        assert_eq!(fields_v(&crate::radios::yaesu_ft3d::VARIANT).count(), 64);
+    }
+
+    /// LCD contrast is each model's own: a whole byte from 19 on the FT2D
+    /// (ADMS-8) and from 17 on the FT-1D (ADMS-6). The 25 every radio-authored
+    /// backup holds is the FT2D manual's default, Level 7.
+    #[test]
+    fn lcd_contrast_is_each_models_own_byte() {
+        const AT: usize = 0x04C9;
+        let key = "scan-settings-lcd-contrast";
+        let ft2d = &crate::radios::yaesu_ft2d::VARIANT;
+        let ft1d = &crate::radios::yaesu_ft1d::VARIANT;
+        let mut img = vec![0u8; 0x20000];
+        img[AT] = 25;
+        assert_eq!(decode_settings_v(ft2d, &img)[key], Value::from("Level 7"));
+        assert_eq!(decode_settings_v(ft1d, &img)[key], Value::from("Level 9"));
+        let mut s = Map::new();
+        s.insert(key.into(), Value::from("Level 1"));
+        apply_settings_v(ft2d, &mut img, &s);
+        assert_eq!(img[AT], 19);
+        apply_settings_v(ft1d, &mut img, &s);
+        assert_eq!(img[AT], 17);
+        s.insert(key.into(), Value::from("Level 15"));
+        apply_settings_v(ft2d, &mut img, &s);
+        assert_eq!(img[AT], 33);
+        assert!(decode_settings_v(&crate::radios::yaesu_ft3d::VARIANT, &img).get(key).is_none());
+    }
+
+    /// The digital block where the three Yaesu programmers disagree with CHIRP
+    /// and with each other, model by model: DG-ID is +184/+185 on the FT-1D
+    /// (ADMS-6, = CHIRP) but +186/+187 on the FT2D (ADMS-8), and not a global
+    /// setting at all on the FT3D; DIG VW is +188 on the FT3D (ADMS-11) and does
+    /// not exist on the FT2D. AMS TX mode stores TX FM = 2, TX DN = 3 (ADMS-8
+    /// and -11), not CHIRP's 1 = "TX DIGITAL" — except on the FT-1D, which
+    /// ADMS-6 never covers, so it keeps CHIRP's list.
+    #[test]
+    fn the_digital_block_is_each_models_own() {
+        let ft1d = &crate::radios::yaesu_ft1d::VARIANT;
+        let ft2d = &crate::radios::yaesu_ft2d::VARIANT;
+        let ft3d = &crate::radios::yaesu_ft3d::VARIANT;
+        let mut s = Map::new();
+        s.insert("digital-settings-rx-dg-id".into(), Value::from("12"));
+        s.insert("digital-settings-tx-dg-id".into(), Value::from("34"));
+        s.insert("digital-settings-vw-mode".into(), Value::from("Off"));
+        s.insert("digital-settings-ams-tx-mode".into(), Value::from("TX DIGITAL"));
+
+        let mut img = vec![0u8; 0x20000];
+        apply_settings_v(ft1d, &mut img, &s);
+        assert_eq!(&img[0xCF78..0xCF7C], &[12, 34, 1, 0], "FT-1D: ADMS-6 = CHIRP");
+        assert_eq!(img[0xCF72] & 3, 1, "FT-1D: CHIRP's TX DIGITAL = 1, no vendor source says 3");
+
+        let mut img = vec![0u8; 0x20000];
+        apply_settings_v(ft2d, &mut img, &s);
+        assert_eq!(&img[0xCF78..0xCF7D], &[0, 0, 12, 34, 0], "FT2D: ADMS-8's +186/+187, no VW");
+        let d = decode_settings_v(ft2d, &img);
+        assert_eq!(d["digital-settings-rx-dg-id"], Value::from("12"));
+        assert!(d.get("digital-settings-vw-mode").is_none());
+
+        let mut img = vec![0u8; 0x20000];
+        apply_settings_v(ft3d, &mut img, &s);
+        assert_eq!(&img[0xCF78..0xCF7D], &[0, 0, 0, 0, 1], "FT3D: VW at +188, no DG-ID");
+        img[0xCF7C] = 0;
+        let d = decode_settings_v(ft3d, &img);
+        assert_eq!(d["digital-settings-vw-mode"], Value::from("On"));
+        assert!(d.get("digital-settings-rx-dg-id").is_none());
+
+        img[0xCF72] = 2;
+        assert_eq!(decode_settings_v(ft3d, &img)["digital-settings-ams-tx-mode"], Value::from("TX FM"));
+    }
+
+    /// Digital popup is stored as index + 9 (0 = Off) — CHIRP's callback and
+    /// ADMS-11/-8/-6 alike. Tim's FT5D backup holds 10, CHIRP's images 14.
+    #[test]
+    fn digital_popup_stores_index_plus_nine() {
+        const AT: usize = 0xCF2D;
+        let key = "digital-settings-more-digital-popup";
+        let mut img = vec![0u8; 0x20000];
+        img[AT] = 10;
+        assert_eq!(decode_settings(&img)[key], Value::from("2sec"));
+        img[AT] = 14;
+        assert_eq!(decode_settings(&img)[key], Value::from("10sec"));
+        let mut s = Map::new();
+        s.insert(key.into(), Value::from("Continuous"));
+        apply_settings(&mut img, &s);
+        assert_eq!(img[AT], 18);
+        s.insert(key.into(), Value::from("Off"));
+        apply_settings(&mut img, &s);
+        assert_eq!(img[AT], 0);
+    }
+
+    /// Three APRS fields where CHIRP's labels or address are wrong and Yaesu's
+    /// own programmers — ADMS-6, ADMS-8 and ADMS-11, all three agreeing — say
+    /// what the byte means: the time source bit (0 = AUTO/GPS), the time zone
+    /// list (plain half hours from UTC-13:00), and the position select (APRS
+    /// block + 24; CHIRP's + 26 is the beacon-status TX rate, left untouched).
+    #[test]
+    fn aprs_fields_follow_yaesus_programmers_not_chirp() {
+        let mut img = vec![0u8; 0x20000];
+        let mut s = Map::new();
+        s.insert("aprs-set-time-manually".into(), Value::from("GPS"));
+        s.insert("aprs-timezone".into(), Value::from("-12:30"));
+        s.insert("aprs-selected-position".into(), Value::from("P1"));
+        img[0xBECB] = 0x80;
+        img[0xBEDA] = 0x05;
+        apply_settings(&mut img, &s);
+        assert_eq!(img[0xBECB] & 0x80, 0, "GPS is ADMS's AUTO, 0");
+        assert_eq!(img[0xBFE9] & 0x3F, 1, "UTC-12:30 is ADMS index 1");
+        assert_eq!(img[0xBED8], 3, "P1 is ADMS's 3");
+        assert_eq!(img[0xBEDA], 0x05, "the TX-rate byte is not ours");
+
+        img[0xBFE9] = 27;
+        img[0xBED8] = 1;
+        let d = decode_settings(&img);
+        assert_eq!(d["aprs-timezone"], Value::from("+00:30"));
+        assert_eq!(d["aprs-selected-position"], Value::from("Manual"));
+        assert_eq!(d["aprs-set-time-manually"], Value::from("GPS"));
+        img[0xBFE9] = 16;
+        assert_eq!(decode_settings(&img)["aprs-timezone"], Value::from("-05:00"), "whole hours never moved");
+    }
+
+    /// The FT-1D's opening message is in its own character table; the FT2D's
+    /// is ASCII (CHIRP's `FT2D._decode_opening_message` override).
+    #[test]
+    fn ft1d_opening_message_uses_its_table_and_ft2d_ascii() {
+        const AT: usize = 0x0478;
+        let mut s = Map::new();
+        s.insert("opening-message-message-padded-yaesu".into(), Value::from("Hi 73"));
+
+        let ft1d = &crate::radios::yaesu_ft1d::VARIANT;
+        let mut img = vec![0xFFu8; 0x20000];
+        assert_eq!(apply_settings_v(ft1d, &mut img, &s), 1);
+        assert_eq!(&img[AT..AT + 6], &[17, 45, 36, 7, 3, 0xFF]);
+        let back = decode_settings_v(ft1d, &img);
+        assert_eq!(back["opening-message-message-padded-yaesu"], Value::from("Hi 73"));
+        assert!(back.get("aprs-vibrate-msg").is_none(), "no vibrate on the FT-1D");
+
+        let ft2d = &crate::radios::yaesu_ft2d::VARIANT;
+        let mut img = vec![0xFFu8; 0x20000];
+        apply_settings_v(ft2d, &mut img, &s);
+        assert_eq!(&img[AT..AT + 6], b"Hi 73\xFF");
+        assert!(decode_settings_v(ft2d, &img).get("aprs-vibrate-msg").is_some());
+    }
+
+    /// A settings value for a field the model lacks is not written, even
+    /// though the shared table knows its offset.
+    #[test]
+    fn ft1d_never_writes_a_vibrate_field() {
+        let ft1d = &crate::radios::yaesu_ft1d::VARIANT;
+        let mut img = vec![0u8; 0x20000];
+        let mut s = Map::new();
+        s.insert("aprs-vibrate-msg".into(), Value::from("CONTINUOUS"));
+        assert_eq!(apply_settings_v(ft1d, &mut img, &s), 0);
+        assert!(img.iter().all(|&b| b == 0));
     }
 }
