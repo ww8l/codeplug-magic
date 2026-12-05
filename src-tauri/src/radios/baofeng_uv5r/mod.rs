@@ -247,7 +247,7 @@ pub(crate) fn check_restore_image(image: &[u8]) -> Result<(), String> {
 
 /// The start of the metadata CHIRP appends to every `.img` it saves, after the
 /// radio's bytes (`chirp_common.FileBackedRadio`'s `MAGIC`, then base64 JSON).
-const CHIRP_METADATA_MAGIC: &[u8] = b"\x00\xffchirp\xeeimg\x00\x01";
+pub(crate) const CHIRP_METADATA_MAGIC: &[u8] = b"\x00\xffchirp\xeeimg\x00\x01";
 
 /// CHIRP's `baofeng_wp970i` image: radio 0x0000-0x2000, then the 8-byte ident.
 const WP970I_CHIRP_LEN: usize = 0x2008;
@@ -306,7 +306,7 @@ pub(crate) fn restore_image_for<'a>(v: &Variant, file: &'a [u8]) -> Result<std::
 }
 
 /// The `model` named in a CHIRP metadata trailer: base64 of a JSON object.
-fn chirp_metadata_model(b64: &[u8]) -> Option<String> {
+pub(crate) fn chirp_metadata_model(b64: &[u8]) -> Option<String> {
     let mut bits = 0u32;
     let mut n = 0;
     let mut raw = Vec::with_capacity(b64.len() * 3 / 4);
@@ -393,7 +393,7 @@ pub(crate) const NAME_ADDR: (u16, u16) = (0x1000, 0x1800);
 
 /// UV-5R DTCS/DCS code table = `sorted(chirp_common.DTCS_CODES + (645,))`. The
 /// stored ul16 tone for a DCS channel is this index + 1 (normal polarity).
-const UV5R_DTCS: [u16; 105] = [
+pub(crate) const UV5R_DTCS: [u16; 105] = [
     23, 25, 26, 31, 32, 36, 43, 47, 51, 53, 54, 65, 71, 72, 73, 74, 114, 115, 116, 122, 125, 131,
     132, 134, 143, 145, 152, 155, 156, 162, 165, 172, 174, 205, 212, 223, 225, 226, 243, 244, 245,
     246, 251, 252, 255, 261, 263, 265, 266, 271, 274, 306, 311, 315, 325, 331, 332, 343, 346, 351,
@@ -1096,7 +1096,7 @@ fn decode_name(image: &[u8], i: usize) -> String {
 
 /// Little-endian BCD (CHIRP `lbcd`): byte[0] is the least-significant digit
 /// pair; within a byte the high nibble is tens, low nibble is ones.
-fn lbcd_to_u32(b: &[u8]) -> u32 {
+pub(crate) fn lbcd_to_u32(b: &[u8]) -> u32 {
     let mut v = 0u32;
     let mut mult = 1u32;
     for &byte in b {
@@ -1348,7 +1348,7 @@ fn name_bytes(name: &str, len: usize) -> [u8; NAME_LEN] {
 }
 
 /// Encode RX/TX frequency (MHz) as the radio's little-endian BCD (freq/10 Hz).
-fn freq_to_lbcd(mhz: f64) -> [u8; 4] {
+pub(crate) fn freq_to_lbcd(mhz: f64) -> [u8; 4] {
     let mut value = (mhz * 100_000.0).round() as u32; // MHz -> units of 10 Hz
     let mut out = [0u8; 4];
     for b in out.iter_mut() {
@@ -1438,7 +1438,7 @@ fn parse_cross(cross_mode: &str) -> (&str, &str) {
 ///           (dcs_code TX / dcs_rx_code RX), or empty (open)
 /// CTCSS stores freq*10 (>= 0x258); DTCS stores the 1-based index, +0x69 for
 /// reverse polarity. Polarity[0] = TX, polarity[1] = RX.
-fn encode_tones(c: &Channel) -> (u16, u16) {
+pub(crate) fn encode_tones(c: &Channel) -> (u16, u16) {
     let pol = c.dcs_polarity.as_bytes();
     let tx_rev = pol.first() == Some(&b'R');
     let rx_rev = pol.get(1) == Some(&b'R');
@@ -1493,7 +1493,7 @@ fn decode_tone_field(v: u16) -> String {
 }
 
 /// Build the read-back tone summary shown in the program-result table.
-fn decode_tone_summary(rxtone: u16, txtone: u16) -> String {
+pub(crate) fn decode_tone_summary(rxtone: u16, txtone: u16) -> String {
     let tx = decode_tone_field(txtone);
     let rx = decode_tone_field(rxtone);
     match (tx.is_empty(), rx.is_empty()) {

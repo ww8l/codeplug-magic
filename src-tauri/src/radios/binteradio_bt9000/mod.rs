@@ -271,7 +271,7 @@ fn assert_writable() {
 
 /// The radio's 20 keystream symbols. The negotiation frame we send picks one;
 /// the radio derives the same choice from the same bytes.
-const ENCRYPT_STRINGS: [&[u8; 4]; 20] = [
+pub(crate) const ENCRYPT_STRINGS: [&[u8; 4]; 20] = [
     b"BHT ", b"CO 7", b"A ES", b" EIY", b"M PQ",
     b"XN Y", b"RVB ", b" HQP", b"W RC", b"MS N",
     b" SAT", b"K DH", b"ZO R", b"C SL", b"6RB ",
@@ -291,14 +291,24 @@ fn encryption_frame() -> ([u8; 25], [u8; 4]) {
     // Low nibble 0, high nibble 1 -> the selector lands on frame[5].
     frame[4] = 0x10;
     frame[5] = 1; // table row 1, "CO 7"
+    let key = key_for_frame(&frame);
+    (frame, key)
+}
+
+/// The keystream a 25-byte `SEND` frame selects: the radio reads a selector
+/// position out of `frame[4]` and takes the table row named at that position.
+///
+/// Shared with the Baofeng UV-17Pro family (#168), whose CHIRP driver sends
+/// fixed frames and names the row it expects (`_encrsym`) — and this rule,
+/// proven on the BT-9000, picks exactly that row for every one of them.
+pub(crate) fn key_for_frame(frame: &[u8; 25]) -> [u8; 4] {
     let code = frame[4];
     let idx = if code & 0x20 != 0 {
         (code as usize - 0x20) * 2 + 1
     } else {
         (code as usize - 0x10) * 2
     } + 1;
-    let key = *ENCRYPT_STRINGS[frame[4 + idx] as usize];
-    (frame, key)
+    *ENCRYPT_STRINGS[frame[4 + idx] as usize]
 }
 
 /// Apply the keystream. Symmetric — the same call encodes and decodes.
@@ -307,7 +317,7 @@ fn encryption_frame() -> ([u8; 25], [u8; 4]) {
 /// `0x20`, or a payload byte of `0x00`/`0xFF`/`k`/`k ^ 0xFF`, passes through
 /// untouched. Getting this wrong corrupts an image while still round-tripping
 /// against itself, which is why it was checked against two different keys.
-fn apply_xor(payload: &mut [u8], key: &[u8; 4]) {
+pub(crate) fn apply_xor(payload: &mut [u8], key: &[u8; 4]) {
     for (i, value) in payload.iter_mut().enumerate() {
         let k = key[i % 4];
         if k != 0x20 && *value != 0x00 && *value != 0xFF && *value != k && *value != (k ^ 0xFF) {

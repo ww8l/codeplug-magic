@@ -23,7 +23,7 @@ use crate::models::RadioModel;
 /// Every driver compiled into the app. Order is not significant — lookups are
 /// by `key()`, which is unique. (A static array rather than a slice literal:
 /// references to statics aren't const-promotable inside a returned temporary.)
-static DRIVERS: [&dyn RadioDriver; 37] = [
+static DRIVERS: [&dyn RadioDriver; 51] = [
     &super::baofeng_uv5r::DRIVER,
     &super::baofeng_uv82::DRIVER,
     &super::baofeng_uv82hp::DRIVER,
@@ -41,6 +41,20 @@ static DRIVERS: [&dyn RadioDriver; 37] = [
     &super::baofeng_5rx::DRIVER,
     &super::baofeng_uv9r::DRIVER,
     &super::baofeng_uv9g::DRIVER,
+    &super::baofeng_uv17pro::DRIVER,
+    &super::baofeng_uv21prov2::DRIVER,
+    &super::baofeng_uv25::DRIVER,
+    &super::baofeng_uv17rplus::DRIVER,
+    &super::baofeng_5rm::DRIVER,
+    &super::maxtalker_p15::DRIVER,
+    &super::maxtalker_mt5rm::DRIVER,
+    &super::baofeng_k5plus::DRIVER,
+    &super::baofeng_uv5rh::DRIVER,
+    &super::baofeng_uv5rmplus::DRIVER,
+    &super::baofeng_uv17progps::DRIVER,
+    &super::baofeng_uv21progps::DRIVER,
+    &super::baofeng_uv28plus::DRIVER,
+    &super::baofeng_uv32::DRIVER,
     &super::binteradio_bt9000::DRIVER,
     &super::tidradio_tdh3::DRIVER,
     &super::anytone_atd890uv::DRIVER,
@@ -302,6 +316,20 @@ mod tests {
                     | "baofeng_5rx"
                     | "baofeng_uv9r"
                     | "baofeng_uv9g"
+                    | "baofeng_uv17pro"
+                    | "baofeng_uv21prov2"
+                    | "baofeng_uv25"
+                    | "baofeng_uv17rplus"
+                    | "baofeng_5rm"
+                    | "maxtalker_p15"
+                    | "maxtalker_mt5rm"
+                    | "baofeng_k5plus"
+                    | "baofeng_uv5rh"
+                    | "baofeng_uv5rmplus"
+                    | "baofeng_uv17progps"
+                    | "baofeng_uv21progps"
+                    | "baofeng_uv28plus"
+                    | "baofeng_uv32"
                     | "tidradio_tdh3"
                     | "kenwood_thd72"
                     | "binteradio_bt9000"
