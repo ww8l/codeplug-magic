@@ -62,6 +62,7 @@ including programming several different radios from the same codeplug.
 | **Radtel RT-730** | Experimental (CHIRP-based) | Analog FM/NFM/AM | 136–630 MHz TX, 10–630 MHz RX | Programming cable — read, write, settings | 199 channels, Low / Mid / High power; 30 settings, including four power-on message lines and the PF-key presses. Checked against Radtel's own programmer, which corrected three of CHIRP's FM-radio labels and added Priority TX. The TD-H8's protocol with a memory layout of its own. Bands as CHIRP gives them; retailers also sell a build that transmits only on 144–148 / 420–450 MHz, which the radio itself enforces |
 | **BTECH UV-5X3** | Experimental (CHIRP-based) | Analog FM/NFM | 144–148 / 222–225 / 420–450 MHz TX, 130–180 / 220–226 / 400–521 MHz RX | Programming cable — read, write, settings | Tri-band, 128 channels with 7-character names, High / Low power; 101 settings — 34 of the manual's 38 settings menus (the four VFO tone menus are not reachable) plus the DTMF and PTT-ID codes, the DTMF decode (stun, kill), the power-on message, the band limits, both VFOs and the FM preset. TX bands are BTECH's US spec; a channel outside them is programmed receive-only. No programmer other than CHIRP exists for it, so CHIRP and the BTECH manual are the only sources; the four places they differ follow the manual (see the radio's notes) |
 | **MTC UV-5R-3** | Experimental (CHIRP-based) | Analog FM/NFM | 136–174 / 200–260 / 400–521 MHz | Programming cable — read, write, settings | The UV-5X3's memory map with its own ident and firmware, and CHIRP's wider bands (no spec sheet was found). 128 channels, High / Low power; the UV-5X3's 101 settings, with the band-limit ranges CHIRP gives this firmware. There is no sample image from this radio at all, and it has not been checked against any MTC programmer: CHIRP is its only source |
+| **Baofeng UV-6R** | Experimental (CHIRP-based) | Analog FM/NFM | 136–174 / 400–520 MHz | Programming cable — read, write, settings | 128 channels with 7-character names, High / Low power; 80 settings — all 38 of the manual's settings menus, including the VFO tones, VFO BCL and band that CHIRP does not offer, plus the PTT-ID and ANI codes, the DTMF group code, the power-on message, the band limits, both VFOs and the FM preset. Checked against Baofeng's own programmer (UV6R.exe), which speaks CHIRP's handshake; where they differ the app follows Baofeng (Tone Burst 2100 Hz, DTMF `*`, the menus' real ranges). That programmer reads DTMF letters back differently from how it writes them, so a PTT-ID or ANI code is digits and `*` only (see the radio's notes) |
 | **AnyTone AT-D890UV** | ✓ | DMR + Analog | VHF / UHF | Direct USB — channels, zones, scan lists, settings, call-sign DB | 4000 channels; full DMR: zones, talkgroups, 308k-entry caller-ID database |
 | **AnyTone AT-D578UV** | ✓ | DMR + Analog mobile | 2 m / 1.25 m / 70 cm | Direct USB — channels, zones, scan lists, talkgroups, settings, call-sign DB | 4000 channels in 250 zones; 264 menu settings including the FM and DMR APRS setup; 500k-entry caller-ID database. AM channels in 108–136 MHz go to the air-band memory, which only the D578UV **PLUS** receives — that part is written to the published map but has not been checked on a PLUS. Same protocol as the D890UV over a different memory map |
 | **AnyTone AT-D868UV** | ✓ | DMR + Analog handheld | VHF / UHF | Direct USB — channels, zones, scan lists, talkgroups, settings, call-sign DB | 4000 channels in 250 zones; 156 settings including the DMR APRS position setup and the 5-Tone, 2-Tone, DTMF and alarm setup; 200k-entry caller-ID database. The D578UV's memory map (the D868UV is the base of that family), so the same programmer writes both. Hardware V1.1 / firmware 2.x radios (`V102`); the older V1.0 / firmware 1.xx units have no published map and are refused |
@@ -93,13 +94,15 @@ was also used to open the app's images (the Baofeng UV-82, UV-82HP, BF-F8HP, GT-
 where it disagreed with CHIRP, the app follows the manufacturer. For the UV-17Pro family, Baofeng's own
 programmers decoded and re-encoded the app's channel records, and their settings maps were checked against
 the app's; the differences are listed in the family's notes. No manufacturer programmer exists for the
-BTECH UV-5X3, so it was checked against CHIRP and BTECH's own manual only. Save a backup from the radio before writing to one.
+BTECH UV-5X3, so it was checked against CHIRP and BTECH's own manual only. Baofeng's own UV-6R
+programmer read the app's UV-6R channels and settings back as written. Save a backup from the radio before writing to one.
 If you own one, an issue saying what works and what doesn't is what moves it to ✓. See
 [docs/radios/baofeng-uv5r-family.md](docs/radios/baofeng-uv5r-family.md) and
 [docs/radios/baofeng-uv17pro-family.md](docs/radios/baofeng-uv17pro-family.md) for the Baofeng
 families' evidence, and [docs/radios/tidradio-tdh8-family.md](docs/radios/tidradio-tdh8-family.md)
 for the TIDRADIO TD-H8 family and the Radtel RT-730, and
-[docs/radios/btech-uv5x3.md](docs/radios/btech-uv5x3.md) for the BTECH UV-5X3 and MTC UV-5R-3.
+[docs/radios/btech-uv5x3.md](docs/radios/btech-uv5x3.md) for the BTECH UV-5X3 and MTC UV-5R-3, and
+[docs/radios/baofeng-uv6r.md](docs/radios/baofeng-uv6r.md) for the Baofeng UV-6R.
 
 Direct USB and cable programming reads the radio's current image, applies your changes, backs up
 the original, writes, and can verify the result byte-for-byte. On the Baofeng UV-5R and UV-17Pro
@@ -159,8 +162,8 @@ bench. If you own one of these and want to help measure or test it, say so on it
   GT-3WP, UV-S9X3, 5RX, UV-9R, UV-9G, UV-17Pro, UV-21Pro V2, UV-25, UV-17R Plus, 5RM,
   K5-Plus, UV-5RH, UV-5RM Plus, UV-17Pro GPS, UV-21Pro GPS, UV-28Plus and UV-32, the Retevis RT6
   and the MaxTalker P15 and MT-5RM; TIDRADIO TD-H3, and as Experimental models the TD-H8, TD-H8 HAM,
-  TD-H8 3rd Gen and 3rd Gen HAM and the Radtel RT-730; as Experimental models the BTECH UV-5X3 and
-  MTC UV-5R-3;
+  TD-H8 3rd Gen and 3rd Gen HAM and the Radtel RT-730; as Experimental models the BTECH UV-5X3,
+  MTC UV-5R-3 and Baofeng UV-6R;
   AnyTone D890UV, D578UV and D868UV, Binteradio BT-9000, Icom ID-5100, Kenwood TH-D72 and TM-D710,
   Quansheng UV-K5 (stock and egzumer), TYT MD-380, Yaesu FT-857D / FT-897 and FT-891) with backup, write, and
   read-back verify.
@@ -259,7 +262,8 @@ Every borrowing is also cited at its use site in the source. This section is the
 encode/decode routines for the Baofeng and TIDRADIO drivers, including the sixteen Experimental
 UV-5R-family models (from `uv5r.py`, and from `baofeng_wp970i.py` and `baofeng_common.py` for the
 BF-A58 / UV-9R class: idents, power levels, bands and per-model settings); the BTECH UV-5X3 and
-MTC UV-5R-3 clone session, memory map and settings (from `uv5x3.py` and `baofeng_common.py`); the FT5D settings map and the
+MTC UV-5R-3 clone session, memory map and settings (from `uv5x3.py` and `baofeng_common.py`); the Baofeng UV-6R clone session, memory map and settings
+(from `uv6r.py` and `baofeng_common.py`); the FT5D settings map and the
 FT-1D, FT2D and FT3D memory and settings maps (from `ft1d.py` and `ft2d.py`); the Icom `.icf` container format and the Icom clone protocol (from `icf.py`); the
 ID-5100 memory, bank and bitmap layout (from `id5100.py`); the ID-51 Plus memory, bank and
 bitmap layout (from `id51plus.py`); and the TH-D75 channel memory layout (from `thd74.py`).
