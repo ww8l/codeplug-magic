@@ -1,0 +1,643 @@
+[
+ {
+  "key": "section-general",
+  "label": "General",
+  "type": "section",
+  "group": "General"
+ },
+ {
+  "key": "apo_time",
+  "label": "Auto Power Off (menu 08)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "1h",
+   "2h",
+   "3h",
+   "4h",
+   "5h",
+   "6h"
+  ]
+ },
+ {
+  "key": "batt_chg",
+  "label": "Battery Charge Time (menu 11)",
+  "type": "select",
+  "options": [
+   "6h",
+   "8h",
+   "10h"
+  ]
+ },
+ {
+  "key": "cat_rate",
+  "label": "CAT Rate (menu 14)",
+  "type": "select",
+  "options": [
+   "4800",
+   "9600",
+   "38400"
+  ]
+ },
+ {
+  "key": "mic_scan",
+  "label": "Mic Scan (menu 37)",
+  "type": "boolean"
+ },
+ {
+  "key": "mic_key",
+  "label": "Mic Key (CW) (menu 36)",
+  "type": "boolean"
+ },
+ {
+  "key": "disable_amfm_dial",
+  "label": "AM&FM Dial (menu 04)",
+  "type": "select",
+  "options": [
+   "enable",
+   "disable"
+  ]
+ },
+ {
+  "key": "lock_mode",
+  "label": "Lock Mode (menu 32)",
+  "type": "select",
+  "options": [
+   "Dial",
+   "Freq",
+   "Panel"
+  ]
+ },
+ {
+  "key": "main_step",
+  "label": "Main Dial Step (menu 33)",
+  "type": "select",
+  "options": [
+   "Fine",
+   "Coarse"
+  ]
+ },
+ {
+  "key": "sql_rf_gain",
+  "label": "SQL/RF-Gain Knob (menu 45)",
+  "type": "select",
+  "options": [
+   "RF-Gain",
+   "Squelch"
+  ]
+ },
+ {
+  "key": "extended_menu",
+  "label": "Extended Menus (menu 52)",
+  "type": "boolean"
+ },
+ {
+  "key": "section-display",
+  "label": "Display",
+  "type": "section",
+  "group": "Display"
+ },
+ {
+  "key": "scope",
+  "label": "Scope (menu 43)",
+  "type": "select",
+  "options": [
+   "Cont",
+   "Chk"
+  ]
+ },
+ {
+  "key": "pwr_meter_mode",
+  "label": "Meter",
+  "type": "select",
+  "options": [
+   "PWR",
+   "ALC",
+   "SWR",
+   "MOD"
+  ]
+ },
+ {
+  "key": "backlight",
+  "label": "Backlight (menu 10)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "ON",
+   "Auto"
+  ]
+ },
+ {
+  "key": "color",
+  "label": "Display Colour (menu 15)",
+  "type": "select",
+  "options": [
+   "Blue",
+   "Amber"
+  ]
+ },
+ {
+  "key": "contrast",
+  "label": "Contrast (menu 16)",
+  "type": "integer",
+  "min": 1,
+  "max": 12
+ },
+ {
+  "key": "section-sounds",
+  "label": "Sounds",
+  "type": "section",
+  "group": "Sounds"
+ },
+ {
+  "key": "arts_beep",
+  "label": "ARTS Beep (menu 09)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "Range",
+   "All"
+  ]
+ },
+ {
+  "key": "sidetone",
+  "label": "CW Sidetone Volume (menu 44)",
+  "type": "integer",
+  "min": 0,
+  "max": 100
+ },
+ {
+  "key": "beep_freq",
+  "label": "Beep Frequency (menu 12)",
+  "type": "select",
+  "options": [
+   "440 Hz",
+   "880 Hz"
+  ]
+ },
+ {
+  "key": "beep_volume",
+  "label": "Beep Volume (menu 13)",
+  "type": "integer",
+  "min": 0,
+  "max": 100
+ },
+ {
+  "key": "section-transmit-receive",
+  "label": "Transmit & Receive",
+  "type": "section",
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "ars_144",
+  "label": "144 MHz ARS (menu 01)",
+  "type": "boolean"
+ },
+ {
+  "key": "ars_430",
+  "label": "430 MHz ARS (menu 02)",
+  "type": "boolean"
+ },
+ {
+  "key": "am_mic",
+  "label": "AM Mic Level (menu 05)",
+  "type": "integer",
+  "min": 0,
+  "max": 100
+ },
+ {
+  "key": "fm_mic",
+  "label": "FM Mic Level (menu 29)",
+  "type": "integer",
+  "min": 0,
+  "max": 100
+ },
+ {
+  "key": "op_filter",
+  "label": "Optional Filter (menu 38)",
+  "type": "select",
+  "options": [
+   "Off",
+   "SSB",
+   "CW"
+  ]
+ },
+ {
+  "key": "ssb_mic",
+  "label": "SSB Mic Level (menu 46)",
+  "type": "integer",
+  "min": 0,
+  "max": 100
+ },
+ {
+  "key": "tot_time",
+  "label": "Time-Out Timer (min) (menu 49)",
+  "type": "select",
+  "options": [
+   "Off",
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9",
+   "10",
+   "11",
+   "12",
+   "13",
+   "14",
+   "15",
+   "16",
+   "17",
+   "18",
+   "19",
+   "20"
+  ]
+ },
+ {
+  "key": "vox_delay",
+  "label": "VOX Delay (x100 ms) (menu 50)",
+  "type": "integer",
+  "min": 1,
+  "max": 25
+ },
+ {
+  "key": "vox_gain",
+  "label": "VOX Gain (menu 51)",
+  "type": "integer",
+  "min": 1,
+  "max": 100
+ },
+ {
+  "key": "tx_power",
+  "label": "TX Power",
+  "type": "select",
+  "options": [
+   "Hi",
+   "L3",
+   "L2",
+   "L1"
+  ]
+ },
+ {
+  "key": "cw_id",
+  "label": "CW ID (ARTS) (menu 18)",
+  "type": "boolean"
+ },
+ {
+  "key": "callsign",
+  "label": "CW ID Call Sign (menu 31)",
+  "type": "text",
+  "max_length": 7
+ },
+ {
+  "key": "art",
+  "label": "ARTS",
+  "type": "boolean"
+ },
+ {
+  "key": "nb",
+  "label": "Noise Blanker",
+  "type": "boolean"
+ },
+ {
+  "key": "agc",
+  "label": "AGC",
+  "type": "select",
+  "options": [
+   "Auto",
+   "Fast",
+   "Slow",
+   "Off"
+  ]
+ },
+ {
+  "key": "vox",
+  "label": "VOX",
+  "type": "boolean"
+ },
+ {
+  "key": "dcs_inv",
+  "label": "DCS Inversion (menu 53)",
+  "type": "select",
+  "options": [
+   "Tn-Rn",
+   "Tn-Riv",
+   "Tiv-Rn",
+   "Tiv-Riv"
+  ]
+ },
+ {
+  "key": "r_lsb_car",
+  "label": "RX LSB Carrier (x10 Hz) (menu 54)",
+  "type": "integer",
+  "min": -30,
+  "max": 30
+ },
+ {
+  "key": "r_usb_car",
+  "label": "RX USB Carrier (x10 Hz) (menu 55)",
+  "type": "integer",
+  "min": -30,
+  "max": 30
+ },
+ {
+  "key": "t_lsb_car",
+  "label": "TX LSB Carrier (x10 Hz) (menu 56)",
+  "type": "integer",
+  "min": -30,
+  "max": 30
+ },
+ {
+  "key": "t_usb_car",
+  "label": "TX USB Carrier (x10 Hz) (menu 57)",
+  "type": "integer",
+  "min": -30,
+  "max": 30
+ },
+ {
+  "key": "section-memory-vfo",
+  "label": "Memory & VFO",
+  "type": "section",
+  "group": "Memory & VFO"
+ },
+ {
+  "key": "mem_group",
+  "label": "Memory Groups (menu 34)",
+  "type": "boolean"
+ },
+ {
+  "key": "section-scan",
+  "label": "Scan",
+  "type": "section",
+  "group": "Scan"
+ },
+ {
+  "key": "resume_scan",
+  "label": "Scan Resume (menu 41)",
+  "type": "select",
+  "options": [
+   "Off",
+   "3 sec",
+   "5 sec",
+   "10 sec"
+  ]
+ },
+ {
+  "key": "section-keys",
+  "label": "Keys",
+  "type": "section",
+  "group": "Keys"
+ },
+ {
+  "key": "cw_delay",
+  "label": "CW Delay (x10 ms) (menu 17)",
+  "type": "integer",
+  "min": 1,
+  "max": 250
+ },
+ {
+  "key": "cw_paddle",
+  "label": "CW Paddle (menu 19)",
+  "type": "select",
+  "options": [
+   "Normal",
+   "Reverse"
+  ]
+ },
+ {
+  "key": "cw_pitch",
+  "label": "CW Pitch (menu 20)",
+  "type": "select",
+  "options": [
+   "300 Hz",
+   "350 Hz",
+   "400 Hz",
+   "450 Hz",
+   "500 Hz",
+   "550 Hz",
+   "600 Hz",
+   "650 Hz",
+   "700 Hz",
+   "750 Hz",
+   "800 Hz",
+   "850 Hz",
+   "900 Hz",
+   "950 Hz",
+   "1000 Hz"
+  ]
+ },
+ {
+  "key": "cw_speed",
+  "label": "CW Speed (menu 21)",
+  "type": "select",
+  "options": [
+   "4 wpm",
+   "5 wpm",
+   "6 wpm",
+   "7 wpm",
+   "8 wpm",
+   "9 wpm",
+   "10 wpm",
+   "11 wpm",
+   "12 wpm",
+   "13 wpm",
+   "14 wpm",
+   "15 wpm",
+   "16 wpm",
+   "17 wpm",
+   "18 wpm",
+   "19 wpm",
+   "20 wpm",
+   "21 wpm",
+   "22 wpm",
+   "23 wpm",
+   "24 wpm",
+   "25 wpm",
+   "26 wpm",
+   "27 wpm",
+   "28 wpm",
+   "29 wpm",
+   "30 wpm",
+   "31 wpm",
+   "32 wpm",
+   "33 wpm",
+   "34 wpm",
+   "35 wpm",
+   "36 wpm",
+   "37 wpm",
+   "38 wpm",
+   "39 wpm",
+   "40 wpm",
+   "41 wpm",
+   "42 wpm",
+   "43 wpm",
+   "44 wpm",
+   "45 wpm",
+   "46 wpm",
+   "47 wpm",
+   "48 wpm",
+   "49 wpm",
+   "50 wpm",
+   "51 wpm",
+   "52 wpm",
+   "53 wpm",
+   "54 wpm",
+   "55 wpm",
+   "56 wpm",
+   "57 wpm",
+   "58 wpm",
+   "59 wpm",
+   "60 wpm"
+  ]
+ },
+ {
+  "key": "cw_weight",
+  "label": "CW Weight (menu 22)",
+  "type": "select",
+  "options": [
+   "1:2.5",
+   "1:2.6",
+   "1:2.7",
+   "1:2.8",
+   "1:2.9",
+   "1:3.0",
+   "1:3.1",
+   "1:3.2",
+   "1:3.3",
+   "1:3.4",
+   "1:3.5",
+   "1:3.6",
+   "1:3.7",
+   "1:3.8",
+   "1:3.9",
+   "1:4.0",
+   "1:4.1",
+   "1:4.2",
+   "1:4.3",
+   "1:4.4",
+   "1:4.5"
+  ]
+ },
+ {
+  "key": "bk",
+  "label": "CW Semi Break-In (BK)",
+  "type": "boolean"
+ },
+ {
+  "key": "kyr",
+  "label": "CW Keyer (KYR)",
+  "type": "boolean"
+ },
+ {
+  "key": "section-digital",
+  "label": "Digital",
+  "type": "section",
+  "group": "Digital"
+ },
+ {
+  "key": "pkt9600_mic",
+  "label": "9600 Mic Level (menu 03)",
+  "type": "integer",
+  "min": 0,
+  "max": 100
+ },
+ {
+  "key": "dig_mic",
+  "label": "DIG Mic Level (menu 25)",
+  "type": "integer",
+  "min": 0,
+  "max": 100
+ },
+ {
+  "key": "dig_mode",
+  "label": "DIG Mode (menu 26)",
+  "type": "select",
+  "options": [
+   "RTTY",
+   "PSK31-L",
+   "PSK31-U",
+   "USER-L",
+   "USER-U"
+  ]
+ },
+ {
+  "key": "pkt_mic",
+  "label": "Packet Mic Level (menu 39)",
+  "type": "integer",
+  "min": 0,
+  "max": 100
+ },
+ {
+  "key": "pkt_rate",
+  "label": "Packet Rate (menu 40)",
+  "type": "select",
+  "options": [
+   "1200",
+   "9600"
+  ]
+ },
+ {
+  "key": "section-connections",
+  "label": "Connections",
+  "type": "section",
+  "group": "Connections"
+ },
+ {
+  "key": "hf_antenna",
+  "label": "HF Antenna (menu 07)",
+  "type": "select",
+  "options": [
+   "Front",
+   "Rear"
+  ]
+ },
+ {
+  "key": "sixm_antenna",
+  "label": "6 m Antenna (menu 07)",
+  "type": "select",
+  "options": [
+   "Front",
+   "Rear"
+  ]
+ },
+ {
+  "key": "bc_antenna",
+  "label": "FM Broadcast Antenna (menu 07)",
+  "type": "select",
+  "options": [
+   "Front",
+   "Rear"
+  ]
+ },
+ {
+  "key": "air_antenna",
+  "label": "Air Band Antenna (menu 07)",
+  "type": "select",
+  "options": [
+   "Front",
+   "Rear"
+  ]
+ },
+ {
+  "key": "vhf_antenna",
+  "label": "VHF Antenna (menu 07)",
+  "type": "select",
+  "options": [
+   "Front",
+   "Rear"
+  ]
+ },
+ {
+  "key": "uhf_antenna",
+  "label": "UHF Antenna (menu 07)",
+  "type": "select",
+  "options": [
+   "Front",
+   "Rear"
+  ]
+ }
+]

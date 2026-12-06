@@ -81,6 +81,9 @@ including programming several different radios from the same codeplug.
 | **Kenwood TM-D710** | ✓ | APRS + Analog | 2 m / 70 cm TX, 118–524 MHz RX | Serial cable — read, write, settings | 1000 memories; 95 settings across **two transports** — 35 over the radio's `MU` command and 60 more, including the APRS position, status texts and station icon, out of the settings image `MU` cannot reach. Programmed live, one memory at a time over the COM port on the rear of the **operation panel** (not the main unit), so there is no image file and a backup is a transcript of the radio's own lines |
 | **TYT MD-380** | ✓ | DMR + Analog | UHF (400–480 MHz) | Direct USB — read, write | 1000 channels in zones of 16, talkgroup contacts and scan lists. No serial port and, on macOS, no driver: the radio itself is the USB device. On Windows it uses the driver TYT's CPS installs |
 | **Yaesu FT-857D / FT-897** | ✓ | Analog FM/AM/SSB/CW | HF / 6 m / 2 m / 70 cm TX, 0.1–56 / 76–108 / 118–164 / 420–470 MHz RX | Data cable to the CAT/LINEAR jack — read, write, settings | 200 memories, including USB, LSB, CW and AM channels; 46 menu settings, from mic gains and per-band RF power to the CW keyer, DSP, programmable keys and beacon texts. The clone is started from the radio's own front panel, and the app tells you when to press SEND and RCV. Measured on an FT-897; the FT-857D shares its protocol and memory map |
+| **Yaesu FT-817** | Experimental (CHIRP-based) | Analog FM/AM/SSB/CW | HF / 6 m / 2 m / 70 cm TX, 0.1–56 / 76–154 / 420–470 MHz RX | Data cable to the ACC jack — read, write, settings | The original FT-817. 200 memories with 8-character tags, including USB, LSB, CW and AM; 60 settings — the FT-817ND's below less EMERGENCY, with two display colours. The clone is started from the radio's own front panel, and the app tells you when to press [A] and [C]. Checked against G4HFQ's FTBasicMMO, a programmer for these radios, which read and wrote the app's images |
+| **Yaesu FT-817ND** | Experimental (CHIRP-based) | Analog FM/AM/SSB/CW | HF / 6 m / 2 m / 70 cm TX, 0.1–56 / 76–154 / 420–470 MHz RX | Data cable to the ACC jack — read, write, settings | 200 memories with 8-character tags, including USB, LSB, CW and AM; 61 settings — 47 of the manual's 57 menus, EMERGENCY (menu 28, US radios), the six antenna selections, TX power and the panel's VOX, BK, KYR, AGC, NB, meter and ARTS. The per-VFO menus, memory tags and the two DIG menus the sources disagree on are left to the radio. A US radio also sends its 60 m channels, which the app keeps as they are. The radio says which kind it is, so US and export are one model here |
+| **Yaesu FT-818ND** | Experimental (CHIRP-based) | Analog FM/AM/SSB/CW | HF / 6 m / 2 m / 70 cm TX, 0.1–56 / 76–154 / 420–470 MHz RX | Data cable to the ACC jack — read, write, settings | The FT-817ND's settings and memories on the FT-818's layout (one more VFO band moves everything after it). US and export, as on the FT-817ND |
 | **Yaesu FT-891** | ✓ | Analog FM/AM/SSB/CW | HF / 6 m TX, 0.03–56 MHz RX | Direct USB — read, write, settings | 99 memories with 12-character tags, including USB, LSB, CW, AM and FM repeater channels with their CTCSS or DCS tones; 151 of the radio's 159 menu settings, from AGC, DSP filters and the mic EQ to per-band RF power, the CW keyer, PTT and tuner selects and the repeater offsets, plus the five CW keyer memory texts. Programmed live over the radio's own CAT commands, so a backup is a record of the radio's own answers. The CAT link's own menus and the frequency calibration are left to the radio's front panel. The radio cannot erase a memory over CAT: slots the codeplug leaves empty are named for you to delete on the radio |
 | **Quansheng UV-K5** | ✓ | Analog FM/NFM/AM | 2 m / 70 cm TX, 50–76 / 108–600 MHz RX | Programming cable — read, write, settings | 200 memories with 10-character names; all 30 global menu settings plus the side-key actions, power-on message, DTMF setup, scan-list priorities and FM broadcast presets. Stock firmware (2.01.x); a radio running egzumer v0.22 is programmed as the egzumer model below, and other custom firmware is refused, for backups as well as writes, because its memory layout differs and a backup taken under it would not restore safely onto stock. The radio's calibration is never written |
 | **Quansheng UV-K5 (egzumer)** | ✓ | Analog FM/NFM/AM/USB | 2 m / 70 cm TX, 50–76 / 108–600 MHz RX | Programming cable — read, write, settings | The UV-K5 running egzumer custom firmware v0.22, a model of its own because egzumer lays out memories and settings differently. 200 memories with 10-character names, including USB; 39 of the 45 settings menus on egzumer's v0.22 release build — RX mode, backlight minimum / maximum and TX/RX, the M-key and side-key actions, battery text, mic bar, AM fix, live DTMF decoder and the rest — plus the power-on message, DTMF setup, scan-list priorities and FM broadcast presets. The six hidden TX-unlock menus are left to the radio. Built from egzumer's own source and verified on a radio running v0.22. Other egzumer versions, and other custom firmware, are refused. The radio's calibration is never written |
@@ -95,18 +98,23 @@ where it disagreed with CHIRP, the app follows the manufacturer. For the UV-17Pr
 programmers decoded and re-encoded the app's channel records, and their settings maps were checked against
 the app's; the differences are listed in the family's notes. No manufacturer programmer exists for the
 BTECH UV-5X3, so it was checked against CHIRP and BTECH's own manual only. Baofeng's own UV-6R
-programmer read the app's UV-6R channels and settings back as written. Save a backup from the radio before writing to one.
+programmer read the app's UV-6R channels and settings back as written. For the Yaesu FT-817, FT-817ND
+and FT-818ND, G4HFQ's FTBasicMMO read and wrote the app's clone images and showed the app's channels
+as written; it does not edit settings, so those rest on CHIRP and Yaesu's manuals. Where it and CHIRP
+read a memory differently (a repeater shift with one flag clear), the app follows FTBasicMMO. Save a backup from the radio before writing to one.
 If you own one, an issue saying what works and what doesn't is what moves it to ✓. See
 [docs/radios/baofeng-uv5r-family.md](docs/radios/baofeng-uv5r-family.md) and
 [docs/radios/baofeng-uv17pro-family.md](docs/radios/baofeng-uv17pro-family.md) for the Baofeng
 families' evidence, and [docs/radios/tidradio-tdh8-family.md](docs/radios/tidradio-tdh8-family.md)
 for the TIDRADIO TD-H8 family and the Radtel RT-730, and
 [docs/radios/btech-uv5x3.md](docs/radios/btech-uv5x3.md) for the BTECH UV-5X3 and MTC UV-5R-3, and
-[docs/radios/baofeng-uv6r.md](docs/radios/baofeng-uv6r.md) for the Baofeng UV-6R.
+[docs/radios/baofeng-uv6r.md](docs/radios/baofeng-uv6r.md) for the Baofeng UV-6R, and
+[docs/radios/yaesu-ft817-family.md](docs/radios/yaesu-ft817-family.md) for the Yaesu FT-817,
+FT-817ND and FT-818ND.
 
 Direct USB and cable programming reads the radio's current image, applies your changes, backs up
 the original, writes, and can verify the result byte-for-byte. On the Baofeng UV-5R and UV-17Pro
-families and the TD-H8 family a backup can also be put back whole, and that includes a `.img` saved by CHIRP, which is accepted only for
+families, the TD-H8 family and the FT-817 family a backup can also be put back whole, and that includes a `.img` saved by CHIRP, which is accepted only for
 the model CHIRP's own metadata in the file names. The Kenwood TM-D710 and the Yaesu
 FT-891 have no image to clone: they are programmed live, one memory at a time, and each memory is
 read back after it is written. The ID-5100 clones its whole
@@ -163,7 +171,7 @@ bench. If you own one of these and want to help measure or test it, say so on it
   K5-Plus, UV-5RH, UV-5RM Plus, UV-17Pro GPS, UV-21Pro GPS, UV-28Plus and UV-32, the Retevis RT6
   and the MaxTalker P15 and MT-5RM; TIDRADIO TD-H3, and as Experimental models the TD-H8, TD-H8 HAM,
   TD-H8 3rd Gen and 3rd Gen HAM and the Radtel RT-730; as Experimental models the BTECH UV-5X3,
-  MTC UV-5R-3 and Baofeng UV-6R;
+  MTC UV-5R-3 and Baofeng UV-6R; as Experimental models the Yaesu FT-817, FT-817ND and FT-818ND;
   AnyTone D890UV, D578UV and D868UV, Binteradio BT-9000, Icom ID-5100, Kenwood TH-D72 and TM-D710,
   Quansheng UV-K5 (stock and egzumer), TYT MD-380, Yaesu FT-857D / FT-897 and FT-891) with backup, write, and
   read-back verify.
@@ -263,7 +271,8 @@ encode/decode routines for the Baofeng and TIDRADIO drivers, including the sixte
 UV-5R-family models (from `uv5r.py`, and from `baofeng_wp970i.py` and `baofeng_common.py` for the
 BF-A58 / UV-9R class: idents, power levels, bands and per-model settings); the BTECH UV-5X3 and
 MTC UV-5R-3 clone session, memory map and settings (from `uv5x3.py` and `baofeng_common.py`); the Baofeng UV-6R clone session, memory map and settings
-(from `uv6r.py` and `baofeng_common.py`); the FT5D settings map and the
+(from `uv6r.py` and `baofeng_common.py`); the Yaesu FT-817, FT-817ND and FT-818ND clone session, memory map and settings (from `ft817.py` and
+`ft818.py`); the FT5D settings map and the
 FT-1D, FT2D and FT3D memory and settings maps (from `ft1d.py` and `ft2d.py`); the Icom `.icf` container format and the Icom clone protocol (from `icf.py`); the
 ID-5100 memory, bank and bitmap layout (from `id5100.py`); the ID-51 Plus memory, bank and
 bitmap layout (from `id51plus.py`); and the TH-D75 channel memory layout (from `thd74.py`).
