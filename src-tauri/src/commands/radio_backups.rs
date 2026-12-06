@@ -127,6 +127,9 @@ fn label_for(key: &str) -> String {
         "uv5x3" | "btech_uv5x3" => "BTECH UV-5X3",
         "uv5r3" | "mtc_uv5r3" => "MTC UV-5R-3",
         "uv6r" | "baofeng_uv6r" => "Baofeng UV-6R",
+        "ft817" | "yaesu_ft817" => "Yaesu FT-817",
+        "ft817nd" | "yaesu_ft817nd" => "Yaesu FT-817ND",
+        "ft818nd" | "yaesu_ft818nd" => "Yaesu FT-818ND",
         other => return other.to_string(),
     }
     .to_string()
