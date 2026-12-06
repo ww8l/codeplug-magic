@@ -1679,91 +1679,91 @@
  },
  {
   "key": "pttid/0.code",
-  "label": "Signal Code 1",
+  "label": "Signal Code 1 (0-9, *)",
   "type": "text",
   "max_length": 5
  },
  {
   "key": "pttid/1.code",
-  "label": "Signal Code 2",
+  "label": "Signal Code 2 (0-9, *)",
   "type": "text",
   "max_length": 5
  },
  {
   "key": "pttid/2.code",
-  "label": "Signal Code 3",
+  "label": "Signal Code 3 (0-9, *)",
   "type": "text",
   "max_length": 5
  },
  {
   "key": "pttid/3.code",
-  "label": "Signal Code 4",
+  "label": "Signal Code 4 (0-9, *)",
   "type": "text",
   "max_length": 5
  },
  {
   "key": "pttid/4.code",
-  "label": "Signal Code 5",
+  "label": "Signal Code 5 (0-9, *)",
   "type": "text",
   "max_length": 5
  },
  {
   "key": "pttid/5.code",
-  "label": "Signal Code 6",
+  "label": "Signal Code 6 (0-9, *)",
   "type": "text",
   "max_length": 5
  },
  {
   "key": "pttid/6.code",
-  "label": "Signal Code 7",
+  "label": "Signal Code 7 (0-9, *)",
   "type": "text",
   "max_length": 5
  },
  {
   "key": "pttid/7.code",
-  "label": "Signal Code 8",
+  "label": "Signal Code 8 (0-9, *)",
   "type": "text",
   "max_length": 5
  },
  {
   "key": "pttid/8.code",
-  "label": "Signal Code 9",
+  "label": "Signal Code 9 (0-9, *)",
   "type": "text",
   "max_length": 5
  },
  {
   "key": "pttid/9.code",
-  "label": "Signal Code 10",
+  "label": "Signal Code 10 (0-9, *)",
   "type": "text",
   "max_length": 5
  },
  {
   "key": "pttid/10.code",
-  "label": "Signal Code 11",
+  "label": "Signal Code 11 (0-9, *)",
   "type": "text",
   "max_length": 5
  },
  {
   "key": "pttid/11.code",
-  "label": "Signal Code 12",
+  "label": "Signal Code 12 (0-9, *)",
   "type": "text",
   "max_length": 5
  },
  {
   "key": "pttid/12.code",
-  "label": "Signal Code 13",
+  "label": "Signal Code 13 (0-9, *)",
   "type": "text",
   "max_length": 5
  },
  {
   "key": "pttid/13.code",
-  "label": "Signal Code 14",
+  "label": "Signal Code 14 (0-9, *)",
   "type": "text",
   "max_length": 5
  },
  {
   "key": "pttid/14.code",
-  "label": "Signal Code 15",
+  "label": "Signal Code 15 (0-9, *)",
   "type": "text",
   "max_length": 5
  },
@@ -2169,7 +2169,7 @@
  },
  {
   "key": "ani.code",
-  "label": "ANI Code",
+  "label": "ANI Code (0-9, *)",
   "type": "text",
   "max_length": 5
  },

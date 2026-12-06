@@ -156,11 +156,12 @@ the app follows the programmer.
    0x0A–0x0D and 0x0F, but reading those bytes back it shows "10"–"13" and
    "15" (a code written as `AB*#C` reads back as "1011*1512"). CHIRP codes them
    differently again (`#` 0x0C, A–D 0x0D–0x10). With no radio to settle it,
-   **a code is digits and `*` only**; a stored code holding anything else reads
-   blank and is left alone.
-2. **Tone Burst is the whole byte at 0x0E2A.** The programmer writes 2100 Hz as
-   4, which CHIRP's two-bit field cannot hold (1000/1450/1750 are 0/1/2 in
-   both).
+   **a code is digits and `*` only**, and the form's label says so. A code
+   with anything else is not written and the write report names it; a stored
+   code holding anything else reads blank and is left alone.
+2. **Tone Burst is the whole byte at 0x0E2A.** Off, 1000, 1450 and 1750 Hz
+   are 0–3 in both; the programmer writes 2100 Hz as 4, which CHIRP's two-bit
+   field cannot hold.
 3. **Lists and ranges.** VOX Off, 0–10 (CHIRP Off, 1–10); ABR Off, 1–5 s
    (CHIRP to 10); squelch 0–9; PTT-ID delay 0–30; DTMF speed 80–2000 ms (stored
    from 3); repeater tail Off, 100–1000 ms; display mode labels. The bytes are
@@ -173,7 +174,11 @@ the app follows the programmer.
 6. **A VFO frequency sets its band.** The programmer refuses a frequency outside
    the band its VFO is set to ("Beyond the limited scope of the input data!"),
    so the app sets the VFO's band bit (0x0F1A/0x0F3A bit 0, VHF 0 / UHF 1) from
-   the frequency, and refuses one outside the image's VHF and UHF limits. CHIRP
+   the frequency, and refuses one outside the image's VHF and UHF limits. For
+   the same reason new band limits are kept only if each band's lower edge is
+   below its upper and both VFOs (the profile's frequency, else the radio's)
+   still lie inside them; otherwise the radio keeps its own and the report
+   says why. CHIRP
    also lets anything below 99 MHz through. A VFO offset is at most 69.990 MHz
    (the manual's menu 26).
 

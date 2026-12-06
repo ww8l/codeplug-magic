@@ -336,10 +336,13 @@ impl ImageProgrammer for BaofengUv6r {
         let mut image = base.clone();
         let channels_written = req.channels.len();
         patch_image(req.model, &mut image, req.channels);
+        let mut warnings = Vec::new();
         let settings_written = match req.settings {
             Some((settings, schema)) => {
                 let settings_json = serde_json::to_string(settings).estr()?;
-                Some(settings::apply_profile_settings(&mut image, schema, &settings_json)?)
+                let (n, refused) = settings::apply_profile_settings_noting(&mut image, schema, &settings_json)?;
+                warnings.extend(settings::not_written(&refused));
+                Some(n)
             }
             None => None,
         };
@@ -374,7 +377,7 @@ impl ImageProgrammer for BaofengUv6r {
             expected_path: None,
             windows_written: Vec::new(),
             skipped: Vec::new(),
-            warnings: Vec::new(),
+            warnings,
         })
     }
 }

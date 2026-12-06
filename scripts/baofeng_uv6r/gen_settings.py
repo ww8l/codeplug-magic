@@ -199,6 +199,10 @@ def classify(key, s, el):
 
 
 def label(key, chirp_label):
+    # A DTMF code takes digits and `*` only (docs, finding 1): say so on the
+    # field, since a code with anything else is not written.
+    if key.startswith('pttid/') or key == 'ani.code':
+        return f'{chirp_label} (0-9, *)'
     return {
         'pttlt': 'PTT ID Delay (ms)',
         'fm_presets': 'FM Preset (MHz)',

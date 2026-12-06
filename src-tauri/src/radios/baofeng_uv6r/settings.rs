@@ -102,7 +102,7 @@ impl SettingsWriter for BaofengUv6r {
         let mut image = base.clone();
         let settings_json =
             serde_json::to_string(settings).map_err(|e| format!("invalid profile settings: {e}"))?;
-        let fields_written = apply_profile_settings(&mut image, schema_json, &settings_json)?;
+        let (fields_written, refused) = apply_profile_settings_noting(&mut image, schema_json, &settings_json)?;
         let restore_hint = |e: String| {
             crate::radios::driver::with_restore_hint(
                 e,
@@ -111,6 +111,10 @@ impl SettingsWriter for BaofengUv6r {
             )
         };
         let (verified, note) = write_changed(&mut *p, &base, &image, restore_hint)?;
+        let note = match (note, not_written(&refused)) {
+            (Some(a), Some(b)) => Some(format!("{a} {b}")),
+            (a, b) => a.or(b),
+        };
         Ok(SettingsWriteReport {
             fields_written,
             verified: Some(verified),
@@ -122,6 +126,11 @@ impl SettingsWriter for BaofengUv6r {
     }
 }
 
+/// The refusals as one sentence for a report; `None` when there are none.
+pub(crate) fn not_written(refused: &[String]) -> Option<String> {
+    (!refused.is_empty()).then(|| format!("Not written: {}.", refused.join("; ")))
+}
+
 fn field(key: &str) -> Option<&'static Field> {
     FIELDS.iter().find(|f| f.key == key)
 }
@@ -129,6 +138,7 @@ fn field(key: &str) -> Option<&'static Field> {
 /// The schema's fields that are not section headers.
 struct SchemaField {
     key: String,
+    label: String,
     /// `select`, `boolean`, `integer` or `text`.
     ty: String,
     options: Vec<String>,
@@ -146,6 +156,7 @@ fn parse_schema(schema_json: &str) -> Result<Vec<SchemaField>, String> {
         .filter_map(|f| {
             let key = f.get("key")?.as_str()?.to_string();
             let ty = f.get("type")?.as_str()?.to_string();
+            let label = f.get("label").and_then(Value::as_str).unwrap_or(&key).to_string();
             let options = f
                 .get("options")
                 .and_then(Value::as_array)
@@ -153,7 +164,7 @@ fn parse_schema(schema_json: &str) -> Result<Vec<SchemaField>, String> {
                 .unwrap_or_default();
             let min = f.get("min").and_then(Value::as_i64);
             let max = f.get("max").and_then(Value::as_i64);
-            Some(SchemaField { key, ty, options, min, max })
+            Some(SchemaField { key, label, ty, options, min, max })
         })
         .collect())
 }
@@ -343,41 +354,111 @@ fn image_bands(image: &[u8]) -> Option<[(u64, u64); 2]> {
 
 /// Apply the profile's values to `image`. Returns how many of the profile's
 /// fields this encoder placed (written, or already as asked).
-///
-/// Band limits go first and VFO frequencies last, so a frequency is judged
-/// against the limits the radio will hold.
+#[cfg(test)]
 pub(crate) fn apply_profile_settings(
     image: &mut [u8],
     schema_json: &str,
     settings_json: &str,
 ) -> Result<usize, String> {
+    apply_profile_settings_noting(image, schema_json, settings_json).map(|(n, _)| n)
+}
+
+/// [`apply_profile_settings`], with one note per value it did not write, each
+/// naming the field and why — for the report, so nothing is dropped silently.
+///
+/// Band limits go first, then everything else, VFO frequencies last, so a
+/// frequency is judged against the limits the radio will hold. New limits are
+/// kept only if each band's lower edge is below its upper and both VFOs'
+/// frequencies (the profile's, else the radio's) still lie inside them;
+/// otherwise the radio's own limits stay (Baofeng's programmer refuses a VFO
+/// frequency outside its band).
+pub(crate) fn apply_profile_settings_noting(
+    image: &mut [u8],
+    schema_json: &str,
+    settings_json: &str,
+) -> Result<(usize, Vec<String>), String> {
     let values: HashMap<String, Value> =
         serde_json::from_str(settings_json).map_err(|e| format!("invalid profile settings: {e}"))?;
-    let mut fields: Vec<(SchemaField, &Field)> = parse_schema(schema_json)?
+    let fields: Vec<(SchemaField, &Field)> = parse_schema(schema_json)?
         .into_iter()
         .filter_map(|sf| field(&sf.key).map(|f| (sf, f)))
         .collect();
-    let order = |f: &Field| match f.kind {
-        Kind::Bbcd2 => 0,
-        Kind::VfoFreq => 2,
-        _ => 1,
-    };
-    fields.sort_by_key(|(_, f)| order(f));
     let mut placed = 0;
-    for (sf, f) in &fields {
-        let Some(value) = values.get(&sf.key) else { continue };
-        if value.is_null() {
-            continue;
+    let mut notes = Vec::new();
+    let place = |image: &mut [u8], sf: &SchemaField, f: &Field, placed: &mut usize, notes: &mut Vec<String>| {
+        let Some(value) = values.get(&sf.key).filter(|v| !v.is_null()) else { return };
+        if read_value(image, f, sf) == *value || put(image, f, sf, value) {
+            *placed += 1;
+        } else {
+            notes.push(refusal(sf, f, value));
         }
-        if read_value(image, f, sf) == *value {
-            placed += 1;
-            continue;
+    };
+
+    // 1. Band limits, kept only if they make sense with the VFOs.
+    let limits: Vec<_> = fields.iter().filter(|(_, f)| matches!(f.kind, Kind::Bbcd2)).collect();
+    let before = image.to_vec();
+    let placed_before = placed;
+    let notes_before = notes.len();
+    for (sf, f) in &limits {
+        place(image, sf, f, &mut placed, &mut notes);
+    }
+    if let Some(why) = limits_problem(image, &values) {
+        for (_, f) in &limits {
+            image[f.at..f.at + f.len].copy_from_slice(&before[f.at..f.at + f.len]);
         }
-        if put(image, f, sf, value) {
-            placed += 1;
+        placed = placed_before;
+        notes.truncate(notes_before);
+        notes.push(format!("the band limits ({why}; the radio keeps its own)"));
+    }
+
+    // 2. Everything else, VFO frequencies last.
+    let mut rest: Vec<_> = fields.iter().filter(|(_, f)| !matches!(f.kind, Kind::Bbcd2)).collect();
+    rest.sort_by_key(|(_, f)| matches!(f.kind, Kind::VfoFreq));
+    for (sf, f) in rest {
+        place(image, sf, f, &mut placed, &mut notes);
+    }
+    Ok((placed, notes))
+}
+
+/// Why the limits now in `image` cannot stand, if they cannot: a band whose
+/// lower edge is not below its upper, or a VFO frequency — the profile's if it
+/// sets one, else the radio's — that no band holds.
+fn limits_problem(image: &[u8], values: &HashMap<String, Value>) -> Option<String> {
+    let Some(bands) = image_bands(image) else { return Some("not readable".into()) };
+    for (name, (lo, hi)) in ["VHF", "UHF"].iter().zip(bands) {
+        if lo >= hi {
+            return Some(format!("{name} lower {} MHz is not below upper {} MHz", lo / 1_000_000, hi / 1_000_000));
         }
     }
-    Ok(placed)
+    for (key, _) in BAND_BIT {
+        let f = field(key)?;
+        let hz = match values.get(key).and_then(Value::as_str).and_then(parse_hz) {
+            Some(hz) => hz,
+            None => match digits(&image[f.at..f.at + f.len]) {
+                Some(n) => n * 10,
+                None => continue,
+            },
+        };
+        if !bands.iter().any(|&(lo, hi)| hz >= lo && hz < hi) {
+            let vfo = if key.contains(".a.") { "VFO A" } else { "VFO B" };
+            return Some(format!("{vfo}'s {} MHz would fall outside them", format_hz(hz)));
+        }
+    }
+    None
+}
+
+/// One note for a value [`put`] would not write.
+fn refusal(sf: &SchemaField, f: &Field, value: &Value) -> String {
+    let shown = value.as_str().map_or_else(|| value.to_string(), |s| format!("\"{s}\""));
+    let why = match f.kind {
+        Kind::Dtmf { max } => format!("a code is 0-9 and * only, at most {max}"),
+        Kind::VfoFreq => "not inside the radio's VHF or UHF limits".into(),
+        Kind::VfoOffset => "at most 69.990 MHz".into(),
+        Kind::FmPreset => "65.0-108.0 MHz".into(),
+        Kind::Text => format!("at most {} plain characters", f.len),
+        _ => "not a value this radio takes".into(),
+    };
+    format!("{} {shown} ({why})", sf.label)
 }
 
 fn put(image: &mut [u8], f: &Field, sf: &SchemaField, value: &Value) -> bool {
@@ -586,6 +667,51 @@ pub(crate) mod tests {
         for k in ["vfo.b.freq", "settings.squelch", "pttlt", "ani.dtmfon", "settings.tcall"] {
             assert!(!d[k].is_null(), "{k} did not decode");
         }
+    }
+
+    fn noting(image: &mut [u8], json: &str) -> (usize, Vec<String>) {
+        apply_profile_settings_noting(image, schema(), json).unwrap()
+    }
+
+    #[test]
+    fn a_value_not_written_is_named_in_the_notes() {
+        let mut image = real_image();
+        let before = image.clone();
+        let (n, notes) = noting(&mut image, r#"{"pttid/0.code": "12A", "ani.code": "123"}"#);
+        assert_eq!(n, 1);
+        assert_eq!(notes.len(), 1, "{notes:?}");
+        assert!(notes[0].contains("Signal Code 1") && notes[0].contains("\"12A\"") && notes[0].contains("0-9 and *"));
+        assert_eq!(&image[0x0B00..0x0B05], &before[0x0B00..0x0B05], "the radio keeps its code");
+        assert_eq!(not_written(&notes).unwrap(), format!("Not written: {}.", notes[0]));
+        assert!(not_written(&[]).is_none());
+    }
+
+    #[test]
+    fn inverted_band_limits_are_not_written() {
+        let mut image = real_image();
+        let before = image.clone();
+        let (n, notes) = noting(&mut image, r#"{"limits.vhf.lower": 170, "limits.vhf.upper": 140}"#);
+        assert_eq!(n, 0);
+        assert_eq!(image, before);
+        assert_eq!(notes.len(), 1, "{notes:?}");
+        assert!(notes[0].contains("VHF lower 170 MHz is not below upper 140 MHz"), "{}", notes[0]);
+    }
+
+    #[test]
+    fn limits_that_would_strand_the_radios_vfo_are_not_written() {
+        // Put VFO A at 173.5 MHz, then narrow VHF to 148 MHz without moving it.
+        let mut image = real_image();
+        assert_eq!(apply(&mut image, r#"{"vfo.a.freq": "173.500000"}"#), 1);
+        let before = image.clone();
+        let (n, notes) = noting(&mut image, r#"{"limits.vhf.upper": 148}"#);
+        assert_eq!(n, 0);
+        assert_eq!(image, before);
+        assert!(notes[0].contains("VFO A's 173.500000 MHz would fall outside them"), "{}", notes[0]);
+        // Moving the VFO in the same profile lets the limits stand.
+        let (n, notes) = noting(&mut image, r#"{"limits.vhf.upper": 148, "vfo.a.freq": "146.520000"}"#);
+        assert_eq!((n, notes.len()), (2, 0), "{notes:?}");
+        assert_eq!(&image[0x1FC3..0x1FC5], &[0x01, 0x48]);
+        assert_eq!(decode(&image)["vfo.a.freq"], json!("146.520000"));
     }
 
     #[test]
