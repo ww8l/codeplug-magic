@@ -126,6 +126,7 @@ fn label_for(key: &str) -> String {
         "rt730" | "radtel_rt730" => "Radtel RT-730",
         "uv5x3" | "btech_uv5x3" => "BTECH UV-5X3",
         "uv5r3" | "mtc_uv5r3" => "MTC UV-5R-3",
+        "uv6r" | "baofeng_uv6r" => "Baofeng UV-6R",
         other => return other.to_string(),
     }
     .to_string()
