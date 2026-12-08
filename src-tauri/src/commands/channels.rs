@@ -473,12 +473,27 @@ fn validate_channel_input(input: &ChannelInput) -> Result<(), String> {
     Ok(())
 }
 
+/// TSQL is one tone, sent on transmit and required on receive, so store it in
+/// both CTCSS columns. The editor shows TSQL as a single field and used to post
+/// the uplink as null; against a RepeaterBook row that recorded a TX-tone
+/// override, and the next re-import re-derived (none, tone) as Cross "->Tone" —
+/// a channel that transmits no tone (#190). Done here as well as in the form so
+/// no client can store the half-empty pair.
+fn share_tsql_tone(input: &mut ChannelInput) {
+    if input.tone_mode.as_deref().is_some_and(|m| m.eq_ignore_ascii_case("TSQL")) {
+        let tone = input.ctcss_downlink.or(input.ctcss_uplink);
+        input.ctcss_uplink = tone;
+        input.ctcss_downlink = tone;
+    }
+}
+
 #[tauri::command]
 pub async fn create_channel(
     state: State<'_, AppState>,
-    input: ChannelInput,
+    mut input: ChannelInput,
 ) -> Result<Channel, String> {
     validate_channel_input(&input)?;
+    share_tsql_tone(&mut input);
     let band = derive_band(input.rx_freq);
     let (duplex, offset) = derive_duplex(input.rx_freq, input.tx_freq);
 
@@ -596,11 +611,12 @@ pub async fn update_channel(
 pub(super) async fn update_impl(
     pool: &sqlx::SqlitePool,
     id: i64,
-    input: ChannelInput,
+    mut input: ChannelInput,
 ) -> Result<Channel, String> {
     // In here rather than in the command, so anything reaching the update path
     // is range-checked — not just the IPC entry point (#87).
     validate_channel_input(&input)?;
+    share_tsql_tone(&mut input);
     // Load the existing row so we can compute override flags against the
     // RepeaterBook-supplied baseline values.
     let existing = sqlx::query_as::<_, Channel>(sqlx::AssertSqlSafe(format!(

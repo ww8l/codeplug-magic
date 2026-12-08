@@ -372,8 +372,18 @@ async fn merge_existing(
     ex: &ExistingChannel,
     p: &ParsedChannel,
 ) -> Result<(), String> {
+    // A TSQL row's TX tone IS its receive tone. A row saved by an editor from
+    // before #190 (or carried in by a channel file exported then) can hold the
+    // uplink as an overridden NULL; merged as-is that re-derives (none, tone) as
+    // Cross "->Tone" — a channel that transmits no tone. Read it as the shared
+    // tone instead, whichever writer left it.
+    let ex_uplink = if ex.tone_mode.as_deref().is_some_and(|m| m.eq_ignore_ascii_case("TSQL")) {
+        ex.ctcss_uplink.or(ex.ctcss_downlink)
+    } else {
+        ex.ctcss_uplink
+    };
     let (ctcss_uplink, rb_up, up_over) =
-        merge_tracked_f64(ex.ctcss_uplink_overridden, ex.ctcss_uplink, p.ctcss_uplink);
+        merge_tracked_f64(ex.ctcss_uplink_overridden, ex_uplink, p.ctcss_uplink);
     let (ctcss_downlink, rb_dn, dn_over) = merge_tracked_f64(
         ex.ctcss_downlink_overridden,
         ex.ctcss_downlink,
@@ -2326,6 +2336,103 @@ mod tests {
                 .await
                 .unwrap();
         assert_eq!(after, None, "the re-import brought the cleared tone back");
+
+        let _ = std::fs::remove_file(&db_path);
+    }
+
+    /// #190: TSQL is one tone both ways. The editor posts it in the downlink
+    /// and used to send the uplink as null; that recorded a TX-tone override,
+    /// and the re-import turned the channel into Cross "->Tone" — no TX tone.
+    #[tokio::test]
+    async fn saving_a_tsql_channel_keeps_its_tx_tone_through_a_reimport() {
+        let dir = std::env::temp_dir().join(format!("cpm_tsql_save_{}", std::process::id()));
+        let db_path = dir.join("test.sqlite3");
+        let _ = std::fs::remove_file(&db_path);
+        let pool = crate::db::init_pool(&db_path).await.expect("init_pool");
+
+        let json = r#"{"records":[{
+            "freq_mhz":"449.575","input_freq":"444.575","callsign":"W0LRA",
+            "state":"CO","city":"Loveland","pl_tone":"100.0","tsq_tone":"100.0"
+        }]}"#;
+        let jpath = dir.join("rb.json");
+        std::fs::create_dir_all(&dir).ok();
+        std::fs::write(&jpath, json).expect("write json");
+        let parsed = parse_repeaterbook_json(jpath.to_str().unwrap()).expect("parse");
+        insert_parsed(&pool, &parsed).await.expect("first import");
+
+        let ch = sqlx::query_as::<_, crate::models::Channel>(
+            "SELECT * FROM channels WHERE callsign = 'W0LRA'",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("row");
+        assert_eq!(ch.tone_mode.as_deref(), Some("TSQL"));
+
+        // What the editor used to post for TSQL: the one tone in the downlink,
+        // the uplink blanked as "unused".
+        let mut input = channel_input_from(&ch);
+        input.ctcss_uplink = None;
+        let saved = crate::commands::channels::update_impl(&pool, ch.id, input)
+            .await
+            .expect("save");
+        assert_eq!(saved.ctcss_uplink, Some(100.0), "TSQL's tone is the TX tone too");
+        assert_eq!(saved.ctcss_downlink, Some(100.0));
+        assert!(!saved.ctcss_uplink_overridden, "nothing differs from RepeaterBook");
+        assert!(!saved.has_overrides);
+
+        insert_parsed(&pool, &parsed).await.expect("re-import");
+        let after = sqlx::query_as::<_, crate::models::Channel>(
+            "SELECT * FROM channels WHERE callsign = 'W0LRA'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(after.tone_mode.as_deref(), Some("TSQL"), "re-import changed the scheme");
+        assert_eq!(after.ctcss_uplink, Some(100.0));
+
+        let _ = std::fs::remove_file(&db_path);
+    }
+
+    /// A TSQL row that still holds the pre-#190 damage — uplink NULL, flagged
+    /// as an override — however it got here (a channel file, a missed
+    /// migration): a re-import reads its TX tone as the shared tone and keeps
+    /// it on TSQL, instead of deriving Cross "->Tone".
+    #[tokio::test]
+    async fn a_reimport_keeps_a_damaged_tsql_row_on_tsql() {
+        let dir = std::env::temp_dir().join(format!("cpm_tsql_merge_{}", std::process::id()));
+        let db_path = dir.join("test.sqlite3");
+        let _ = std::fs::remove_file(&db_path);
+        let pool = crate::db::init_pool(&db_path).await.expect("init_pool");
+
+        let json = r#"{"records":[{
+            "freq_mhz":"449.575","input_freq":"444.575","callsign":"W0LRA",
+            "state":"CO","city":"Loveland","pl_tone":"100.0","tsq_tone":"100.0"
+        }]}"#;
+        let jpath = dir.join("rb.json");
+        std::fs::create_dir_all(&dir).ok();
+        std::fs::write(&jpath, json).expect("write json");
+        let parsed = parse_repeaterbook_json(jpath.to_str().unwrap()).expect("parse");
+        insert_parsed(&pool, &parsed).await.expect("first import");
+
+        sqlx::query(
+            "UPDATE channels SET ctcss_uplink = NULL, ctcss_uplink_overridden = 1, \
+             has_overrides = 1 WHERE callsign = 'W0LRA'",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        insert_parsed(&pool, &parsed).await.expect("re-import");
+        let after = sqlx::query_as::<_, crate::models::Channel>(
+            "SELECT * FROM channels WHERE callsign = 'W0LRA'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(after.tone_mode.as_deref(), Some("TSQL"), "became {:?}", after.cross_mode);
+        assert_eq!(after.ctcss_uplink, Some(100.0));
+        assert!(!after.ctcss_uplink_overridden);
+        assert!(!after.has_overrides);
 
         let _ = std::fs::remove_file(&db_path);
     }

@@ -859,7 +859,19 @@ export function ChannelDetailPanel({
 
         <Section title="Tone & Power">
           <Field label="Tone Mode">
-            <Select value={form.tone_mode ?? "off"} onChange={(e) => set("tone_mode", e.target.value)}>
+            <Select
+              value={form.tone_mode ?? "off"}
+              onChange={(e) => {
+                const mode = e.target.value;
+                set("tone_mode", mode);
+                // TSQL's one field reads the downlink, which a Tone channel
+                // leaves empty: carry the tone over so switching Tone -> TSQL
+                // keeps it instead of saving tone squelch with no tone.
+                if (mode === "TSQL" && form.ctcss_downlink == null && form.ctcss_uplink != null) {
+                  set("ctcss_downlink", form.ctcss_uplink);
+                }
+              }}
+            >
               {TONE_MODES.map((t) => (
                 <option key={t} value={t}>
                   {t}
