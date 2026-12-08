@@ -6,6 +6,28 @@ use crate::db::AppState;
 use crate::error::MapErrString;
 use crate::models::{Channel, ImportSummary};
 
+/// The uplink a channel file's row is stored with, and the override flags that
+/// go with it. TSQL is one tone both ways, but a file exported before #190 can
+/// carry a TSQL row with the uplink blanked by the old editor — and, on a
+/// RepeaterBook row, flagged as an override. Migration 0023 repaired the
+/// library once; a file imported later would bring the damage straight back.
+/// So the shared tone is filled in here, and the flag recomputed the way
+/// `update_channel` computes it.
+fn shared_tsql_uplink(c: &Channel) -> (Option<f64>, bool, bool) {
+    let tsql = c.tone_mode.as_deref().is_some_and(|m| m.eq_ignore_ascii_case("TSQL"));
+    if !tsql || c.ctcss_uplink.is_some() || c.ctcss_downlink.is_none() {
+        return (c.ctcss_uplink, c.ctcss_uplink_overridden, c.has_overrides);
+    }
+    let uplink = c.ctcss_downlink;
+    let rb_sourced = c.repeaterbook_id.as_deref().is_some_and(|s| !s.is_empty());
+    let over = rb_sourced && crate::util::differs_from_rb_f64(uplink, c.rb_ctcss_uplink);
+    let has = over
+        || c.ctcss_downlink_overridden
+        || c.operational_status_overridden
+        || c.notes_overridden;
+    (uplink, over, has)
+}
+
 /// Magic value stamped into the export so re-import can recognise our own files
 /// and tell them apart from a RepeaterBook export.
 const BACKUP_FORMAT: &str = "codeplug-magic-channels";
@@ -335,6 +357,7 @@ async fn insert_backup(
             continue;
         }
 
+        let (uplink, uplink_overridden, has_overrides) = shared_tsql_uplink(c);
         let new_id = sqlx::query(
             r#"
             INSERT INTO channels (
@@ -377,7 +400,7 @@ async fn insert_backup(
         .bind(&c.band)
         .bind(&c.mode)
         .bind(&c.tone_mode)
-        .bind(c.ctcss_uplink)
+        .bind(uplink)
         .bind(c.ctcss_downlink)
         .bind(&c.dcs_code)
         .bind(&c.dcs_rx_code)
@@ -415,11 +438,11 @@ async fn insert_backup(
         .bind(c.rb_ctcss_downlink)
         .bind(&c.rb_operational_status)
         .bind(&c.rb_notes)
-        .bind(c.ctcss_uplink_overridden)
+        .bind(uplink_overridden)
         .bind(c.ctcss_downlink_overridden)
         .bind(c.operational_status_overridden)
         .bind(c.notes_overridden)
-        .bind(c.has_overrides)
+        .bind(has_overrides)
         .bind(&c.last_rb_update)
         .bind(&c.last_user_edit)
         .bind(&c.dstar_ur_call)
@@ -769,5 +792,40 @@ mod tests {
         is_channel_backup(path.to_string_lossy().to_string())
             .await
             .unwrap()
+    }
+
+    /// A channel file from before #190 can carry a TSQL row whose uplink the old
+    /// editor blanked (and, on a RepeaterBook row, flagged). It is stored with
+    /// the shared tone and an honest flag; every other row passes untouched.
+    #[test]
+    fn a_tsql_row_from_an_old_file_gets_its_tx_tone_back() {
+        let damaged = Channel {
+            tone_mode: Some("TSQL".into()),
+            ctcss_uplink: None,
+            ctcss_downlink: Some(100.0),
+            repeaterbook_id: Some("W0LRA|449.5750|CO|LOVELAND".into()),
+            rb_ctcss_uplink: Some(100.0),
+            rb_ctcss_downlink: Some(100.0),
+            ctcss_uplink_overridden: true,
+            has_overrides: true,
+            ..Default::default()
+        };
+        assert_eq!(shared_tsql_uplink(&damaged), (Some(100.0), false, false));
+
+        // A real tone change stays an override, and a manual row never is one.
+        let changed = Channel { ctcss_downlink: Some(123.0), ctcss_downlink_overridden: true, ..damaged.clone() };
+        assert_eq!(shared_tsql_uplink(&changed), (Some(123.0), true, true));
+        let manual = Channel { repeaterbook_id: None, ..damaged.clone() };
+        assert_eq!(shared_tsql_uplink(&manual), (Some(100.0), false, false));
+
+        // Not TSQL, or nothing to share: stored exactly as the file says.
+        let cross = Channel {
+            tone_mode: Some("Cross".into()),
+            cross_mode: "->Tone".into(),
+            ..damaged.clone()
+        };
+        assert_eq!(shared_tsql_uplink(&cross), (None, true, true));
+        let toneless = Channel { ctcss_downlink: None, ..damaged };
+        assert_eq!(shared_tsql_uplink(&toneless), (None, true, true));
     }
 }

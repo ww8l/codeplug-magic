@@ -194,4 +194,65 @@ mod tests {
 
         let _ = std::fs::remove_file(&db_path);
     }
+
+    /// Migration 0023 against the rows the TSQL editor bug left behind (#190):
+    /// a TSQL row with its uplink blanked and flagged as an override gets the
+    /// shared tone back and loses the false flag; a genuine override, a manual
+    /// row and a Cross "->Tone" row are left as they were.
+    #[tokio::test]
+    async fn tsql_rows_get_their_tx_tone_back() {
+        let dir = std::env::temp_dir().join(format!("cpm_test_0023_{}", std::process::id()));
+        let db_path = dir.join("test.sqlite3");
+        let _ = std::fs::remove_file(&db_path);
+        let pool = init_pool(&db_path).await.expect("init_pool failed");
+
+        // id, tone_mode, cross_mode, up, dn, rb_up, rb_dn, rb id, up_over
+        type Tone = Option<f64>;
+        type Row<'a> = (i64, &'a str, &'a str, Tone, Tone, Tone, Tone, Option<&'a str>, bool);
+        let rows: [Row; 4] = [
+            (1, "TSQL", "Tone->Tone", None, Some(100.0), Some(100.0), Some(100.0), Some("rb1"), true),
+            (2, "TSQL", "Tone->Tone", None, Some(123.0), Some(100.0), Some(100.0), Some("rb2"), true),
+            (3, "TSQL", "Tone->Tone", None, Some(88.5), None, None, None, false),
+            (4, "Cross", "->Tone", None, Some(110.9), Some(110.9), Some(110.9), Some("rb4"), true),
+        ];
+        for (id, tm, cm, up, dn, rbu, rbd, rbid, over) in rows {
+            sqlx::query(
+                "INSERT INTO channels (id, rx_freq, mode, source, tone_mode, cross_mode, \
+                 ctcss_uplink, ctcss_downlink, rb_ctcss_uplink, rb_ctcss_downlink, \
+                 repeaterbook_id, ctcss_uplink_overridden, ctcss_downlink_overridden, has_overrides) \
+                 VALUES (?1, 449.575, 'FM', 'repeaterbook', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?9 OR ?10)",
+            )
+            .bind(id).bind(tm).bind(cm).bind(up).bind(dn).bind(rbu).bind(rbd).bind(rbid)
+            .bind(over)
+            .bind(id == 2)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        sqlx::raw_sql(include_str!("../migrations/0023_tsql_shares_its_tone.sql"))
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        let get = |id: i64| {
+            let pool = pool.clone();
+            async move {
+                let r: (String, Option<f64>, bool, bool) = sqlx::query_as(
+                    "SELECT tone_mode, ctcss_uplink, ctcss_uplink_overridden, has_overrides \
+                     FROM channels WHERE id = ?1",
+                )
+                .bind(id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+                r
+            }
+        };
+        assert_eq!(get(1).await, ("TSQL".into(), Some(100.0), false, false), "the #190 row");
+        assert_eq!(get(2).await, ("TSQL".into(), Some(123.0), true, true), "a real override");
+        assert_eq!(get(3).await, ("TSQL".into(), Some(88.5), false, false), "a manual row");
+        assert_eq!(get(4).await, ("Cross".into(), None, true, true), "Cross is the operator's");
+
+        let _ = std::fs::remove_file(&db_path);
+    }
 }

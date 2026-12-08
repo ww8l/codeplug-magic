@@ -65,6 +65,14 @@ export function toneSides(
 /**
  * Which of the four tone columns the chosen scheme actually reads — the single
  * source for both the editor's field visibility and what gets saved.
+ *
+ * TSQL reads BOTH CTCSS columns: it is one tone, sent on transmit and required
+ * on receive. The editor shows it as a single field (bound to the downlink) and
+ * [`clearUnusedToneFields`] copies it into the uplink. Treating the uplink as
+ * unused used to blank it on every save, which recorded a TX-tone override
+ * against RepeaterBook's value and showed "TX tone … not used here"; the next
+ * re-import then re-derived the pair (none, tone) as Cross "->Tone" — a
+ * channel that transmits no tone at all (#190).
  */
 export function toneFieldsInUse(
   tone_mode: string | null,
@@ -72,8 +80,8 @@ export function toneFieldsInUse(
 ): { ctcss_uplink: boolean; ctcss_downlink: boolean; dcs_code: boolean; dcs_rx_code: boolean } {
   const { tmode, txSide, rxSide } = toneSides(tone_mode, cross_mode);
   return {
-    ctcss_uplink: txSide === "Tone" && tmode !== "TSQL",
-    ctcss_downlink: rxSide === "Tone" || tmode === "TSQL",
+    ctcss_uplink: txSide === "Tone",
+    ctcss_downlink: rxSide === "Tone",
     dcs_code: txSide === "DTCS",
     dcs_rx_code: rxSide === "DTCS" && tmode === "Cross",
   };
@@ -99,9 +107,11 @@ export function clearUnusedToneFields<
   },
 >(input: T): T {
   const use = toneFieldsInUse(input.tone_mode, input.cross_mode);
+  // TSQL's one tone lives in the downlink field; store it on both sides (#190).
+  const uplink = input.tone_mode === "TSQL" ? input.ctcss_downlink : input.ctcss_uplink;
   return {
     ...input,
-    ctcss_uplink: use.ctcss_uplink ? input.ctcss_uplink : null,
+    ctcss_uplink: use.ctcss_uplink ? uplink : null,
     ctcss_downlink: use.ctcss_downlink ? input.ctcss_downlink : null,
     dcs_code: use.dcs_code ? input.dcs_code : null,
     dcs_rx_code: use.dcs_rx_code ? input.dcs_rx_code : null,
