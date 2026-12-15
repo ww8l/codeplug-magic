@@ -505,21 +505,54 @@ pub(crate) fn spi_write(l: &mut dyn Link, addr: u32, data: &[u8]) -> Result<(), 
 }
 
 /// Whether the radio on the bus runs md380tools' patched firmware, from its
-/// USB strings alone ("Patched MD380" / "Travis Goodspeed KK4VCZ") — before
-/// anything is sent to block 1, which stock firmware does not implement.
+/// USB strings alone — before anything is sent to block 1, which stock
+/// firmware does not implement.
+///
+/// ⚠ Asking for the manufacturer string is also what makes the commands work.
+/// md380tools answers it with `getmfgstr` (`applet/src/usb.c`), which installs
+/// the block-1 handler (`hookusb`) each time it is called. macOS asks when the
+/// radio is plugged in; Windows need not, so this has to ask (#147).
+///
+/// The request goes through the USB hub the radio hangs off, which answers
+/// whichever driver owns the radio, TYT's STTub30 included. The product string
+/// nusb has on Windows is Windows' own copy, so there it does not count.
 pub(crate) fn patched_firmware() -> Result<bool, String> {
-    #[cfg(windows)]
-    if super::stt::present() {
-        // TYT's driver does not hand us the USB strings without opening the
-        // device, so the firmware cannot be confirmed — and an unconfirmed
-        // radio gets nothing on block 1.
-        return Err("Writing the user database needs the radio's USB name, which TYT's Windows \
-                    driver does not expose. Use the app on macOS or Linux for this step."
-            .into());
-    }
     let info = find_usb()?;
-    Ok(info.product_string().is_some_and(|p| p.trim() == "Patched MD380")
-        || info.manufacturer_string().is_some_and(|m| m.trim() == "Travis Goodspeed KK4VCZ"))
+    let manufacturer = match info.get_manufacturer_string().wait() {
+        Ok(m) => m,
+        Err(e) if cfg!(windows) => {
+            return Err(format!(
+                "Could not ask the MD-380 for its USB name, which says whether it runs \
+                 md380tools' firmware. No programming command was sent to it. ({e})"
+            ))
+        }
+        // macOS and Linux hold the strings already; the product is enough.
+        Err(_) => None,
+    };
+    Ok(is_patched(manufacturer.as_deref(), info.product_string(), cfg!(windows)))
+}
+
+/// The patched-firmware decision on its own. `product_is_a_copy`: the product
+/// string came from the OS rather than the radio (Windows), so it is not
+/// evidence of what the radio runs now. The fixed name "Travis Goodspeed
+/// KK4VCZ" is what the patch leaves where `getmfgstr` is not answering, so it
+/// does not show the commands are there either.
+fn is_patched(manufacturer: Option<&str>, product: Option<&str>, product_is_a_copy: bool) -> bool {
+    manufacturer.is_some_and(is_live_manufacturer)
+        || (!product_is_a_copy
+            && (product.is_some_and(|p| p.trim() == "Patched MD380")
+                || manufacturer.is_some_and(|m| m.trim() == "Travis Goodspeed KK4VCZ")))
+}
+
+/// `getmfgstr`'s answer: `@address : contents` of a flash word, eight hex
+/// digits each, the address moving on by 4 every time it is asked. Tim's radio
+/// said `@00000004 : ffffffff` on Windows (2026-12-15).
+fn is_live_manufacturer(m: &str) -> bool {
+    let hex8 = |s: &str| s.len() == 8 && s.bytes().all(|b| b.is_ascii_hexdigit());
+    m.trim()
+        .strip_prefix('@')
+        .and_then(|r| r.split_once(" : "))
+        .is_some_and(|(adr, val)| hex8(adr) && hex8(val))
 }
 
 /// Wait for the radio to come back on the bus after [`reboot`]. Measured s136:
@@ -740,6 +773,26 @@ mod tests {
         let e = check_descriptor(Some("AnyRoad Technology"), Some("x")).unwrap_err();
         assert!(e.contains("firmware-update mode"), "{e}");
         assert!(check_descriptor(Some("STMicroelectronics"), Some("STM32  BOOTLOADER")).is_err());
+    }
+
+    #[test]
+    fn patched_firmware_is_read_from_the_usb_strings() {
+        // Tim's radio on Windows, 2026-12-15.
+        assert!(is_patched(Some("@00000004 : ffffffff"), Some("Patched MD380"), true));
+        assert!(is_patched(Some("@00000004 : ffffffff"), None, true));
+        // macOS and Linux: either string.
+        assert!(is_patched(None, Some("Patched MD380"), false));
+        assert!(is_patched(Some("Travis Goodspeed KK4VCZ"), None, false));
+        // Stock firmware.
+        assert!(!is_patched(None, Some("Digital Radio in USB mode"), false));
+        // Windows: its copy of the product string proves nothing by itself, nor
+        // does the fixed name, which is there without the command handler.
+        assert!(!is_patched(None, Some("Patched MD380"), true));
+        assert!(!is_patched(Some("AnyRoad Technology"), Some("Patched MD380"), true));
+        assert!(!is_patched(Some("Travis Goodspeed KK4VCZ"), Some("Patched MD380"), true));
+        for m in ["@", "@00000004", "@0000004 : ffffffff", "@00000004 : fffffffg", "00000004 : ffffffff"] {
+            assert!(!is_live_manufacturer(m), "{m}");
+        }
     }
 
     #[test]

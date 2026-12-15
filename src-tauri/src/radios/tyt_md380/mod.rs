@@ -117,9 +117,8 @@ impl RadioDriver for TytMd380 {
 impl crate::radios::driver::CallsignDbWriter for TytMd380 {
     fn requirement(&self) -> Option<&'static str> {
         Some(
-            "Needs md380tools' patched firmware on the radio, and macOS or Linux — on \
-             TYT's own firmware, choose Channel set and fill the spare contacts with DMR \
-             users instead.",
+            "Needs md380tools' patched firmware on the radio — on TYT's own firmware, \
+             choose Channel set and fill the spare contacts with DMR users instead.",
         )
     }
 
