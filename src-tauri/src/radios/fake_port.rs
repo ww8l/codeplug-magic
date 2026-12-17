@@ -34,6 +34,9 @@ pub(crate) trait FakeRadio: Send {
     /// more". Implementations should panic on a byte they cannot classify —
     /// a framing desync is a bug in the code under test, not a quiet no-op.
     fn step(&mut self, req: &[u8], out: &mut Vec<u8>) -> usize;
+
+    /// The host changed its port speed. Only a radio with more than one cares.
+    fn host_baud(&mut self, _baud: u32) {}
 }
 
 /// The transport half: buffers, framing, and the `SerialPort` surface.
@@ -44,6 +47,7 @@ pub(crate) struct FakePort<R: FakeRadio> {
     /// Bytes the radio has replied that the host has not read yet.
     inbox: VecDeque<u8>,
     timeout: Duration,
+    baud: u32,
 }
 
 impl<R: FakeRadio> FakePort<R> {
@@ -53,6 +57,7 @@ impl<R: FakeRadio> FakePort<R> {
             pending: Vec::new(),
             inbox: VecDeque::new(),
             timeout: Duration::from_millis(1),
+            baud: 115_200,
         }
     }
 
@@ -107,7 +112,7 @@ impl<R: FakeRadio> SerialPort for FakePort<R> {
         Some("fake".into())
     }
     fn baud_rate(&self) -> SpResult<u32> {
-        Ok(115_200)
+        Ok(self.baud)
     }
     fn data_bits(&self) -> SpResult<DataBits> {
         Ok(DataBits::Eight)
@@ -124,7 +129,9 @@ impl<R: FakeRadio> SerialPort for FakePort<R> {
     fn timeout(&self) -> Duration {
         self.timeout
     }
-    fn set_baud_rate(&mut self, _: u32) -> SpResult<()> {
+    fn set_baud_rate(&mut self, baud: u32) -> SpResult<()> {
+        self.baud = baud;
+        self.radio.host_baud(baud);
         Ok(())
     }
     fn set_data_bits(&mut self, _: DataBits) -> SpResult<()> {

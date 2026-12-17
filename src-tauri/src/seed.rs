@@ -214,6 +214,11 @@ pub const BT9000_SETTINGS_SCHEMA: &str =
 /// undetermined meanings, so they are deliberately absent rather than guessed.
 pub const TMD710_SETTINGS_SCHEMA: &str = include_str!("tmd710_settings_schema.json");
 
+/// The TM-D710G's and TM-V71's profile settings (#168, Experimental), GENERATED
+/// with their Rust tables by `scripts/kenwood_tmd710_family/gen_settings.py`.
+pub const TMD710G_SETTINGS_SCHEMA: &str = include_str!("tmd710g_settings_schema.json");
+pub const TMV71_SETTINGS_SCHEMA: &str = include_str!("tmv71_settings_schema.json");
+
 /// GENERATED with the Rust field table (`radios/icom_id5100/id5100_settings_table.rs`)
 /// by `scratchpad/id5100/vm/gen_table.py`, from CS-5100 measurements: every
 /// address moved by one control at a time, every option cycled and its label
@@ -2876,6 +2881,86 @@ fn models() -> Vec<ModelSeed> {
             export_format: "chirp_csv",
             connection_type: "Serial cable (COM port, rear of the operation panel)",
             non_channel_settings_schema: TMD710_SETTINGS_SCHEMA,
+        },
+        // --------------------------------------------------------
+        // 8a. Kenwood TM-D710G and TM-V71 — EXPERIMENTAL (#168), the
+        //    TM-D710's siblings over the same live commands. Nobody
+        //    here owns either. tx_bands is the K type's allocation.
+        //    rx_bands is the TM-D710's measured span: both manuals add
+        //    800-1300 MHz on band B, which the `ME` command cannot
+        //    select, so a memory there would be refused. The V71 has
+        //    no APRS and keeps six uppercase characters of a name.
+        //    See docs/radios/kenwood-tmd710g-tmv71.md.
+        // --------------------------------------------------------
+        ModelSeed {
+            manufacturer: "Kenwood",
+            model: "TM-D710G",
+            driver_key: Some("kenwood_tmd710g"),
+            programming_ui: Some("generic"),
+            display_name: "Kenwood TM-D710G",
+            analog_capable: true,
+            dmr_capable: false,
+            dstar_capable: false,
+            ysf_capable: false,
+            nxdn_capable: false,
+            p25_capable: false,
+            m17_capable: false,
+            aprs_capable: true,
+            covers_hf: false,
+            covers_vhf: true,
+            covers_uhf: true,
+            covers_220: true,
+            covers_900: false,
+            freq_min: 144.0,
+            freq_max: 450.0,
+            tx_bands: Some("[[144.0,148.0],[430.0,450.0]]"),
+            rx_bands: Some("[[118.0,523.995]]"),
+            memory_channels: 1000,
+            zones_supported: false,
+            max_zones: None,
+            channels_per_zone: None,
+            scan_lists_supported: false,
+            max_scan_lists: None,
+            banks_supported: false,
+            max_name_length: 8,
+            export_format: "chirp_csv",
+            connection_type: "Serial cable (PC port, rear of the TX/RX unit)",
+            non_channel_settings_schema: TMD710G_SETTINGS_SCHEMA,
+        },
+        ModelSeed {
+            manufacturer: "Kenwood",
+            model: "TM-V71",
+            driver_key: Some("kenwood_tmv71"),
+            programming_ui: Some("generic"),
+            display_name: "Kenwood TM-V71",
+            analog_capable: true,
+            dmr_capable: false,
+            dstar_capable: false,
+            ysf_capable: false,
+            nxdn_capable: false,
+            p25_capable: false,
+            m17_capable: false,
+            aprs_capable: false,
+            covers_hf: false,
+            covers_vhf: true,
+            covers_uhf: true,
+            covers_220: true,
+            covers_900: false,
+            freq_min: 144.0,
+            freq_max: 450.0,
+            tx_bands: Some("[[144.0,148.0],[430.0,450.0]]"),
+            rx_bands: Some("[[118.0,523.995]]"),
+            memory_channels: 1000,
+            zones_supported: false,
+            max_zones: None,
+            channels_per_zone: None,
+            scan_lists_supported: false,
+            max_scan_lists: None,
+            banks_supported: false,
+            max_name_length: 6,
+            export_format: "chirp_csv",
+            connection_type: "Serial cable (PC port, rear of the radio)",
+            non_channel_settings_schema: TMV71_SETTINGS_SCHEMA,
         },
         // --------------------------------------------------------
         // 9. Icom ID-5100 — D-STAR + analog FM dual-band MOBILE, 1000

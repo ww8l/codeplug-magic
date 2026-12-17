@@ -108,12 +108,13 @@
 //! a single-change diff on the radio in session 120.
 
 use serde_json::{json, Map, Value};
+use serialport::SerialPort;
 use std::path::Path;
 
 use super::image_settings as imgset;
 use super::image::ProgramMode;
 use super::memory::Menu;
-use super::{ask_settling, open_port, write_menu};
+use super::{ask_settling, connect, find_radio, write_menu};
 use crate::radios::driver::{SettingsCapture, SettingsReader, SettingsWriteReport, SettingsWriter};
 
 /// One menu parameter, as the generated table states it.
@@ -146,20 +147,25 @@ pub(crate) enum TK {
     Bool,
     Enum { labels: &'static [(u8, &'static str)] },
     Uint { min: u8, max: u8 },
+    /// A choice whose `MU` text is two-digit **hex**: the PF keys, p29-p34.
+    Hex { labels: &'static [(u8, &'static str)] },
 }
 
 include!("tmd710_settings_table.rs");
+include!("tmd710g_settings_table.rs");
+include!("tmv71_settings_table.rs");
 
 /// Decode a menu line into the profile form's shape.
-fn decode(menu: &Menu) -> Value {
+fn decode(menu: &Menu, fields: &[TF]) -> Value {
     let mut out = Map::new();
-    for f in TMD710_SETTINGS_FIELDS {
+    for f in fields {
         let Ok(text) = menu.field(f.mu + 1) else { continue };
-        let Ok(v) = text.parse::<u8>() else { continue };
+        let radix = if matches!(f.kind, TK::Hex { .. }) { 16 } else { 10 };
+        let Ok(v) = u8::from_str_radix(text, radix) else { continue };
         let value = match &f.kind {
             TK::Bool => json!(v != 0),
             TK::Uint { .. } => json!(v),
-            TK::Enum { labels } => match labels.iter().find(|(raw, _)| *raw == v) {
+            TK::Enum { labels } | TK::Hex { labels } => match labels.iter().find(|(raw, _)| *raw == v) {
                 Some((_, label)) => json!(label),
                 // Reported as the number rather than dropped or clamped: an
                 // honest "your radio holds something this table cannot name",
@@ -188,7 +194,7 @@ fn encode_one(f: &TF, v: &Value) -> Result<u8, String> {
             }
             n as u8
         }
-        TK::Enum { labels } => match v {
+        TK::Enum { labels } | TK::Hex { labels } => match v {
             // ⚠ A raw NUMBER is valid, and refusing it bricks the driver.
             // `decode` hands back the number for a stored value this table
             // cannot label; that number is saved into the profile, and if only
@@ -222,16 +228,22 @@ fn encode_one(f: &TF, v: &Value) -> Result<u8, String> {
 /// table deliberately does not expose — has to go back exactly as it came.
 /// Building the line from scratch would silently rewrite the operator's PF key
 /// assignments every time they changed the beep volume.
-fn patch(base: &Menu, settings: &Value) -> Result<(Menu, usize), String> {
+fn patch(base: &Menu, settings: &Value, fields: &[TF]) -> Result<(Menu, usize), String> {
+    let held = decode(base, fields);
     let mut out = base.clone();
     let mut written = 0usize;
-    for f in TMD710_SETTINGS_FIELDS {
+    for f in fields {
         let Some(v) = settings.get(f.key) else { continue };
-        if v.is_null() {
+        // What the radio already holds goes back untouched, even when this table
+        // would refuse it as an edit. The image half does the same.
+        if v.is_null() || held.get(f.key) == Some(v) {
             continue;
         }
         let encoded = encode_one(f, v)?;
-        let text = encoded.to_string();
+        let text = match f.kind {
+            TK::Hex { .. } => format!("{encoded:02X}"),
+            _ => encoded.to_string(),
+        };
         if base.field(f.mu + 1)? != format!("{text:0>width$}", width = base.field(f.mu + 1)?.len())
         {
             written += 1;
@@ -249,22 +261,28 @@ impl SettingsReader for super::KenwoodTmD710 {
     /// this driver already shipped once, so a radio that will not enter program
     /// mode is an error naming what to do about it.
     fn read_settings(&self, port: &str, _schema_json: &str) -> Result<SettingsCapture, String> {
-        let mut p = open_port(port)?;
-        // ⚠ Identity first even on the READ. The read is harmless, but it feeds a
-        // profile that `write_settings` later pushes back, so a menu line decoded
-        // from the wrong Kenwood becomes 42 wrong values on the next write.
-        super::confirm_model(&mut *p)?;
+        // ⚠ Identity first even on the READ, inside `connect`. The read is
+        // harmless, but it feeds a profile that `write_settings` later pushes
+        // back, so a menu line decoded from the wrong Kenwood becomes 42 wrong
+        // values on the next write.
+        self.read_settings_over(&mut *connect(port, self.0)?)
+    }
+}
+
+impl super::KenwoodTmD710 {
+    /// [`SettingsReader::read_settings`] once the radio is known.
+    pub(super) fn read_settings_over(&self, p: &mut dyn SerialPort) -> Result<SettingsCapture, String> {
         let line = ask_settling(&mut *p, "MU")?;
         let menu = Menu::parse(&line)?;
 
-        let mut pm = ProgramMode::enter(&mut *p)?;
-        let wins = imgset::read_all(&mut pm)?;
+        let mut pm = ProgramMode::enter_as(&mut *p, self.0.wire)?;
+        let wins = imgset::read_all(&mut pm, self.0.windows)?;
         pm.leave()?;
 
-        let Value::Object(mut settings) = decode(&menu) else {
+        let Value::Object(mut settings) = decode(&menu, self.0.menu_fields) else {
             unreachable!("decode returns an object")
         };
-        imgset::decode(&wins, &mut settings);
+        imgset::decode(&wins, &mut settings, self.0.image_fields);
 
         Ok(SettingsCapture {
             settings: Value::Object(settings),
@@ -315,18 +333,25 @@ impl SettingsWriter for super::KenwoodTmD710 {
         _schema_json: &str,
         backup_dir: &Path,
     ) -> Result<SettingsWriteReport, String> {
-        let mut p = open_port(port)?;
-        // ⚠⚠ Identity first. This path writes 42 menu parameters AND raw bytes into
-        // the image at `0x8100`/`0x0200`, and it had no model check of any kind —
-        // the only accidental guard was `Menu::parse` counting 42 fields, which
-        // says nothing about the image half. It is also the path that reaches the
-        // APRS block, so it is the one that most needed the check.
-        super::confirm_model(&mut *p)?;
+        // ⚠⚠ Identity first, inside `connect`. This path writes 42 menu
+        // parameters AND raw bytes into the image, which checks nothing itself.
+        self.write_settings_over(&mut *connect(port, self.0)?, settings, backup_dir)
+    }
+}
+
+impl super::KenwoodTmD710 {
+    /// [`SettingsWriter::write_settings`] once the radio is known.
+    pub(super) fn write_settings_over(
+        &self,
+        p: &mut dyn SerialPort,
+        settings: &Value,
+        backup_dir: &Path,
+    ) -> Result<SettingsWriteReport, String> {
         let before = ask_settling(&mut *p, "MU")?;
         let base = Menu::parse(&before)?;
 
-        let mut pm = ProgramMode::enter(&mut *p)?;
-        let img_before = imgset::read_all(&mut pm)?;
+        let mut pm = ProgramMode::enter_as(&mut *p, self.0.wire)?;
+        let img_before = imgset::read_all(&mut pm, self.0.windows)?;
         pm.leave()?;
 
         // ⚠ The backup is written before a single byte is sent, and it holds
@@ -334,30 +359,37 @@ impl SettingsWriter for super::KenwoodTmD710 {
         // line and the APRS block, so a backup of one half is not a backup.
         std::fs::create_dir_all(backup_dir).map_err(|e| e.to_string())?;
         let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
-        let backup_path = backup_dir.join(format!("kenwood_tmd710-menu-{stamp}.txt"));
+        let backup_path = backup_dir.join(format!("{}-menu-{stamp}.txt", self.0.key));
         std::fs::write(&backup_path, backup_text(&before, &img_before)).map_err(|e| e.to_string())?;
 
-        let (wanted, mut fields_written) = patch(&base, settings)?;
+        let (wanted, mut fields_written) = patch(&base, settings, self.0.menu_fields)?;
 
         // ⚠ Both halves are encoded BEFORE either is written. A profile whose
         // APRS half is unencodable must not leave the radio with its menus
         // already changed — this is the cheap half of atomicity, and the only
         // half a two-transport radio can have.
-        let (img_wanted, img_changed) = imgset::patch(&img_before, settings)?;
+        let (img_wanted, img_changed) = imgset::patch(&img_before, settings, self.0.image_fields)?;
 
+        // Program mode may have changed the port's speed and back. Finding the
+        // radio again before the write means a wrong guess about that costs a
+        // refusal here and not a half-sent menu line.
+        if self.0.bauds.len() > 1 {
+            find_radio(&mut *p, self.0)?;
+        }
         let failed = write_menu(&mut *p, &wanted)?;
 
-        let (windows_written, img_verified) = if img_changed == 0 {
-            (Vec::new(), true)
+        let (windows_written, img_bad) = if img_changed == 0 {
+            (Vec::new(), Vec::new())
         } else {
-            let mut pm = ProgramMode::enter(&mut *p)?;
+            let mut pm = ProgramMode::enter_as(&mut *p, self.0.wire)?;
             let r = imgset::write_narrow(&mut pm, &img_before, &img_wanted);
             pm.leave()?;
             r?
         };
         // ⚠ Counted only once the read-back agrees. Adding this before the write
         // let a report say "27 fields written" while `verified` was `false` and the
-        // note told the operator to treat the 600-series settings as NOT written.
+        // note told the operator to treat the image settings as NOT written.
+        let img_verified = img_bad.is_empty();
         if img_verified {
             fields_written += img_changed;
         }
@@ -375,12 +407,28 @@ impl SettingsWriter for super::KenwoodTmD710 {
             ));
         }
         if !img_verified {
-            notes.push(
-                "an image window read back different from what was written. On this protocol \
-                 the radio answers 0x06 whether or not it kept a write, so the read-back is \
-                 the only evidence — treat the 600-series settings as NOT written."
-                    .to_string(),
-            );
+            // Named from the bytes that differ. The image holds APRS on one model
+            // and DTMF memories on another, so no menu range describes it.
+            let mut names: Vec<String> = Vec::new();
+            for (w, off) in &img_bad {
+                for f in imgset::owners(self.0.image_fields, *w, *off) {
+                    let name = f.display();
+                    if settings.get(f.key).is_some() && !names.contains(&name) {
+                        names.push(name);
+                    }
+                }
+            }
+            let more = names.len().saturating_sub(8);
+            names.truncate(8);
+            let which = match (names.is_empty(), more) {
+                (true, _) => "some settings".to_string(),
+                (_, 0) => names.join(", "),
+                _ => format!("{} and {more} more", names.join(", ")),
+            };
+            notes.push(format!(
+                "the radio did not keep every change: {which} read back different from what was \
+                 sent. Read the settings from the radio again before relying on any of them."
+            ));
         }
 
         Ok(SettingsWriteReport {
@@ -429,7 +477,7 @@ mod tests {
                 .unwrap_or_else(|| panic!("p{p} is not in the measured set"));
             let emitted = match &f.kind {
                 TK::Bool => 2,
-                TK::Enum { labels } => labels.len(),
+                TK::Enum { labels } | TK::Hex { labels } => labels.len(),
                 TK::Uint { min, max } => (max - min) as usize + 1,
             };
             assert_eq!(
@@ -491,7 +539,7 @@ mod tests {
                     assert_eq!(entry["min"], serde_json::json!(min), "{}", f.key);
                     assert_eq!(entry["max"], serde_json::json!(max), "{}", f.key);
                 }
-                TK::Enum { labels } => {
+                TK::Enum { labels } | TK::Hex { labels } => {
                     assert_eq!(entry["type"], "select", "{}", f.key);
                     let opts: Vec<&str> = entry["options"]
                         .as_array()
@@ -555,7 +603,7 @@ mod tests {
     #[test]
     fn the_real_menu_line_decodes() {
         let menu = Menu::parse(REAL_MU).unwrap();
-        let v = decode(&menu);
+        let v = decode(&menu, TMD710_SETTINGS_FIELDS);
         assert_eq!(v["key-beep"], json!(false), "p1 was 0 and KEY BEEP was off");
         assert_eq!(v["display-brightness"], json!("Level 8"), "p26 was 8");
         // p2 = 4 and the display is stored + 1 — the off-by-one the sweep found.
@@ -568,7 +616,7 @@ mod tests {
     #[test]
     fn patching_leaves_every_unexposed_parameter_exactly_as_found() {
         let base = Menu::parse(REAL_MU).unwrap();
-        let (patched, written) = patch(&base, &json!({ "key-beep": true })).unwrap();
+        let (patched, written) = patch(&base, &json!({ "key-beep": true }), TMD710_SETTINGS_FIELDS).unwrap();
         assert_eq!(written, 1);
         for p in [25, 29, 30, 31, 32, 33, 34] {
             assert_eq!(
@@ -588,7 +636,7 @@ mod tests {
     fn a_patched_value_keeps_the_radios_own_width() {
         let base = Menu::parse(REAL_MU).unwrap();
         assert_eq!(base.field(9).unwrap(), "10");
-        let (patched, _) = patch(&base, &json!({ "playback-repeat-interval": 0 })).unwrap();
+        let (patched, _) = patch(&base, &json!({ "playback-repeat-interval": 0 }), TMD710_SETTINGS_FIELDS).unwrap();
         assert_eq!(patched.field(9).unwrap(), "00");
         assert_eq!(Menu::parse(&patched.to_line()).unwrap().to_line(), patched.to_line());
     }

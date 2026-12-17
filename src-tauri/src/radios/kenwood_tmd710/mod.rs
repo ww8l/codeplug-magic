@@ -1,4 +1,6 @@
-//! Kenwood TM-D710A — live-mode command driver (issue #113).
+//! Kenwood TM-D710A — live-mode command driver (issue #113), and the code the
+//! Experimental TM-D710G and TM-V71 share with it (#168; see [`Variant`]).
+//! Everything below headed "measured" was measured on the TM-D710A only.
 //!
 //! **This is the fourth programming modality in the app.** The others clone a
 //! whole image (UV-5R, TD-H3), write binary records at flash addresses
@@ -54,7 +56,7 @@
 //!   one port session**: `MU` for 42 menu parameters, and the image behind
 //!   `0M PROGRAM` for the 6xx APRS group, which `MU` cannot reach at all.
 //!
-//! ⚠⚠ Every one of these opens the radio and so must call [`confirm_model`] —
+//! ⚠⚠ Every one of these opens the radio and so must go through [`connect`] —
 //! `every_path_that_opens_the_radio_confirms_the_model` asserts it. The G is
 //! refused, and it was accepted here by a `contains("TM-D710")` for four
 //! sessions while `identify` refused it by name.
@@ -94,15 +96,15 @@ const ERROR_REPLY: &str = "?";
 /// fails while the operator is still looking at the screen.
 const REPLY_TIMEOUT: Duration = Duration::from_millis(1500);
 
-pub(crate) fn open_port(port: &str) -> Result<Box<dyn SerialPort>, String> {
-    serialport::new(port, BAUD)
+pub(crate) fn open_port(port: &str, baud: u32) -> Result<Box<dyn SerialPort>, String> {
+    serialport::new(port, baud)
         .data_bits(serialport::DataBits::Eight)
         .parity(serialport::Parity::None)
         .stop_bits(serialport::StopBits::One)
         .flow_control(serialport::FlowControl::None)
         .timeout(Duration::from_millis(700))
         .open()
-        .map_err(|e| format!("could not open {port} at {BAUD} baud: {e}"))
+        .map_err(|e| format!("could not open {port} at {baud} baud: {e}"))
 }
 
 /// Send one command and return the radio's reply, without its terminator.
@@ -126,9 +128,8 @@ pub(crate) fn ask(p: &mut dyn SerialPort, cmd: &str) -> Result<String, String> {
                 let text = String::from_utf8_lossy(&reply).into_owned();
                 return if text == ERROR_REPLY {
                     Err(format!(
-                        "the radio did not understand {cmd:?}. On a TM-D710 that usually means \
-                         the command is not one this model has, or the previous command left the \
-                         port mid-line."
+                        "the radio did not understand {cmd:?}. That usually means the command is \
+                         not one this model has, or the previous command left the port mid-line."
                     ))
                 } else {
                     Ok(text)
@@ -140,8 +141,8 @@ pub(crate) fn ask(p: &mut dyn SerialPort, cmd: &str) -> Result<String, String> {
         }
     }
     Err(format!(
-        "no reply to {cmd:?} within {} ms. Check the cable is in the COM port on the rear of the \
-         operation panel — not the DATA jack — and that Menu 528 (COM PORT SPEED) is {BAUD}.",
+        "no reply to {cmd:?} within {} ms. Check the cable, and that the radio is on and not \
+         showing PROG MCP.",
         REPLY_TIMEOUT.as_millis()
     ))
 }
@@ -163,37 +164,66 @@ pub(crate) fn ask_settling(p: &mut dyn SerialPort, cmd: &str) -> Result<String, 
 ///
 /// ⚠⚠ **Shared by every entry point that opens this radio**, because a guard on
 /// one exit is not a guard. `identify` refused the TM-D710**G** from the day it
-/// was written — the G has a menu set nobody has measured — while `program`
+/// was written — the G has another menu set and another image — while `program`
 /// checked `id.contains("TM-D710")`, which `"TM-D710G"` satisfies, and the two
-/// settings paths checked nothing at all. So the one radio this driver explicitly
-/// refuses to identify could still be sent 1000 `ME` lines and a settings write.
-/// See `gate-only-covers-owned-exits`: grep the call sites, not the affordances.
-pub(crate) fn check_model(reply: &str) -> Result<String, String> {
+/// settings paths checked nothing at all. See `gate-only-covers-owned-exits`:
+/// grep the call sites, not the affordances.
+pub(crate) fn check_model(reply: &str, v: &Variant) -> Result<String, String> {
     let model = reply
         .strip_prefix("ID ")
         .ok_or_else(|| format!("unexpected answer to ID: {reply:?}. Nothing was written."))?
         .trim()
         .to_string();
-    if model == "TM-D710G" {
-        return Err(
-            "this is a TM-D710G. Only the TM-D710 (non-G) has been measured — the G has a              different menu set, and programming it from this driver would write settings              nobody has checked against it (issue #113). Nothing was written."
-                .into(),
-        );
-    }
-    // ⚠ Exact, not `contains`. `TM-D710` covers the D710A and D710E, which answer
+    // ⚠ Exact, not `contains`. Each name covers the A and the E, which answer
     // identically; anything else is refused by name.
-    if model != "TM-D710" {
+    if model != v.model {
+        let hint = match VARIANTS.iter().find(|o| o.model == model) {
+            Some(o) => format!(" Choose the {} as the radio model instead.", o.display_name),
+            None => String::new(),
+        };
         return Err(format!(
-            "expected a TM-D710 on this port, but it says {model:?}. Nothing was written."
+            "expected a {} on this port, but it says {model:?}.{hint} Nothing was written.",
+            v.model
         ));
     }
     Ok(model)
 }
 
-/// Ask the radio what it is and refuse anything this driver was not measured on.
-pub(crate) fn confirm_model(p: &mut dyn SerialPort) -> Result<String, String> {
-    let reply = ask_settling(p, "ID")?;
-    check_model(&reply)
+/// Open the port, find the radio's speed, and refuse any other model.
+///
+/// The TM-D710 has one speed in its list and so opens exactly as it always did.
+/// The other two ship at 9600 and let the operator pick (V71 menu 519, G menu
+/// 920), so the speeds are tried in turn with `ID`, which changes nothing.
+/// CHIRP finds the speed the same way.
+pub(crate) fn connect(port: &str, v: &Variant) -> Result<Box<dyn SerialPort>, String> {
+    let mut p = open_port(port, v.bauds[0])?;
+    find_radio(&mut *p, v)?;
+    Ok(p)
+}
+
+/// The half of [`connect`] that talks, over any port. Returns the `ID` reply.
+pub(crate) fn find_radio(p: &mut dyn SerialPort, v: &Variant) -> Result<String, String> {
+    let mut last = String::new();
+    // The speed the port is at goes first: on a second call it is the right one.
+    let now = p.baud_rate().unwrap_or(v.bauds[0]);
+    let mut bauds = v.bauds.to_vec();
+    bauds.sort_by_key(|b| *b != now);
+    for baud in bauds {
+        if v.bauds.len() > 1 {
+            p.set_baud_rate(baud).map_err(|e| format!("could not set {baud} baud: {e}"))?;
+        }
+        match ask_settling(p, "ID") {
+            // At the wrong speed a reply can arrive as noise. Only an `ID ` line
+            // is an answer; what it names is then final, right or wrong.
+            Ok(reply) if reply.starts_with("ID ") => {
+                check_model(&reply, v)?;
+                return Ok(reply);
+            }
+            Ok(reply) => last = format!("unexpected answer to ID: {reply:?}."),
+            Err(e) => last = e,
+        }
+    }
+    Err(format!("{last} {}", v.port_help))
 }
 
 /// Write one memory, then **prove it landed** by reading the slot back and
@@ -266,9 +296,59 @@ pub(crate) fn write_menu(
     Ok(menu.diff(&after))
 }
 
-pub(crate) struct KenwoodTmD710;
+/// What differs between the radios this module drives.
+///
+/// The TM-D710 is the measured one. The TM-V71 and the TM-D710G (#168) speak
+/// the same `ME`/`MN`/`MU` commands — LA3QMA's command reference, Hamlib's
+/// `tmd710.c`, CHIRP's `kenwood_live.py` and AG7GN's controller all use one
+/// format for the three — and have never been on a cable here.
+pub(crate) struct Variant {
+    pub key: &'static str,
+    pub display_name: &'static str,
+    /// Both the seed row's `model` and what the radio answers to `ID`.
+    pub model: &'static str,
+    /// Characters `MN` keeps.
+    pub name_len: usize,
+    /// The V71's display has no lowercase, and its names must be sent in capitals.
+    pub uppercase_names: bool,
+    /// Speeds to try, in order.
+    pub bauds: &'static [u32],
+    /// Appended when nothing answers: which socket, which menu.
+    pub port_help: &'static str,
+    /// The `MU` table, with this radio's own menu numbers.
+    pub menu_fields: &'static [settings::TF],
+    /// The image table behind `0M PROGRAM`.
+    pub image_fields: &'static [image_settings::AF],
+    /// The image regions that table is in.
+    pub windows: &'static [image_settings::W],
+    /// How program mode frames a request on this radio.
+    pub wire: image::Wire,
+    pub hardware_verified: bool,
+}
 
-pub(crate) static DRIVER: KenwoodTmD710 = KenwoodTmD710;
+pub(crate) struct KenwoodTmD710(pub(crate) &'static Variant);
+
+pub(crate) static TMD710: Variant = Variant {
+    key: "kenwood_tmd710",
+    display_name: "Kenwood TM-D710",
+    model: "TM-D710",
+    name_len: memory::MAX_NAME,
+    uppercase_names: false,
+    bauds: &[BAUD],
+    port_help: "The cable goes in the COM port on the rear of the operation panel, not the DATA \
+                jack, and Menu 528 (COM PORT SPEED) must be 57600.",
+    menu_fields: settings::TMD710_SETTINGS_FIELDS,
+    image_fields: image_settings::TMD710_IMAGE_FIELDS,
+    windows: &[image_settings::W::Config, image_settings::W::Aprs],
+    wire: image::Wire::Word,
+    hardware_verified: true,
+};
+
+/// Every radio this module drives, so a wrong model can be named.
+static VARIANTS: [&Variant; 3] =
+    [&TMD710, &super::kenwood_tmd710g::VARIANT, &super::kenwood_tmv71::VARIANT];
+
+pub(crate) static DRIVER: KenwoodTmD710 = KenwoodTmD710(&TMD710);
 
 impl RadioDriver for KenwoodTmD710 {
     /// `encode.rs` writes AM as mode "2".
@@ -277,19 +357,19 @@ impl RadioDriver for KenwoodTmD710 {
     }
 
     fn key(&self) -> &'static str {
-        "kenwood_tmd710"
+        self.0.key
     }
 
     fn display_name(&self) -> &'static str {
-        "Kenwood TM-D710"
+        self.0.display_name
     }
 
     fn hardware_verified(&self) -> bool {
-        true
+        self.0.hardware_verified
     }
 
     fn baud(&self) -> u32 {
-        BAUD
+        self.0.bauds[0]
     }
 
     // Both halves, for the same reason the TH-D72 claims both: `MU` reads and
@@ -315,14 +395,12 @@ impl RadioDriver for KenwoodTmD710 {
     /// Ask the radio what it is. Reads no memory and changes nothing, so it is
     /// the safe first thing an operator can try with a new cable.
     ///
-    /// The reply is matched loosely — `TM-D710` covers the D710A and D710E,
-    /// which answer identically. The **G** is a different radio with a menu set
-    /// this driver has not measured, so it is named and refused rather than
-    /// quietly accepted.
+    /// The reply must be this variant's own name: the three radios answer `ID`
+    /// differently, and each has its own menus.
     fn identify(&self, port: &str) -> Result<RadioIdentity, String> {
-        let mut p = open_port(port)?;
-        let reply = ask_settling(&mut *p, "ID")?;
-        let model = check_model(&reply)?;
+        let mut p = open_port(port, self.0.bauds[0])?;
+        let reply = find_radio(&mut *p, self.0)?;
+        let model = self.0.model.to_string();
 
         Ok(RadioIdentity {
             matched: model.clone(),
@@ -336,6 +414,11 @@ impl RadioDriver for KenwoodTmD710 {
         })
     }
 }
+
+#[cfg(test)]
+mod family_tests;
+#[cfg(test)]
+mod oracle;
 
 #[cfg(test)]
 mod tests {
@@ -463,17 +546,17 @@ mod tests {
         let reply = ask(&mut p, "ID").unwrap();
         assert_eq!(reply, "ID TM-D710G");
 
-        let err = check_model(&reply).expect_err("the G must be refused");
+        let err = check_model(&reply, &TMD710).expect_err("the G must be refused");
         assert!(err.contains("TM-D710G"), "{err}");
         assert!(err.contains("Nothing was written"), "{err}");
 
-        assert_eq!(check_model("ID TM-D710").expect("the measured radio"), "TM-D710");
+        assert_eq!(check_model("ID TM-D710", &TMD710).expect("the measured radio"), "TM-D710");
         // ⚠ A substring test is exactly how the G got through, so anything that
         // merely CONTAINS the model has to be refused too.
         for other in
             ["ID TM-D710G", "ID TM-D710GE", "ID TM-V71", "ID TM-D700", "ID ", "TM-D710", ""]
         {
-            assert!(check_model(other).is_err(), "{other:?} was accepted");
+            assert!(check_model(other, &TMD710).is_err(), "{other:?} was accepted");
         }
     }
 
@@ -483,8 +566,8 @@ mod tests {
     /// four places — `identify` refused the G while `program` and both settings
     /// paths did not. A per-path assertion could not have caught that, because the
     /// paths that were wrong were the ones nobody had written a test for. So this
-    /// asserts the *shape*: one `confirm_model` for every `open_port`, and no
-    /// hand-rolled substring test anywhere.
+    /// asserts the *shape*: the port is only ever opened through [`connect`], and
+    /// there is no hand-rolled substring test anywhere.
     #[test]
     fn every_path_that_opens_the_radio_confirms_the_model() {
         for (name, src) in
@@ -495,12 +578,11 @@ mod tests {
                     .filter(|l| l.split("//").next().unwrap_or("").contains(needle))
                     .count()
             };
-            let opens = count("open_port(");
-            let confirms = count("confirm_model(");
-            assert!(opens > 0, "{name} no longer opens a port — update this guard");
+            assert!(count("connect(") > 0, "{name} no longer opens a port — update this guard");
             assert_eq!(
-                opens, confirms,
-                "{name} opens {opens} port(s) but confirms the model {confirms} time(s)"
+                count("open_port("),
+                0,
+                "{name} opens a port without `connect`, which is what checks the model"
             );
             for line in src.lines() {
                 let code = line.split("//").next().unwrap_or("");

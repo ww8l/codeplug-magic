@@ -32,9 +32,10 @@
 use std::path::Path;
 
 use super::encode::{encode_channel, encode_name};
-use super::memory::{Memory, MemoryName, EMPTY_REPLY, MAX_NAME};
-use super::{ask, open_port, write_memory, write_name};
-use crate::commands::export::{exclusion_reason, expanded_names};
+use super::memory::{Memory, MemoryName, EMPTY_REPLY};
+use super::{ask, connect, write_memory, write_name, Variant};
+use crate::commands::export::{exclusion_reason, expanded_names, ExpandedChannel};
+use crate::models::Channel;
 use crate::radios::driver::{
     CodeplugPayload, CodeplugPreview, CodeplugProgrammer, ProgramReport, SkippedChannel,
 };
@@ -44,9 +45,9 @@ use crate::radios::driver::{
 pub(crate) struct Plan {
     radio: String,
     /// Memory and name per slot, packed contiguously from slot 0.
-    memories: Vec<(Memory, MemoryName)>,
+    pub(super) memories: Vec<(Memory, MemoryName)>,
     skipped: Vec<SkippedChannel>,
-    warnings: Vec<String>,
+    pub(super) warnings: Vec<String>,
 }
 
 impl Plan {
@@ -72,12 +73,12 @@ impl Plan {
 /// other sixty-one channels, and the operator should be told which one did not
 /// go. Only structural problems — the wrong model, more channels than the radio
 /// has slots — stop the run.
-pub(crate) fn plan(payload: &CodeplugPayload) -> Result<Plan, String> {
+pub(crate) fn plan(payload: &CodeplugPayload, v: &Variant) -> Result<Plan, String> {
     let model = payload.model;
-    if model.model != "TM-D710" {
+    if model.model != v.model {
         return Err(format!(
-            "live-mode programming is only wired up for the TM-D710 (codeplug targets {})",
-            model.display_name
+            "this driver programs the {} (the codeplug targets the {})",
+            v.model, model.display_name
         ));
     }
     let max_slots = model.memory_channels.unwrap_or(1000) as usize;
@@ -90,13 +91,22 @@ pub(crate) fn plan(payload: &CodeplugPayload) -> Result<Plan, String> {
     //
     // Indexed by position in `payload.channels`, including the excluded ones, so
     // a skipped channel cannot shift the names of the ones after it.
-    let names = expanded_names(payload.channels.iter(), model);
+    //
+    // Capitals first where the radio has nothing else, or `Denver` and `DENVER`
+    // count as different here and arrive on the radio as the same name.
+    let capitals: Vec<ExpandedChannel> = if v.uppercase_names {
+        payload.channels.iter().map(in_capitals).collect()
+    } else {
+        Vec::new()
+    };
+    let named = if v.uppercase_names { &capitals[..] } else { payload.channels };
+    let names = expanded_names(named.iter(), model);
 
     let mut memories = Vec::new();
     let mut skipped = Vec::new();
-    // (what the app calls the channel, what the radio will keep) — so the
-    // truncation warning can compare them instead of guessing from a length.
-    let mut planned_names: Vec<(String, String)> = Vec::new();
+    // `expanded_names` has already cut each name to the radio's length, so the
+    // warning has to look at what the channel is called before that.
+    let mut shortened = false;
     for (ec, name) in payload.channels.iter().zip(names) {
         // Band and mode fit first — the same verdict the export preview shows,
         // so the two cannot disagree about which channels are in.
@@ -107,8 +117,9 @@ pub(crate) fn plan(payload: &CodeplugPayload) -> Result<Plan, String> {
         let slot = memories.len();
         if slot >= max_slots {
             return Err(format!(
-                "codeplug expands to more than the {max_slots} memories a TM-D710 has — trim the \
-                 channel lists"
+                "codeplug expands to more than the {max_slots} memories a {} has — trim the \
+                 channel lists",
+                v.model
             ));
         }
         // Then whether this radio can express the channel at all. The encoder
@@ -116,7 +127,7 @@ pub(crate) fn plan(payload: &CodeplugPayload) -> Result<Plan, String> {
         // the reason — a tone the radio does not have, an offset past 29.95 MHz.
         match encode_channel(slot as u16, &ec.channel) {
             Ok(m) => {
-                let mut n = encode_name(slot as u16, &ec.channel);
+                let mut n = encode_name(slot as u16, &ec.channel, v);
                 // ⚠ `name` comes from `expanded_names` (PLURAL), which appends
                 // talkgroup labels AND pulls collisions apart. The singular
                 // `expanded_name` does NOT disambiguate — a comment here used to
@@ -127,9 +138,9 @@ pub(crate) fn plan(payload: &CodeplugPayload) -> Result<Plan, String> {
                 // with no long or short name yields `""` here, which would
                 // overwrite `encode_name`'s call-sign fallback and send `MN nnn,`.
                 if !name.is_empty() {
-                    n.text = super::encode::sanitize_name(&name);
-                    planned_names.push((name.clone(), n.text.clone()));
+                    n.text = super::encode::sanitize_name(&name, v);
                 }
+                shortened |= name_is_shortened(&ec.channel, v.name_len);
                 memories.push((m, n));
             }
             Err(reason) => skipped.push(SkippedChannel { name, reason }),
@@ -139,16 +150,18 @@ pub(crate) fn plan(payload: &CodeplugPayload) -> Result<Plan, String> {
     let mut warnings = Vec::new();
     if memories.len() > 1 {
         warnings.push(format!(
-            "The TM-D710 is programmed one memory at a time, so this write is not atomic: {} \
+            "The {} is programmed one memory at a time, so this write is not atomic: {} \
              memories go out individually and a failure partway leaves the radio holding some of \
              each. A full transcript of the radio is saved first and can be restored.",
+            v.model,
             memories.len()
         ));
     }
-    if name_is_truncated(&planned_names) {
+    if shortened {
         warnings.push(format!(
-            "Some channel names are longer than the {MAX_NAME} characters this radio keeps and \
-             have been shortened."
+            "Some channel names are longer than the {} characters this radio keeps and \
+             have been shortened.",
+            v.name_len
         ));
     }
 
@@ -160,19 +173,39 @@ pub(crate) fn plan(payload: &CodeplugPayload) -> Result<Plan, String> {
     })
 }
 
-/// Whether any name actually lost characters.
+/// The channel with its names in capitals, for a radio that has no others.
+fn in_capitals(ec: &ExpandedChannel) -> ExpandedChannel {
+    let mut up = ec.clone();
+    let c = &mut up.channel;
+    for s in [&mut c.name_long, &mut c.name_short, &mut c.callsign].into_iter().flatten() {
+        s.make_ascii_uppercase();
+    }
+    up
+}
+
+/// Whether the name this channel goes by is longer than the radio keeps.
 ///
-/// ⚠ Compares the name against the source it came from. Testing
-/// `len() == MAX_NAME` warned about every name that merely *filled* the field —
-/// a codeplug whose longest name was exactly `SIMPLEX8` told the operator names
-/// "have been shortened" when nothing had been.
-fn name_is_truncated(planned: &[(String, String)]) -> bool {
-    planned.iter().any(|(source, kept)| source != kept)
+/// Follows `expanded_name`'s choice: the long name when all of it fits, else the
+/// short one, else the long one cut; and the call sign when there is neither. A
+/// name that exactly fills the field has lost nothing.
+fn name_is_shortened(c: &Channel, keeps: usize) -> bool {
+    let len = |s: &Option<String>| s.as_deref().map_or(0, |s| s.trim().chars().count());
+    let (long, short) = (len(&c.name_long), len(&c.name_short));
+    let used = if (1..=keeps).contains(&long) {
+        long
+    } else if short > 0 {
+        short
+    } else if long > 0 {
+        long
+    } else {
+        len(&c.callsign)
+    };
+    used > keeps
 }
 
 impl CodeplugProgrammer for super::KenwoodTmD710 {
     fn preview(&self, payload: &CodeplugPayload) -> Result<CodeplugPreview, String> {
-        Ok(plan(payload)?.preview())
+        Ok(plan(payload, self.0)?.preview())
     }
 
     fn program(
@@ -181,22 +214,26 @@ impl CodeplugProgrammer for super::KenwoodTmD710 {
         payload: &CodeplugPayload,
         backup_dir: &Path,
     ) -> Result<ProgramReport, String> {
-        let plan = plan(payload)?;
-        let mut p = open_port(port)?;
+        let plan = plan(payload, self.0)?;
 
-        // Identity first. Every command below is a write, and sending `ME` lines
-        // at a radio that turns out to be a TM-V71 would program the wrong set.
-        //
-        // ⚠ Through `confirm_model`, which is the SAME check `identify` applies.
-        // This used to be `id.contains("TM-D710")` — and `"TM-D710G"` contains
-        // `"TM-D710"`, so the one radio `identify` refuses by name could still be
-        // sent 1000 `ME` lines plus a clear pass from here.
-        super::confirm_model(&mut *p)?;
+        // Identity first, inside `connect`. Every command below is a write, and
+        // sending `ME` lines at another model would program the wrong radio.
+        self.program_over(&mut *connect(port, self.0)?, &plan, backup_dir)
+    }
+}
 
+impl super::KenwoodTmD710 {
+    /// [`CodeplugProgrammer::program`] once the radio is known.
+    pub(super) fn program_over(
+        &self,
+        p: &mut dyn serialport::SerialPort,
+        plan: &Plan,
+        backup_dir: &Path,
+    ) -> Result<ProgramReport, String> {
         // ── The backup, before anything goes out ───────────────────────────
         std::fs::create_dir_all(backup_dir).map_err(|e| e.to_string())?;
         let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
-        let backup_path = backup_dir.join(format!("kenwood_tmd710-{stamp}.txt"));
+        let backup_path = backup_dir.join(format!("{}-{stamp}.txt", self.0.key));
         let mut transcript = String::new();
         let mut occupied: Vec<u16> = Vec::new();
         for slot in 0..1000u16 {
@@ -311,6 +348,7 @@ fn clear_failed(slot: u16, cleared: usize, backup: &Path, cause: &str) -> String
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::radios::kenwood_tmd710::TMD710;
     use crate::commands::export::ExpandedChannel;
     use crate::models::{Channel, RadioModel};
 
@@ -370,7 +408,7 @@ mod tests {
     fn channels_pack_contiguously_from_slot_zero() {
         let m = model();
         let chans = [ec(146.520, "SIMPLEX", None), ec(446.000, "UHF", Some(100.0))];
-        let plan = plan(&payload(&m, &chans)).unwrap();
+        let plan = plan(&payload(&m, &chans), &TMD710).unwrap();
         assert_eq!(plan.memories.len(), 2);
         assert_eq!(plan.memories[0].0.slot, 0);
         assert_eq!(plan.memories[1].0.slot, 1);
@@ -389,7 +427,7 @@ mod tests {
             ec(146.940, "ODDTONE", Some(159.8)),
             ec(147.000, "ALSOGOOD", None),
         ];
-        let plan = plan(&payload(&m, &chans)).unwrap();
+        let plan = plan(&payload(&m, &chans), &TMD710).unwrap();
         assert_eq!(plan.memories.len(), 2, "the other two still program");
         assert_eq!(plan.skipped.len(), 1);
         assert_eq!(plan.skipped[0].name, "ODDTONE");
@@ -404,7 +442,7 @@ mod tests {
     fn an_out_of_coverage_channel_is_skipped_by_the_shared_fit_rule() {
         let m = model();
         let chans = [ec(146.520, "IN", None), ec(800.0, "OUT", None)];
-        let plan = plan(&payload(&m, &chans)).unwrap();
+        let plan = plan(&payload(&m, &chans), &TMD710).unwrap();
         assert_eq!(plan.memories.len(), 1);
         assert_eq!(plan.skipped[0].name, "OUT");
     }
@@ -416,7 +454,7 @@ mod tests {
     fn a_220_repeater_still_gets_a_memory() {
         let m = model();
         let chans = [ec(224.840, "220RPT", None)];
-        let plan = plan(&payload(&m, &chans)).unwrap();
+        let plan = plan(&payload(&m, &chans), &TMD710).unwrap();
         assert_eq!(plan.memories.len(), 1, "{:?}", plan.skipped[0]);
         assert_eq!(plan.memories[0].0.rx_hz, 224_840_000);
     }
@@ -438,7 +476,7 @@ mod tests {
         // Inside: both TX bands' edges, and the receive-only extremes.
         for mhz in [118.0, 144.0, 148.0, 224.84, 430.0, 450.0, 523.995] {
             let chans = [ec(mhz, "EDGE", None)];
-            let plan = plan(&payload(&m, &chans)).unwrap();
+            let plan = plan(&payload(&m, &chans), &TMD710).unwrap();
             assert_eq!(
                 plan.memories.len(),
                 1,
@@ -450,7 +488,7 @@ mod tests {
         // the difference between a skipped row and an empty slot nobody notices.
         for mhz in [117.995, 524.0] {
             let chans = [ec(mhz, "PAST", None)];
-            let plan = plan(&payload(&m, &chans)).unwrap();
+            let plan = plan(&payload(&m, &chans), &TMD710).unwrap();
             assert!(plan.memories.is_empty(), "{mhz} MHz is outside the measured coverage");
             assert_eq!(plan.skipped.len(), 1, "{mhz} MHz was dropped without a reason");
             assert_eq!(plan.skipped[0].name, "PAST");
@@ -463,7 +501,7 @@ mod tests {
     fn the_preview_warns_that_the_write_is_not_atomic() {
         let m = model();
         let chans = [ec(146.520, "A", None), ec(147.000, "B", None)];
-        let preview = plan(&payload(&m, &chans)).unwrap().preview();
+        let preview = plan(&payload(&m, &chans), &TMD710).unwrap().preview();
         assert!(
             preview.warnings.iter().any(|w| w.contains("not atomic")),
             "{:?}",
@@ -483,7 +521,7 @@ mod tests {
             ec(147.000, "B", None),
             ec(147.100, "C", None),
         ];
-        let err = plan(&payload(&m, &chans)).unwrap_err();
+        let err = plan(&payload(&m, &chans), &TMD710).unwrap_err();
         assert!(err.contains("more than the 2 memories"), "{err}");
     }
 
@@ -493,8 +531,8 @@ mod tests {
         let mut m = model();
         m.model = "TM-V71".into();
         m.display_name = "Kenwood TM-V71".into();
-        let err = plan(&payload(&m, &[])).unwrap_err();
-        assert!(err.contains("only wired up for the TM-D710"), "{err}");
+        let err = plan(&payload(&m, &[]), &TMD710).unwrap_err();
+        assert!(err.contains("programs the TM-D710"), "{err}");
     }
 
     /// ★ The message a half-programmed radio needs. Asserted because it is the

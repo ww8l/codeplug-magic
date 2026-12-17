@@ -66,8 +66,9 @@
 // than by habit, and comes out when a capability trait calls in.
 #![cfg_attr(not(test), allow(dead_code))]
 
-use super::memory::{Memory, MemoryName, Shift, MAX_NAME};
+use super::memory::{Memory, MemoryName, Shift};
 use super::tone;
+use super::Variant;
 use crate::commands::export;
 use crate::models::Channel;
 
@@ -127,7 +128,7 @@ pub(crate) fn step_field(hz: u64) -> Result<String, String> {
         .map(|(i, _)| i.to_string())
         .ok_or_else(|| {
             format!(
-                "{:.5} MHz is not a multiple of any tuning step the TM-D710 has, so the radio \
+                "{:.5} MHz is not a multiple of any tuning step this radio has, so it \
                  would refuse the memory",
                 hz as f64 / 1_000_000.0
             )
@@ -161,7 +162,7 @@ pub(crate) fn encode_channel(slot: u16, c: &Channel) -> Result<Memory, String> {
     };
     if offset_hz > MAX_OFFSET_HZ {
         return Err(format!(
-            "a {:.3} MHz repeater shift is past the TM-D710's {:.2} MHz limit; the radio would \
+            "a {:.3} MHz repeater shift is past this radio's {:.2} MHz limit; the radio would \
              refuse the memory",
             offset_hz as f64 / 1_000_000.0,
             MAX_OFFSET_HZ as f64 / 1_000_000.0
@@ -193,6 +194,17 @@ pub(crate) fn encode_channel(slot: u16, c: &Channel) -> Result<Memory, String> {
     } else {
         ("0", "0", "0")
     };
+
+    // The fallback above keeps a transmit TONE. A cross that transmits a DCS code
+    // has none to keep, and the DCS flag would also mute the receiver until that
+    // code came back, so it is refused rather than sent with some other tone.
+    if requested.eq_ignore_ascii_case("Cross")
+        && c.cross_mode.to_ascii_uppercase().starts_with("DTCS->")
+    {
+        return Err("it transmits a DCS code and receives something else, which this radio's \
+                    memory command cannot express"
+            .to_string());
+    }
 
     // Both tone fields are always populated, which is what the radio does even
     // on a memory with no tone at all.
@@ -286,7 +298,7 @@ pub(crate) fn decode_channel(m: &Memory) -> Channel {
 /// **silently truncated**, not refused, and a comma is silently rewritten. Doing
 /// both here means [`write_name`](super::write_name)'s read-back check stays a
 /// real check — otherwise every name over eight characters would fail it.
-pub(crate) fn encode_name(slot: u16, c: &Channel) -> MemoryName {
+pub(crate) fn encode_name(slot: u16, c: &Channel, v: &Variant) -> MemoryName {
     let source = c
         .name_short
         .as_deref()
@@ -295,7 +307,7 @@ pub(crate) fn encode_name(slot: u16, c: &Channel) -> MemoryName {
         .unwrap_or("");
     MemoryName {
         slot,
-        text: sanitize_name(source),
+        text: sanitize_name(source, v),
     }
 }
 
@@ -305,7 +317,7 @@ pub(crate) fn encode_name(slot: u16, c: &Channel) -> MemoryName {
 /// app's own disambiguated name, which is what the export preview shows — and
 /// that string needs exactly the same treatment. Two places doing this
 /// differently is two different names on the radio for the same channel.
-pub(crate) fn sanitize_name(source: &str) -> String {
+pub(crate) fn sanitize_name(source: &str, v: &Variant) -> String {
     source
         .chars()
         .map(|ch| if ch == ',' { NAME_COMMA_REPLACEMENT } else { ch })
@@ -318,13 +330,15 @@ pub(crate) fn sanitize_name(source: &str) -> String {
         // the radio holding a mixture. `image_settings::encode_text` refuses
         // out-of-range characters for the same reason.
         .map(|ch| if ch.is_ascii_graphic() || ch == ' ' { ch } else { '?' })
-        .take(MAX_NAME)
+        .map(|ch| if v.uppercase_names { ch.to_ascii_uppercase() } else { ch })
+        .take(v.name_len)
         .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::radios::kenwood_tmd710::{memory::MAX_NAME, TMD710};
 
     /// ⚠ `MAX_NAME` is a count of BYTES on the radio, so a name is only safe if
     /// every character it can emit is one byte. A multibyte character used to get
@@ -341,7 +355,7 @@ mod tests {
             "A,B,C,D,E,F,G,H,I",
             "",
         ] {
-            let out = sanitize_name(src);
+            let out = sanitize_name(src, &TMD710);
             assert!(out.len() <= MAX_NAME, "{src:?} -> {out:?} is {} bytes", out.len());
             assert!(out.chars().count() <= MAX_NAME, "{src:?} -> {out:?}");
             assert!(out.is_ascii(), "{src:?} -> {out:?} is not ASCII");
@@ -524,16 +538,16 @@ mod tests {
     fn a_name_is_cut_and_the_comma_replaced_before_the_radio_does_it() {
         let mut c = channel(146.520);
         c.name_short = Some("DENVER, CO".into());
-        assert_eq!(encode_name(3, &c).text, "DENVER+ ");
-        assert_eq!(encode_name(3, &c).to_line(), "MN 003,DENVER+ ");
+        assert_eq!(encode_name(3, &c, &TMD710).text, "DENVER+ ");
+        assert_eq!(encode_name(3, &c, &TMD710).to_line(), "MN 003,DENVER+ ");
 
         c.name_short = None;
         c.name_long = None;
         c.callsign = Some("W0UPS".into());
-        assert_eq!(encode_name(3, &c).text, "W0UPS");
+        assert_eq!(encode_name(3, &c, &TMD710).text, "W0UPS");
 
         c.callsign = None;
-        assert_eq!(encode_name(3, &c).text, "");
+        assert_eq!(encode_name(3, &c, &TMD710).text, "");
     }
 
     /// Whatever the encoder builds must survive the round trip the radio's own

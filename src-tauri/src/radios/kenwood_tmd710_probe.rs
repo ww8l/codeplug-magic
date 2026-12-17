@@ -2691,7 +2691,7 @@ async fn d710_full_codeplug_ladder() {
     let resolved = resolve_codeplug_payload(&pool, codeplug_id).await.expect("resolve");
     let payload = resolved.payload();
 
-    let driver = super::kenwood_tmd710::KenwoodTmD710;
+    let driver = &super::kenwood_tmd710::DRIVER;
     let preview = driver.preview(&payload).expect("preview");
     println!(
         "\ncodeplug {codeplug_id} -> {}: {} channels to program, {} skipped",
@@ -2756,7 +2756,7 @@ fn d710_settling_after_program_mode() {
     // the *second* command works regardless of any sleep, the radio is
     // discarding exactly one command and a delay would never have fixed it.
     for pre_ms in [0u64, 100, 250, 400, 550, 700, 850, 1000, 1500] {
-        let mut p = open_port(&path).expect("open");
+        let mut p = open_port(&path, super::kenwood_tmd710::BAUD).expect("open");
         let control = ask(&mut *p, "ID").expect("the control read before program mode");
         println!("sleep {pre_ms} ms before the first command (control ID = {control:?})");
 
@@ -2848,7 +2848,7 @@ fn d710_band_probe() {
     const OUTSIDE: [f64; 2] = [117.995, 524.0];
 
     let path = port_path();
-    let mut p = open_port(&path).expect("open");
+    let mut p = open_port(&path, super::kenwood_tmd710::BAUD).expect("open");
     let _ = ask(&mut *p, "ID");
     assert!(ask(&mut *p, "ID").expect("ID").0.contains("TM-D710"));
 

@@ -104,7 +104,7 @@ pub(crate) fn tone_field(hz: f64) -> Result<String, String> {
     let idx = TONES_DHZ
         .iter()
         .position(|&t| t == dhz)
-        .ok_or_else(|| format!("the TM-D710 has no CTCSS tone {hz:.1} Hz"))?;
+        .ok_or_else(|| format!("this radio has no CTCSS tone {hz:.1} Hz"))?;
     Ok(format!("{idx:02}"))
 }
 
@@ -129,7 +129,7 @@ pub(crate) fn dcs_field(code: &str) -> Result<String, String> {
     let idx = DCS_CODES
         .iter()
         .position(|&c| c == n)
-        .ok_or_else(|| format!("{code} is not a DCS code the TM-D710 has"))?;
+        .ok_or_else(|| format!("{code} is not a DCS code this radio has"))?;
     Ok(format!("{idx:03}"))
 }
 
