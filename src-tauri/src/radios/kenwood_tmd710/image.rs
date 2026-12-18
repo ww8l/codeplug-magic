@@ -76,6 +76,11 @@ const BLOCK_TIMEOUT: Duration = Duration::from_millis(1200);
 /// Measured on the radio; see [`ProgramMode::exit`].
 const SETTLE_AFTER_EXIT: Duration = Duration::from_millis(500);
 
+/// How long the line must stay quiet after changing speed. CHIRP reads one
+/// "trailing byte" here with a 1 s timeout and discards it; left in the buffer
+/// it would be taken for the start of the first block.
+const QUIET_AFTER_SPEED: Duration = Duration::from_millis(250);
+
 /// Every request MCP-2A makes, in its order: 256-byte blocks `0x00`-`0x9B`
 /// except the hole, then two odd tails.
 ///
@@ -134,9 +139,26 @@ impl Image {
     }
 }
 
+/// How a radio frames program mode.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Wire {
+    /// TM-D710 and TM-V71: a 16-bit address, and the host acknowledges a read.
+    Word,
+    /// TM-D710G: a 24-bit address (`R <addr:3 BE> <len:1>`), no acknowledgement
+    /// after a read, and program mode always runs at 57600 whatever the PC port
+    /// is set to. From CHIRP's `KenwoodTMD710GRadio`; never seen on a radio here.
+    Long,
+}
+
+/// Program mode's speed on the G.
+const LONG_BAUD: u32 = 57_600;
+
 /// A program-mode session. Exits on drop.
 pub(crate) struct ProgramMode<'a> {
     port: &'a mut dyn SerialPort,
+    wire: Wire,
+    /// The live-mode speed to go back to, when program mode changed it.
+    live_baud: Option<u32>,
     inside: bool,
 }
 
@@ -144,6 +166,11 @@ impl<'a> ProgramMode<'a> {
     /// `0M PROGRAM`, tolerating the one `?` this radio can answer when the
     /// previous command left its parser mid-line.
     pub(crate) fn enter(port: &'a mut dyn SerialPort) -> Result<Self, String> {
+        Self::enter_as(port, Wire::Word)
+    }
+
+    /// [`enter`](Self::enter), framed for the radio on the cable.
+    pub(crate) fn enter_as(port: &'a mut dyn SerialPort, wire: Wire) -> Result<Self, String> {
         let reply = super::ask_settling(port, "0M PROGRAM")?;
         if !reply.starts_with("0M") {
             return Err(format!(
@@ -151,15 +178,50 @@ impl<'a> ProgramMode<'a> {
                  not already in PROG MCP from an earlier run."
             ));
         }
-        Ok(Self { port, inside: true })
+        let mut pm = Self { port, wire, live_baud: None, inside: true };
+        if wire == Wire::Long {
+            let live = pm.port.baud_rate().map_err(|e| e.to_string())?;
+            pm.live_baud = Some(live);
+            pm.port
+                .set_baud_rate(LONG_BAUD)
+                .map_err(|e| format!("could not switch to {LONG_BAUD} baud: {e}"))?;
+            pm.discard_stray()?;
+        }
+        Ok(pm)
+    }
+
+    /// Read and drop whatever is on the line until it goes quiet.
+    fn discard_stray(&mut self) -> Result<(), String> {
+        let usual = self.port.timeout();
+        self.port.set_timeout(QUIET_AFTER_SPEED).map_err(|e| e.to_string())?;
+        let mut buf = [0u8; 16];
+        // Bounded, so a line that never goes quiet fails at the first block.
+        for _ in 0..4 {
+            if !matches!(self.port.read(&mut buf), Ok(n) if n > 0) {
+                break;
+            }
+        }
+        self.port.set_timeout(usual).map_err(|e| e.to_string())
+    }
+
+    /// `R` or `W`, the address at this radio's width, and the length byte.
+    fn header(&self, cmd: u8, addr: u32, len: u8) -> Result<Vec<u8>, String> {
+        let [a, b, c, d] = addr.to_be_bytes();
+        match self.wire {
+            Wire::Word if addr > 0xFFFF => Err(format!("0x{addr:06X} is past this radio's image")),
+            Wire::Word => Ok(vec![cmd, c, d, len]),
+            Wire::Long if a != 0 => Err(format!("0x{addr:08X} is past this radio's image")),
+            Wire::Long => Ok(vec![cmd, b, c, d, len]),
+        }
     }
 
     /// One block. `len` of `0` asks for 256, which is the radio's convention.
-    pub(crate) fn read(&mut self, addr: u16, len: u8) -> Result<Vec<u8>, String> {
-        let req = [b'R', (addr >> 8) as u8, (addr & 0xFF) as u8, len];
+    pub(crate) fn read(&mut self, addr: impl Into<u32>, len: u8) -> Result<Vec<u8>, String> {
+        let addr: u32 = addr.into();
+        let req = self.header(b'R', addr, len)?;
         self.send(&req)?;
 
-        let mut head = [0u8; 4];
+        let mut head = vec![0u8; req.len()];
         self.fill(&mut head).map_err(|e| format!("reading 0x{addr:04X}: {e}"))?;
         if head[0] != b'W' {
             return Err(format!(
@@ -167,10 +229,19 @@ impl<'a> ProgramMode<'a> {
                  A stream one byte out of step looks exactly like this."
             ));
         }
-        let n = if head[3] == 0 { 256 } else { head[3] as usize };
+        // The radio echoes the address, so an answer to some other request is
+        // caught here rather than stored at the wrong place.
+        if self.wire == Wire::Long && head[1..] != req[1..] {
+            return Err(format!("reading 0x{addr:04X}: the radio answered for {head:02X?}"));
+        }
+        let len = head[head.len() - 1];
+        let n = if len == 0 { 256 } else { len as usize };
         let mut data = vec![0u8; n];
         self.fill(&mut data).map_err(|e| format!("reading 0x{addr:04X}: {e}"))?;
 
+        if self.wire == Wire::Long {
+            return Ok(data);
+        }
         // ★ The host acknowledges a read. Skip it and the next request is never
         // answered — which reads like a refusal and is not.
         self.send(&[0x06])?;
@@ -182,12 +253,13 @@ impl<'a> ProgramMode<'a> {
 
     /// One block, written. 1..=256 bytes at any address — this radio does not
     /// require block alignment and does not require the header dance.
-    pub(crate) fn write(&mut self, addr: u16, data: &[u8]) -> Result<(), String> {
+    pub(crate) fn write(&mut self, addr: impl Into<u32>, data: &[u8]) -> Result<(), String> {
+        let addr: u32 = addr.into();
         if data.is_empty() || data.len() > 256 {
             return Err(format!("a block is 1..=256 bytes, not {}", data.len()));
         }
         let len = if data.len() == 256 { 0u8 } else { data.len() as u8 };
-        let mut req = vec![b'W', (addr >> 8) as u8, (addr & 0xFF) as u8, len];
+        let mut req = self.header(b'W', addr, len)?;
         req.extend_from_slice(data);
         self.send(&req)?;
 
@@ -258,6 +330,11 @@ impl<'a> ProgramMode<'a> {
         // of the transition, and the two-transport settings write is only the
         // first caller that will cross it.
         std::thread::sleep(SETTLE_AFTER_EXIT);
+        if let Some(baud) = self.live_baud.take() {
+            self.port
+                .set_baud_rate(baud)
+                .map_err(|e| format!("could not go back to {baud} baud: {e}"))?;
+        }
         r
     }
 
@@ -514,7 +591,7 @@ mod tests {
         let mut port = FakePort::new(FakeProgD710::new());
         {
             let mut prog = ProgramMode::enter(&mut port).expect("enter");
-            let _ = prog.read(0, 4);
+            let _ = prog.read(0u16, 4);
             // No `leave`. A caller that returns early, or panics, must not
             // strand the radio in PROG MCP — it stops answering ID there and
             // only a power cycle brings it back.

@@ -23,7 +23,7 @@ use crate::models::RadioModel;
 /// Every driver compiled into the app. Order is not significant — lookups are
 /// by `key()`, which is unique. (A static array rather than a slice literal:
 /// references to statics aren't const-promotable inside a returned temporary.)
-static DRIVERS: [&dyn RadioDriver; 65] = [
+static DRIVERS: [&dyn RadioDriver; 67] = [
     &super::baofeng_uv5r::DRIVER,
     &super::baofeng_uv82::DRIVER,
     &super::baofeng_uv82hp::DRIVER,
@@ -80,6 +80,8 @@ static DRIVERS: [&dyn RadioDriver; 65] = [
     &super::kenwood_thd75::DRIVER,
     &super::kenwood_thd72::DRIVER,
     &super::kenwood_tmd710::DRIVER,
+    &super::kenwood_tmd710g::DRIVER,
+    &super::kenwood_tmv71::DRIVER,
     &super::icom_id5100::DRIVER,
     &super::tyt_md380::DRIVER,
     &super::yaesu_ftm300::DRIVER,
@@ -158,6 +160,8 @@ mod tests {
             "kenwood_thd75",
             "kenwood_thd72",
             "kenwood_tmd710",
+            "kenwood_tmd710g",
+            "kenwood_tmv71",
             "yaesu_ftm300",
             "yaesu_ftm400",
             "yaesu_ftm510",
@@ -233,6 +237,8 @@ mod tests {
                 // every exposed range was measured there rather than read off
                 // the published sheet that was wrong about five of them.
                 "kenwood_tmd710" => (true, true),
+                // TM-D710G / TM-V71 (#168): the same code, Experimental.
+                "kenwood_tmd710g" | "kenwood_tmv71" => (true, true),
                 // ID-5100 (#49): both. Settings live in the clone image and ride
                 // out inside the codeplug program, AND write on their own (the
                 // same clone and press-POWER restart) for the Profile option.

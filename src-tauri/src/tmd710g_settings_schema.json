@@ -1,0 +1,2491 @@
+[
+  {
+    "key": "section-audio-and-voice",
+    "label": "Audio and Voice",
+    "type": "section",
+    "group": "Sounds"
+  },
+  {
+    "key": "key-beep",
+    "label": "Key beep (Menu 000)",
+    "type": "boolean"
+  },
+  {
+    "key": "beep-volume",
+    "label": "Beep volume (Menu 001)",
+    "type": "select",
+    "options": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7"
+    ]
+  },
+  {
+    "key": "external-speaker-mode",
+    "label": "External speaker mode (Menu 002)",
+    "type": "select",
+    "options": [
+      "Mode 1",
+      "Mode 2"
+    ]
+  },
+  {
+    "key": "announce",
+    "label": "Announce (Menu 003)",
+    "type": "select",
+    "options": [
+      "Off",
+      "Auto",
+      "Manual"
+    ]
+  },
+  {
+    "key": "language",
+    "label": "Language (Menu 004)",
+    "type": "select",
+    "options": [
+      "English",
+      "Japanese"
+    ]
+  },
+  {
+    "key": "voice-volume",
+    "label": "Voice volume (Menu 005)",
+    "type": "select",
+    "options": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7"
+    ]
+  },
+  {
+    "key": "announce-speed",
+    "label": "Announce speed (Menu 006)",
+    "type": "integer",
+    "min": 0,
+    "max": 4
+  },
+  {
+    "key": "playback-repeat",
+    "label": "Playback repeat (Menu 007)",
+    "type": "boolean"
+  },
+  {
+    "key": "playback-repeat-interval",
+    "label": "Playback repeat interval (Menu 008)",
+    "type": "integer",
+    "min": 0,
+    "max": 60
+  },
+  {
+    "key": "continuous-recording",
+    "label": "Continuous recording (Menu 009)",
+    "type": "boolean"
+  },
+  {
+    "key": "section-receive-and-transmit",
+    "label": "Receive and Transmit",
+    "type": "section",
+    "group": "Transmit & Receive"
+  },
+  {
+    "key": "vhf-aip",
+    "label": "VHF AIP (Menu 103)",
+    "type": "boolean"
+  },
+  {
+    "key": "uhf-aip",
+    "label": "UHF AIP (Menu 104)",
+    "type": "boolean"
+  },
+  {
+    "key": "s-meter-squelch-a",
+    "label": "S-meter squelch, band A (Menu 105)",
+    "type": "boolean"
+  },
+  {
+    "key": "s-meter-squelch-b",
+    "label": "S-meter squelch, band B (Menu 105)",
+    "type": "boolean"
+  },
+  {
+    "key": "squelch-hang-up-time",
+    "label": "Squelch hang-up time (Menu 106)",
+    "type": "select",
+    "options": [
+      "Off",
+      "125 ms",
+      "250 ms",
+      "500 ms"
+    ]
+  },
+  {
+    "key": "mute-hang-up-time",
+    "label": "Mute hang-up time (Menu 107)",
+    "type": "select",
+    "options": [
+      "Off",
+      "125 ms",
+      "250 ms",
+      "500 ms",
+      "750 ms",
+      "1000 ms"
+    ]
+  },
+  {
+    "key": "beat-shift",
+    "label": "Beat shift (Menu 108)",
+    "type": "boolean"
+  },
+  {
+    "key": "time-out-timer",
+    "label": "Time-out timer (Menu 109)",
+    "type": "select",
+    "options": [
+      "3 min",
+      "5 min",
+      "10 min"
+    ]
+  },
+  {
+    "key": "microphone-sensitivity",
+    "label": "Microphone sensitivity (Menu 110)",
+    "type": "select",
+    "options": [
+      "High",
+      "Medium",
+      "Low"
+    ]
+  },
+  {
+    "key": "weather-alert-a",
+    "label": "Weather alert, band A (Menu 111)",
+    "type": "boolean"
+  },
+  {
+    "key": "weather-alert-b",
+    "label": "Weather alert, band B (Menu 111)",
+    "type": "boolean"
+  },
+  {
+    "key": "weather-alert-scan",
+    "label": "Weather alert scan (minutes) (Menu 112)",
+    "type": "select",
+    "options": [
+      "Off",
+      "15",
+      "30",
+      "60"
+    ]
+  },
+  {
+    "key": "section-memory",
+    "label": "Memory",
+    "type": "section",
+    "group": "Memory & VFO"
+  },
+  {
+    "key": "memory-recall-method",
+    "label": "Memory recall method (Menu 201)",
+    "type": "select",
+    "options": [
+      "All bands",
+      "Current band"
+    ]
+  },
+  {
+    "key": "memory-group-link",
+    "label": "Memory group link (Menu 203)",
+    "type": "text",
+    "max_length": 10
+  },
+  {
+    "key": "section-dtmf",
+    "label": "DTMF",
+    "type": "section",
+    "group": "DTMF & Signaling"
+  },
+  {
+    "key": "dtmf-hold",
+    "label": "DTMF hold (Menu 300)",
+    "type": "boolean"
+  },
+  {
+    "key": "dtmf-0-name",
+    "label": "DTMF memory 0 name (Menu 301)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "dtmf-0-code",
+    "label": "DTMF memory 0 code (Menu 301)",
+    "type": "text",
+    "max_length": 16
+  },
+  {
+    "key": "dtmf-1-name",
+    "label": "DTMF memory 1 name (Menu 301)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "dtmf-1-code",
+    "label": "DTMF memory 1 code (Menu 301)",
+    "type": "text",
+    "max_length": 16
+  },
+  {
+    "key": "dtmf-2-name",
+    "label": "DTMF memory 2 name (Menu 301)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "dtmf-2-code",
+    "label": "DTMF memory 2 code (Menu 301)",
+    "type": "text",
+    "max_length": 16
+  },
+  {
+    "key": "dtmf-3-name",
+    "label": "DTMF memory 3 name (Menu 301)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "dtmf-3-code",
+    "label": "DTMF memory 3 code (Menu 301)",
+    "type": "text",
+    "max_length": 16
+  },
+  {
+    "key": "dtmf-4-name",
+    "label": "DTMF memory 4 name (Menu 301)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "dtmf-4-code",
+    "label": "DTMF memory 4 code (Menu 301)",
+    "type": "text",
+    "max_length": 16
+  },
+  {
+    "key": "dtmf-5-name",
+    "label": "DTMF memory 5 name (Menu 301)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "dtmf-5-code",
+    "label": "DTMF memory 5 code (Menu 301)",
+    "type": "text",
+    "max_length": 16
+  },
+  {
+    "key": "dtmf-6-name",
+    "label": "DTMF memory 6 name (Menu 301)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "dtmf-6-code",
+    "label": "DTMF memory 6 code (Menu 301)",
+    "type": "text",
+    "max_length": 16
+  },
+  {
+    "key": "dtmf-7-name",
+    "label": "DTMF memory 7 name (Menu 301)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "dtmf-7-code",
+    "label": "DTMF memory 7 code (Menu 301)",
+    "type": "text",
+    "max_length": 16
+  },
+  {
+    "key": "dtmf-8-name",
+    "label": "DTMF memory 8 name (Menu 301)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "dtmf-8-code",
+    "label": "DTMF memory 8 code (Menu 301)",
+    "type": "text",
+    "max_length": 16
+  },
+  {
+    "key": "dtmf-9-name",
+    "label": "DTMF memory 9 name (Menu 301)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "dtmf-9-code",
+    "label": "DTMF memory 9 code (Menu 301)",
+    "type": "text",
+    "max_length": 16
+  },
+  {
+    "key": "dtmf-speed",
+    "label": "DTMF speed (Menu 302)",
+    "type": "select",
+    "options": [
+      "Fast",
+      "Slow"
+    ]
+  },
+  {
+    "key": "dtmf-pause",
+    "label": "DTMF pause (Menu 303)",
+    "type": "select",
+    "options": [
+      "100 ms",
+      "250 ms",
+      "500 ms",
+      "750 ms",
+      "1000 ms",
+      "1500 ms",
+      "2000 ms"
+    ]
+  },
+  {
+    "key": "dtmf-key-lock",
+    "label": "DTMF key lock (Menu 304)",
+    "type": "boolean"
+  },
+  {
+    "key": "section-echolink",
+    "label": "EchoLink",
+    "type": "section",
+    "group": "DTMF & Signaling"
+  },
+  {
+    "key": "echolink-0-name",
+    "label": "EchoLink memory 0 name (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-0-code",
+    "label": "EchoLink memory 0 code (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-1-name",
+    "label": "EchoLink memory 1 name (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-1-code",
+    "label": "EchoLink memory 1 code (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-2-name",
+    "label": "EchoLink memory 2 name (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-2-code",
+    "label": "EchoLink memory 2 code (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-3-name",
+    "label": "EchoLink memory 3 name (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-3-code",
+    "label": "EchoLink memory 3 code (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-4-name",
+    "label": "EchoLink memory 4 name (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-4-code",
+    "label": "EchoLink memory 4 code (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-5-name",
+    "label": "EchoLink memory 5 name (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-5-code",
+    "label": "EchoLink memory 5 code (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-6-name",
+    "label": "EchoLink memory 6 name (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-6-code",
+    "label": "EchoLink memory 6 code (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-7-name",
+    "label": "EchoLink memory 7 name (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-7-code",
+    "label": "EchoLink memory 7 code (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-8-name",
+    "label": "EchoLink memory 8 name (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-8-code",
+    "label": "EchoLink memory 8 code (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-9-name",
+    "label": "EchoLink memory 9 name (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-9-code",
+    "label": "EchoLink memory 9 code (Menu 204)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "echolink-speed",
+    "label": "EchoLink speed (Menu 205)",
+    "type": "select",
+    "options": [
+      "Fast",
+      "Slow"
+    ]
+  },
+  {
+    "key": "section-repeater",
+    "label": "Repeater",
+    "type": "section",
+    "group": "Transmit & Receive"
+  },
+  {
+    "key": "automatic-repeater-offset",
+    "label": "Automatic repeater offset (Menu 401)",
+    "type": "boolean"
+  },
+  {
+    "key": "1750-hz-tx-hold",
+    "label": "1750 Hz TX hold (Menu 402)",
+    "type": "boolean"
+  },
+  {
+    "key": "repeater-mode",
+    "label": "Repeater mode (Menu 403)",
+    "type": "select",
+    "options": [
+      "Cross band",
+      "Locked TX: A band",
+      "Locked TX: B band"
+    ]
+  },
+  {
+    "key": "repeater-hold",
+    "label": "Repeater TX hold (Menu 404)",
+    "type": "boolean"
+  },
+  {
+    "key": "repeater-id",
+    "label": "Repeater ID (Menu 405)",
+    "type": "text",
+    "max_length": 12
+  },
+  {
+    "key": "repeater-id-transmit",
+    "label": "Repeater ID transmit (Menu 406)",
+    "type": "select",
+    "options": [
+      "Off",
+      "Morse",
+      "Voice"
+    ]
+  },
+  {
+    "key": "section-gps",
+    "label": "GPS",
+    "type": "section",
+    "group": "GPS"
+  },
+  {
+    "key": "gps-datum",
+    "label": "GPS datum (Menu 500)",
+    "type": "select",
+    "options": [
+      "WGS-84",
+      "Tokyo"
+    ]
+  },
+  {
+    "key": "gps-sbas",
+    "label": "GPS SBAS (Menu 500)",
+    "type": "boolean"
+  },
+  {
+    "key": "gps-pc-output",
+    "label": "GPS data PC output (Menu 500)",
+    "type": "boolean"
+  },
+  {
+    "key": "gps-sentence-gll",
+    "label": "NMEA sentence $GPGLL (Menu 501)",
+    "type": "boolean"
+  },
+  {
+    "key": "gps-sentence-gsa",
+    "label": "NMEA sentence $GPGSA (Menu 501)",
+    "type": "boolean"
+  },
+  {
+    "key": "gps-sentence-gsv",
+    "label": "NMEA sentence $GPGSV (Menu 501)",
+    "type": "boolean"
+  },
+  {
+    "key": "gps-sentence-vtg",
+    "label": "NMEA sentence $GPVTG (Menu 501)",
+    "type": "boolean"
+  },
+  {
+    "key": "gps-sentence-zda",
+    "label": "NMEA sentence $GPZDA (Menu 501)",
+    "type": "boolean"
+  },
+  {
+    "key": "gps-log-overwrite",
+    "label": "Track log overwrite when full (Menu 502)",
+    "type": "boolean"
+  },
+  {
+    "key": "gps-log-method",
+    "label": "Track log record method (Menu 503)",
+    "type": "select",
+    "options": [
+      "Time",
+      "Distance",
+      "Beacon"
+    ]
+  },
+  {
+    "key": "gps-log-interval",
+    "label": "Track log interval (seconds) (Menu 503)",
+    "type": "integer",
+    "min": 2,
+    "max": 1800
+  },
+  {
+    "key": "gps-log-distance",
+    "label": "Track log distance (hundredths of a unit) (Menu 503)",
+    "type": "integer",
+    "min": 1,
+    "max": 999
+  },
+  {
+    "key": "gps-target-in-use",
+    "label": "Target point in use (Menu 504)",
+    "type": "select",
+    "options": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+    ]
+  },
+  {
+    "key": "gps-target-1-name",
+    "label": "Target point 1 name (Menu 504)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "gps-target-1-lat",
+    "label": "Target point 1 latitude (Menu 504)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "N 40 29.240"
+  },
+  {
+    "key": "gps-target-1-lon",
+    "label": "Target point 1 longitude (Menu 504)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "W 104 55.840"
+  },
+  {
+    "key": "gps-target-2-name",
+    "label": "Target point 2 name (Menu 504)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "gps-target-2-lat",
+    "label": "Target point 2 latitude (Menu 504)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "N 40 29.240"
+  },
+  {
+    "key": "gps-target-2-lon",
+    "label": "Target point 2 longitude (Menu 504)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "W 104 55.840"
+  },
+  {
+    "key": "gps-target-3-name",
+    "label": "Target point 3 name (Menu 504)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "gps-target-3-lat",
+    "label": "Target point 3 latitude (Menu 504)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "N 40 29.240"
+  },
+  {
+    "key": "gps-target-3-lon",
+    "label": "Target point 3 longitude (Menu 504)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "W 104 55.840"
+  },
+  {
+    "key": "gps-target-4-name",
+    "label": "Target point 4 name (Menu 504)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "gps-target-4-lat",
+    "label": "Target point 4 latitude (Menu 504)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "N 40 29.240"
+  },
+  {
+    "key": "gps-target-4-lon",
+    "label": "Target point 4 longitude (Menu 504)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "W 104 55.840"
+  },
+  {
+    "key": "gps-target-5-name",
+    "label": "Target point 5 name (Menu 504)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "gps-target-5-lat",
+    "label": "Target point 5 latitude (Menu 504)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "N 40 29.240"
+  },
+  {
+    "key": "gps-target-5-lon",
+    "label": "Target point 5 longitude (Menu 504)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "W 104 55.840"
+  },
+  {
+    "key": "section-display",
+    "label": "Display",
+    "type": "section",
+    "group": "Display"
+  },
+  {
+    "key": "power-on-message",
+    "label": "Power-on message (Menu 900)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "display-brightness",
+    "label": "Display brightness (Menu 901)",
+    "type": "select",
+    "options": [
+      "Off",
+      "Level 1",
+      "Level 2",
+      "Level 3",
+      "Level 4",
+      "Level 5",
+      "Level 6",
+      "Level 7",
+      "Level 8"
+    ]
+  },
+  {
+    "key": "automatic-brightness",
+    "label": "Automatic brightness (Menu 902)",
+    "type": "boolean"
+  },
+  {
+    "key": "backlight-colour",
+    "label": "Backlight colour (Menu 903)",
+    "type": "select",
+    "options": [
+      "Amber",
+      "Green"
+    ]
+  },
+  {
+    "key": "display-contrast",
+    "label": "Display contrast (Menu 904)",
+    "type": "select",
+    "options": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16"
+    ]
+  },
+  {
+    "key": "display-reversal",
+    "label": "Positive / negative display (Menu 905)",
+    "type": "select",
+    "options": [
+      "Positive",
+      "Negative"
+    ]
+  },
+  {
+    "key": "display-partition-bar",
+    "label": "Display partition bar (Menu 928)",
+    "type": "boolean"
+  },
+  {
+    "key": "section-keys",
+    "label": "Keys",
+    "type": "section",
+    "group": "Keys"
+  },
+  {
+    "key": "pf1-key",
+    "label": "PF1 key (Menu 906)",
+    "type": "select",
+    "options": [
+      "WX CH",
+      "Frequency band",
+      "Control",
+      "Monitor",
+      "VGS",
+      "Voice",
+      "Group up",
+      "Menu",
+      "Mute",
+      "Shift",
+      "Dual",
+      "Memory to VFO",
+      "1750 Hz"
+    ]
+  },
+  {
+    "key": "pf2-key",
+    "label": "PF2 key (Menu 907)",
+    "type": "select",
+    "options": [
+      "WX CH",
+      "Frequency band",
+      "Control",
+      "Monitor",
+      "VGS",
+      "Voice",
+      "Group up",
+      "Menu",
+      "Mute",
+      "Shift",
+      "Dual",
+      "Memory to VFO",
+      "1750 Hz"
+    ]
+  },
+  {
+    "key": "mic-pf1-key",
+    "label": "Microphone PF1 key (Menu 908)",
+    "type": "select",
+    "options": [
+      "WX CH",
+      "Frequency band",
+      "Control",
+      "Monitor",
+      "VGS",
+      "Voice",
+      "Group up",
+      "Menu",
+      "Mute",
+      "Shift",
+      "Dual",
+      "Memory to VFO",
+      "VFO",
+      "MR",
+      "CALL",
+      "MHz",
+      "Tone",
+      "Reverse",
+      "Low",
+      "Lock",
+      "A/B",
+      "Enter",
+      "1750 Hz",
+      "Message list",
+      "Station list",
+      "New message",
+      "Reply",
+      "Position",
+      "Position monitor",
+      "Beacon",
+      "DX",
+      "WXi"
+    ]
+  },
+  {
+    "key": "mic-pf2-key",
+    "label": "Microphone PF2 key (Menu 909)",
+    "type": "select",
+    "options": [
+      "WX CH",
+      "Frequency band",
+      "Control",
+      "Monitor",
+      "VGS",
+      "Voice",
+      "Group up",
+      "Menu",
+      "Mute",
+      "Shift",
+      "Dual",
+      "Memory to VFO",
+      "VFO",
+      "MR",
+      "CALL",
+      "MHz",
+      "Tone",
+      "Reverse",
+      "Low",
+      "Lock",
+      "A/B",
+      "Enter",
+      "1750 Hz",
+      "Message list",
+      "Station list",
+      "New message",
+      "Reply",
+      "Position",
+      "Position monitor",
+      "Beacon",
+      "DX",
+      "WXi"
+    ]
+  },
+  {
+    "key": "mic-pf3-key",
+    "label": "Microphone PF3 key (Menu 910)",
+    "type": "select",
+    "options": [
+      "WX CH",
+      "Frequency band",
+      "Control",
+      "Monitor",
+      "VGS",
+      "Voice",
+      "Group up",
+      "Menu",
+      "Mute",
+      "Shift",
+      "Dual",
+      "Memory to VFO",
+      "VFO",
+      "MR",
+      "CALL",
+      "MHz",
+      "Tone",
+      "Reverse",
+      "Low",
+      "Lock",
+      "A/B",
+      "Enter",
+      "1750 Hz",
+      "Message list",
+      "Station list",
+      "New message",
+      "Reply",
+      "Position",
+      "Position monitor",
+      "Beacon",
+      "DX",
+      "WXi"
+    ]
+  },
+  {
+    "key": "mic-pf4-key",
+    "label": "Microphone PF4 key (Menu 911)",
+    "type": "select",
+    "options": [
+      "WX CH",
+      "Frequency band",
+      "Control",
+      "Monitor",
+      "VGS",
+      "Voice",
+      "Group up",
+      "Menu",
+      "Mute",
+      "Shift",
+      "Dual",
+      "Memory to VFO",
+      "VFO",
+      "MR",
+      "CALL",
+      "MHz",
+      "Tone",
+      "Reverse",
+      "Low",
+      "Lock",
+      "A/B",
+      "Enter",
+      "1750 Hz",
+      "Message list",
+      "Station list",
+      "New message",
+      "Reply",
+      "Position",
+      "Position monitor",
+      "Beacon",
+      "DX",
+      "WXi"
+    ]
+  },
+  {
+    "key": "microphone-key-lock",
+    "label": "Microphone key lock (Menu 912)",
+    "type": "boolean"
+  },
+  {
+    "key": "section-scan",
+    "label": "Scan",
+    "type": "section",
+    "group": "Scan"
+  },
+  {
+    "key": "scan-resume-method",
+    "label": "Scan resume method (Menu 913)",
+    "type": "select",
+    "options": [
+      "Time-operated",
+      "Carrier-operated",
+      "Seek"
+    ]
+  },
+  {
+    "key": "scan-time-resume",
+    "label": "Time-operated resume time (seconds) (Menu 914)",
+    "type": "select",
+    "options": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10"
+    ]
+  },
+  {
+    "key": "scan-carrier-resume",
+    "label": "Carrier-operated resume time (seconds) (Menu 915)",
+    "type": "select",
+    "options": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10"
+    ]
+  },
+  {
+    "key": "visual-scan-channels",
+    "label": "Visual scan channels (Menu 916)",
+    "type": "select",
+    "options": [
+      "31",
+      "61",
+      "91",
+      "181"
+    ]
+  },
+  {
+    "key": "section-auxiliary",
+    "label": "Auxiliary",
+    "type": "section",
+    "group": "General"
+  },
+  {
+    "key": "auto-power-off",
+    "label": "Auto power off (Menu 917)",
+    "type": "select",
+    "options": [
+      "Off",
+      "30 min",
+      "60 min",
+      "90 min",
+      "120 min",
+      "180 min"
+    ]
+  },
+  {
+    "key": "auto-pm-store",
+    "label": "Auto PM store (Menu 922)",
+    "type": "boolean"
+  },
+  {
+    "key": "time-zone",
+    "label": "Time zone (Menu 927)",
+    "type": "select",
+    "options": [
+      "UTC -14:00",
+      "UTC -13:45",
+      "UTC -13:30",
+      "UTC -13:15",
+      "UTC -13:00",
+      "UTC -12:45",
+      "UTC -12:30",
+      "UTC -12:15",
+      "UTC -12:00",
+      "UTC -11:45",
+      "UTC -11:30",
+      "UTC -11:15",
+      "UTC -11:00",
+      "UTC -10:45",
+      "UTC -10:30",
+      "UTC -10:15",
+      "UTC -10:00",
+      "UTC -09:45",
+      "UTC -09:30",
+      "UTC -09:15",
+      "UTC -09:00",
+      "UTC -08:45",
+      "UTC -08:30",
+      "UTC -08:15",
+      "UTC -08:00",
+      "UTC -07:45",
+      "UTC -07:30",
+      "UTC -07:15",
+      "UTC -07:00",
+      "UTC -06:45",
+      "UTC -06:30",
+      "UTC -06:15",
+      "UTC -06:00",
+      "UTC -05:45",
+      "UTC -05:30",
+      "UTC -05:15",
+      "UTC -05:00",
+      "UTC -04:45",
+      "UTC -04:30",
+      "UTC -04:15",
+      "UTC -04:00",
+      "UTC -03:45",
+      "UTC -03:30",
+      "UTC -03:15",
+      "UTC -03:00",
+      "UTC -02:45",
+      "UTC -02:30",
+      "UTC -02:15",
+      "UTC -02:00",
+      "UTC -01:45",
+      "UTC -01:30",
+      "UTC -01:15",
+      "UTC -01:00",
+      "UTC -00:45",
+      "UTC -00:30",
+      "UTC -00:15",
+      "UTC +00:00",
+      "UTC +00:15",
+      "UTC +00:30",
+      "UTC +00:45",
+      "UTC +01:00",
+      "UTC +01:15",
+      "UTC +01:30",
+      "UTC +01:45",
+      "UTC +02:00",
+      "UTC +02:15",
+      "UTC +02:30",
+      "UTC +02:45",
+      "UTC +03:00",
+      "UTC +03:15",
+      "UTC +03:30",
+      "UTC +03:45",
+      "UTC +04:00",
+      "UTC +04:15",
+      "UTC +04:30",
+      "UTC +04:45",
+      "UTC +05:00",
+      "UTC +05:15",
+      "UTC +05:30",
+      "UTC +05:45",
+      "UTC +06:00",
+      "UTC +06:15",
+      "UTC +06:30",
+      "UTC +06:45",
+      "UTC +07:00",
+      "UTC +07:15",
+      "UTC +07:30",
+      "UTC +07:45",
+      "UTC +08:00",
+      "UTC +08:15",
+      "UTC +08:30",
+      "UTC +08:45",
+      "UTC +09:00",
+      "UTC +09:15",
+      "UTC +09:30",
+      "UTC +09:45",
+      "UTC +10:00",
+      "UTC +10:15",
+      "UTC +10:30",
+      "UTC +10:45",
+      "UTC +11:00",
+      "UTC +11:15",
+      "UTC +11:30",
+      "UTC +11:45",
+      "UTC +12:00",
+      "UTC +12:15",
+      "UTC +12:30",
+      "UTC +12:45",
+      "UTC +13:00",
+      "UTC +13:15",
+      "UTC +13:30",
+      "UTC +13:45",
+      "UTC +14:00"
+    ]
+  },
+  {
+    "key": "section-data-and-remote-control",
+    "label": "Data and Remote Control",
+    "type": "section",
+    "group": "Connections"
+  },
+  {
+    "key": "external-data-band",
+    "label": "External data band (Menu 918)",
+    "type": "select",
+    "options": [
+      "A band",
+      "B band",
+      "TX A-RX B",
+      "RX A-TX B"
+    ]
+  },
+  {
+    "key": "external-data-speed",
+    "label": "External data speed (Menu 919)",
+    "type": "select",
+    "options": [
+      "1200 bps",
+      "9600 bps"
+    ]
+  },
+  {
+    "key": "sqc-output-source",
+    "label": "SQC output source (Menu 921)",
+    "type": "select",
+    "options": [
+      "Off",
+      "Busy",
+      "SQL",
+      "TX",
+      "Busy or TX",
+      "SQL or TX"
+    ]
+  },
+  {
+    "key": "remote-id",
+    "label": "Remote control ID (Menu 923)",
+    "type": "text",
+    "max_length": 3,
+    "placeholder": "000"
+  },
+  {
+    "key": "answer-back",
+    "label": "Remote control answer back (Menu 924)",
+    "type": "boolean"
+  },
+  {
+    "key": "com-port-speed",
+    "label": "COM port speed (Menu 929)",
+    "type": "select",
+    "options": [
+      "9600 bps",
+      "19200 bps",
+      "38400 bps",
+      "57600 bps"
+    ]
+  },
+  {
+    "key": "internal-data-band",
+    "label": "Data band (packet mode) (Menu 930)",
+    "type": "select",
+    "options": [
+      "A band",
+      "B band",
+      "TX A / RX B",
+      "RX A / TX B"
+    ]
+  },
+  {
+    "key": "section-aprs-basic",
+    "label": "APRS Basic",
+    "type": "section",
+    "group": "APRS"
+  },
+  {
+    "key": "aprs-my-callsign",
+    "label": "My call sign (Menu 600)",
+    "type": "text",
+    "max_length": 9
+  },
+  {
+    "key": "aprs-beacon-type",
+    "label": "Beacon type (Menu 600)",
+    "type": "select",
+    "options": [
+      "APRS",
+      "Navitra"
+    ]
+  },
+  {
+    "key": "aprs-lock",
+    "label": "APRS lock (Menu 600)",
+    "type": "select",
+    "options": [
+      "Off",
+      "Frequency",
+      "Frequency & PTT",
+      "Frequency & TNC",
+      "Frequency & PTT & TNC"
+    ]
+  },
+  {
+    "key": "section-aprs-internal-tnc",
+    "label": "APRS Internal TNC",
+    "type": "section",
+    "group": "APRS"
+  },
+  {
+    "key": "aprs-data-band",
+    "label": "Data band (Menu 601)",
+    "type": "select",
+    "options": [
+      "A band",
+      "B band",
+      "TX A / RX B",
+      "RX A / TX B"
+    ]
+  },
+  {
+    "key": "aprs-data-speed",
+    "label": "Packet data speed (Menu 601)",
+    "type": "select",
+    "options": [
+      "1200 bps",
+      "9600 bps"
+    ]
+  },
+  {
+    "key": "aprs-dcd-sense",
+    "label": "DCD sense (Menu 601)",
+    "type": "select",
+    "options": [
+      "D or RxD band",
+      "Both band",
+      "Ignore DCD"
+    ]
+  },
+  {
+    "key": "aprs-tx-delay",
+    "label": "TX delay (Menu 601)",
+    "type": "select",
+    "options": [
+      "100 ms",
+      "150 ms",
+      "200 ms",
+      "300 ms",
+      "400 ms",
+      "500 ms",
+      "750 ms",
+      "1000 ms"
+    ]
+  },
+  {
+    "key": "section-aprs-gps-and-waypoints",
+    "label": "APRS GPS and Waypoints",
+    "type": "section",
+    "group": "APRS"
+  },
+  {
+    "key": "aprs-gps-baud",
+    "label": "GPS port baud rate (Menu 602)",
+    "type": "select",
+    "options": [
+      "2400 bps",
+      "4800 bps",
+      "9600 bps"
+    ]
+  },
+  {
+    "key": "aprs-gps-input",
+    "label": "GPS data input (Menu 602)",
+    "type": "select",
+    "options": [
+      "Off",
+      "GPS",
+      "Weather (PeetBros)",
+      "Weather (Davis)"
+    ]
+  },
+  {
+    "key": "aprs-gps-output",
+    "label": "GPS data output (Menu 602)",
+    "type": "select",
+    "options": [
+      "Off",
+      "Waypoint",
+      "DGPS"
+    ]
+  },
+  {
+    "key": "aprs-waypoint-format",
+    "label": "Waypoint format (Menu 603)",
+    "type": "select",
+    "options": [
+      "NMEA",
+      "Magellan",
+      "Kenwood"
+    ]
+  },
+  {
+    "key": "aprs-waypoint-name",
+    "label": "Waypoint name length (Menu 603)",
+    "type": "select",
+    "options": [
+      "6-char",
+      "7-char",
+      "8-char",
+      "9-char"
+    ]
+  },
+  {
+    "key": "aprs-waypoint-output",
+    "label": "Waypoint output (Menu 603)",
+    "type": "select",
+    "options": [
+      "All",
+      "Local",
+      "Filtered"
+    ]
+  },
+  {
+    "key": "aprs-com-output",
+    "label": "COM port output (Menu 604)",
+    "type": "boolean"
+  },
+  {
+    "key": "section-aprs-my-position",
+    "label": "APRS My Position",
+    "type": "section",
+    "group": "APRS"
+  },
+  {
+    "key": "aprs-position-1-name",
+    "label": "My position 1 name (Menu 605)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "aprs-position-1-lat",
+    "label": "My position 1 latitude (Menu 605)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "N 40 29.240"
+  },
+  {
+    "key": "aprs-position-1-lon",
+    "label": "My position 1 longitude (Menu 605)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "W 104 55.840"
+  },
+  {
+    "key": "aprs-position-2-name",
+    "label": "My position 2 name (Menu 605)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "aprs-position-2-lat",
+    "label": "My position 2 latitude (Menu 605)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "N 40 29.240"
+  },
+  {
+    "key": "aprs-position-2-lon",
+    "label": "My position 2 longitude (Menu 605)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "W 104 55.840"
+  },
+  {
+    "key": "aprs-position-3-name",
+    "label": "My position 3 name (Menu 605)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "aprs-position-3-lat",
+    "label": "My position 3 latitude (Menu 605)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "N 40 29.240"
+  },
+  {
+    "key": "aprs-position-3-lon",
+    "label": "My position 3 longitude (Menu 605)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "W 104 55.840"
+  },
+  {
+    "key": "aprs-position-4-name",
+    "label": "My position 4 name (Menu 605)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "aprs-position-4-lat",
+    "label": "My position 4 latitude (Menu 605)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "N 40 29.240"
+  },
+  {
+    "key": "aprs-position-4-lon",
+    "label": "My position 4 longitude (Menu 605)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "W 104 55.840"
+  },
+  {
+    "key": "aprs-position-5-name",
+    "label": "My position 5 name (Menu 605)",
+    "type": "text",
+    "max_length": 8
+  },
+  {
+    "key": "aprs-position-5-lat",
+    "label": "My position 5 latitude (Menu 605)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "N 40 29.240"
+  },
+  {
+    "key": "aprs-position-5-lon",
+    "label": "My position 5 longitude (Menu 605)",
+    "type": "text",
+    "max_length": 13,
+    "placeholder": "W 104 55.840"
+  },
+  {
+    "key": "aprs-position-in-use",
+    "label": "My position channel in use (Menu 605)",
+    "type": "select",
+    "options": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+    ]
+  },
+  {
+    "key": "section-aprs-beacon-information",
+    "label": "APRS Beacon Information",
+    "type": "section",
+    "group": "APRS"
+  },
+  {
+    "key": "aprs-speed-info",
+    "label": "Speed information (Menu 606)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-altitude-info",
+    "label": "Altitude information (Menu 606)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-position-ambiguity",
+    "label": "Position ambiguity (Menu 606)",
+    "type": "select",
+    "options": [
+      "Off",
+      "1 digit",
+      "2 digits",
+      "3 digits",
+      "4 digits"
+    ]
+  },
+  {
+    "key": "aprs-position-comment",
+    "label": "Position comment (Menu 607)",
+    "type": "select",
+    "options": [
+      "Off duty",
+      "Enroute",
+      "In service",
+      "Returning",
+      "Committed",
+      "Special",
+      "Priority",
+      "Custom 0",
+      "Custom 1",
+      "Custom 2",
+      "Custom 3",
+      "Custom 4",
+      "Custom 5",
+      "Custom 6",
+      "Emergency!"
+    ]
+  },
+  {
+    "key": "section-aprs-status-text",
+    "label": "APRS Status Text",
+    "type": "section",
+    "group": "APRS"
+  },
+  {
+    "key": "aprs-status-text-1",
+    "label": "Status text 1 (Menu 608)",
+    "type": "text",
+    "max_length": 42
+  },
+  {
+    "key": "aprs-status-text-1-rate",
+    "label": "Status text 1 TX rate (Menu 608)",
+    "type": "select",
+    "options": [
+      "Off",
+      "1/1",
+      "1/2",
+      "1/3",
+      "1/4",
+      "1/5",
+      "1/6",
+      "1/7",
+      "1/8"
+    ]
+  },
+  {
+    "key": "aprs-status-text-2",
+    "label": "Status text 2 (Menu 608)",
+    "type": "text",
+    "max_length": 42
+  },
+  {
+    "key": "aprs-status-text-2-rate",
+    "label": "Status text 2 TX rate (Menu 608)",
+    "type": "select",
+    "options": [
+      "Off",
+      "1/1",
+      "1/2",
+      "1/3",
+      "1/4",
+      "1/5",
+      "1/6",
+      "1/7",
+      "1/8"
+    ]
+  },
+  {
+    "key": "aprs-status-text-3",
+    "label": "Status text 3 (Menu 608)",
+    "type": "text",
+    "max_length": 42
+  },
+  {
+    "key": "aprs-status-text-3-rate",
+    "label": "Status text 3 TX rate (Menu 608)",
+    "type": "select",
+    "options": [
+      "Off",
+      "1/1",
+      "1/2",
+      "1/3",
+      "1/4",
+      "1/5",
+      "1/6",
+      "1/7",
+      "1/8"
+    ]
+  },
+  {
+    "key": "aprs-status-text-4",
+    "label": "Status text 4 (Menu 608)",
+    "type": "text",
+    "max_length": 42
+  },
+  {
+    "key": "aprs-status-text-4-rate",
+    "label": "Status text 4 TX rate (Menu 608)",
+    "type": "select",
+    "options": [
+      "Off",
+      "1/1",
+      "1/2",
+      "1/3",
+      "1/4",
+      "1/5",
+      "1/6",
+      "1/7",
+      "1/8"
+    ]
+  },
+  {
+    "key": "aprs-status-text-5",
+    "label": "Status text 5 (Menu 608)",
+    "type": "text",
+    "max_length": 42
+  },
+  {
+    "key": "aprs-status-text-5-rate",
+    "label": "Status text 5 TX rate (Menu 608)",
+    "type": "select",
+    "options": [
+      "Off",
+      "1/1",
+      "1/2",
+      "1/3",
+      "1/4",
+      "1/5",
+      "1/6",
+      "1/7",
+      "1/8"
+    ]
+  },
+  {
+    "key": "aprs-status-text-in-use",
+    "label": "Status text in use (Menu 608)",
+    "type": "select",
+    "options": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+    ]
+  },
+  {
+    "key": "section-aprs-packet-filter",
+    "label": "APRS Packet Filter",
+    "type": "section",
+    "group": "APRS"
+  },
+  {
+    "key": "aprs-filter-weather",
+    "label": "Packet filter: Weather (Menu 609)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-filter-mobile",
+    "label": "Packet filter: Mobile (Menu 609)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-filter-navitra",
+    "label": "Packet filter: Navitra (Menu 609)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-filter-digi",
+    "label": "Packet filter: Digipeater (Menu 609)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-filter-object",
+    "label": "Packet filter: Object (Menu 609)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-filter-others",
+    "label": "Packet filter: Others (Menu 609)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-position-limit",
+    "label": "Position limit (tens of miles or km, 0 is off) (Menu 609)",
+    "type": "integer",
+    "min": 0,
+    "max": 250
+  },
+  {
+    "key": "aprs-filter-1way",
+    "label": "Packet filter: 1-way (Menu 609)",
+    "type": "boolean"
+  },
+  {
+    "key": "section-aprs-beacon-transmission",
+    "label": "APRS Beacon Transmission",
+    "type": "section",
+    "group": "APRS"
+  },
+  {
+    "key": "aprs-station-icon",
+    "label": "Station icon (Menu 610)",
+    "type": "text",
+    "max_length": 2,
+    "placeholder": "/-"
+  },
+  {
+    "key": "aprs-beacon-method",
+    "label": "Beacon TX method (Menu 611)",
+    "type": "select",
+    "options": [
+      "Manual",
+      "PTT",
+      "Auto",
+      "SmartBeaconing"
+    ]
+  },
+  {
+    "key": "aprs-beacon-interval",
+    "label": "Beacon initial interval (Menu 611)",
+    "type": "select",
+    "options": [
+      "0.2 min",
+      "0.5 min",
+      "1 min",
+      "2 min",
+      "3 min",
+      "5 min",
+      "10 min",
+      "20 min",
+      "30 min",
+      "60 min"
+    ]
+  },
+  {
+    "key": "aprs-decay-algorithm",
+    "label": "Decay algorithm (Menu 611)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-proportional-pathing",
+    "label": "Proportional pathing (Menu 611)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-path-type",
+    "label": "Packet path type (Menu 612)",
+    "type": "select",
+    "options": [
+      "New-N Paradigm",
+      "Relay Paradigm",
+      "State / Section / Region",
+      "Others"
+    ]
+  },
+  {
+    "key": "aprs-path-wide11",
+    "label": "New-N path: WIDE1-1 (Menu 612)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-path-newn-hops",
+    "label": "New-N path: total hops setting (Menu 612)",
+    "type": "select",
+    "options": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7"
+    ]
+  },
+  {
+    "key": "aprs-path-relay",
+    "label": "Relay path: RELAY (Menu 612)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-path-relay-hops",
+    "label": "Relay path: total hops setting (Menu 612)",
+    "type": "select",
+    "options": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7"
+    ]
+  },
+  {
+    "key": "aprs-path-state",
+    "label": "State path: abbreviation (Menu 612)",
+    "type": "text",
+    "max_length": 5
+  },
+  {
+    "key": "aprs-path-state-hops",
+    "label": "State path: total hops setting (Menu 612)",
+    "type": "select",
+    "options": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7"
+    ]
+  },
+  {
+    "key": "aprs-path-others",
+    "label": "Others path (Menu 612)",
+    "type": "text",
+    "max_length": 79
+  },
+  {
+    "key": "aprs-network",
+    "label": "Network (Menu 613)",
+    "type": "select",
+    "options": [
+      "APRS",
+      "ALTNET"
+    ]
+  },
+  {
+    "key": "aprs-altnet",
+    "label": "ALTNET name (Menu 613)",
+    "type": "text",
+    "max_length": 9
+  },
+  {
+    "key": "aprs-qsy-status",
+    "label": "QSY in status (Menu 632)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-qsy-tone",
+    "label": "QSY tone and narrow (Menu 632)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-qsy-shift",
+    "label": "QSY shift and offset (Menu 632)",
+    "type": "boolean"
+  },
+  {
+    "key": "section-aprs-smartbeaconing",
+    "label": "APRS SmartBeaconing",
+    "type": "section",
+    "group": "APRS"
+  },
+  {
+    "key": "aprs-smart-low-speed",
+    "label": "SmartBeaconing low speed (Menu 630)",
+    "type": "integer",
+    "min": 2,
+    "max": 30
+  },
+  {
+    "key": "aprs-smart-high-speed",
+    "label": "SmartBeaconing high speed (Menu 630)",
+    "type": "integer",
+    "min": 2,
+    "max": 90
+  },
+  {
+    "key": "aprs-smart-slow-rate",
+    "label": "SmartBeaconing slow rate (minutes) (Menu 630)",
+    "type": "integer",
+    "min": 1,
+    "max": 100
+  },
+  {
+    "key": "aprs-smart-fast-rate",
+    "label": "SmartBeaconing fast rate (seconds) (Menu 630)",
+    "type": "integer",
+    "min": 10,
+    "max": 180
+  },
+  {
+    "key": "aprs-smart-turn-angle",
+    "label": "SmartBeaconing turn angle (degrees) (Menu 631)",
+    "type": "integer",
+    "min": 5,
+    "max": 90
+  },
+  {
+    "key": "aprs-smart-turn-slope",
+    "label": "SmartBeaconing turn slope (10 degrees/speed) (Menu 631)",
+    "type": "integer",
+    "min": 1,
+    "max": 255
+  },
+  {
+    "key": "aprs-smart-turn-time",
+    "label": "SmartBeaconing turn time (seconds) (Menu 631)",
+    "type": "integer",
+    "min": 5,
+    "max": 180
+  },
+  {
+    "key": "section-aprs-voice-alert-and-weather-station",
+    "label": "APRS Voice Alert and Weather Station",
+    "type": "section",
+    "group": "APRS"
+  },
+  {
+    "key": "aprs-voice-alert",
+    "label": "Voice alert (Menu 614)",
+    "type": "select",
+    "options": [
+      "Off",
+      "On",
+      "RX only"
+    ]
+  },
+  {
+    "key": "aprs-voice-alert-ctcss",
+    "label": "Voice alert CTCSS frequency (Menu 614)",
+    "type": "select",
+    "options": [
+      "67.0 Hz",
+      "69.3 Hz",
+      "71.9 Hz",
+      "74.4 Hz",
+      "77.0 Hz",
+      "79.7 Hz",
+      "82.5 Hz",
+      "85.4 Hz",
+      "88.5 Hz",
+      "91.5 Hz",
+      "94.8 Hz",
+      "97.4 Hz",
+      "100.0 Hz",
+      "103.5 Hz",
+      "107.2 Hz",
+      "110.9 Hz",
+      "114.8 Hz",
+      "118.8 Hz",
+      "123.0 Hz",
+      "127.3 Hz",
+      "131.8 Hz",
+      "136.5 Hz",
+      "141.3 Hz",
+      "146.2 Hz",
+      "151.4 Hz",
+      "156.7 Hz",
+      "162.2 Hz",
+      "167.9 Hz",
+      "173.8 Hz",
+      "179.9 Hz",
+      "186.2 Hz",
+      "192.8 Hz",
+      "203.5 Hz",
+      "206.5 Hz",
+      "210.7 Hz",
+      "218.1 Hz",
+      "225.7 Hz",
+      "229.1 Hz",
+      "233.6 Hz",
+      "241.8 Hz",
+      "250.3 Hz",
+      "254.1 Hz"
+    ]
+  },
+  {
+    "key": "aprs-wx-transmit",
+    "label": "Weather station transmit (Menu 616)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-wx-interval",
+    "label": "Weather station transmit interval (Menu 616)",
+    "type": "select",
+    "options": [
+      "5 min",
+      "10 min",
+      "30 min",
+      "60 min"
+    ]
+  },
+  {
+    "key": "section-aprs-digipeater",
+    "label": "APRS Digipeater",
+    "type": "section",
+    "group": "APRS"
+  },
+  {
+    "key": "aprs-digipeat",
+    "label": "Digipeat (Menu 615)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-ui-check-time",
+    "label": "UI check time (seconds) (Menu 617)",
+    "type": "integer",
+    "min": 0,
+    "max": 250
+  },
+  {
+    "key": "aprs-uidigi",
+    "label": "UIdigi (Menu 618)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-uidigi-aliases",
+    "label": "UIdigi aliases (Menu 618)",
+    "type": "text",
+    "max_length": 39
+  },
+  {
+    "key": "aprs-uiflood",
+    "label": "UIflood (Menu 619)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-uiflood-alias",
+    "label": "UIflood alias (Menu 619)",
+    "type": "text",
+    "max_length": 5
+  },
+  {
+    "key": "aprs-uiflood-substitution",
+    "label": "UIflood substitution (Menu 619)",
+    "type": "select",
+    "options": [
+      "ID",
+      "NOID",
+      "FIRST"
+    ]
+  },
+  {
+    "key": "aprs-uitrace",
+    "label": "UItrace (Menu 620)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-uitrace-alias",
+    "label": "UItrace alias (Menu 620)",
+    "type": "text",
+    "max_length": 5
+  },
+  {
+    "key": "section-aprs-messages",
+    "label": "APRS Messages",
+    "type": "section",
+    "group": "APRS"
+  },
+  {
+    "key": "aprs-phrase-1",
+    "label": "User phrase 1 (Menu 621)",
+    "type": "text",
+    "max_length": 32
+  },
+  {
+    "key": "aprs-phrase-2",
+    "label": "User phrase 2 (Menu 621)",
+    "type": "text",
+    "max_length": 32
+  },
+  {
+    "key": "aprs-phrase-3",
+    "label": "User phrase 3 (Menu 621)",
+    "type": "text",
+    "max_length": 32
+  },
+  {
+    "key": "aprs-phrase-4",
+    "label": "User phrase 4 (Menu 621)",
+    "type": "text",
+    "max_length": 32
+  },
+  {
+    "key": "aprs-phrase-5",
+    "label": "User phrase 5 (Menu 621)",
+    "type": "text",
+    "max_length": 32
+  },
+  {
+    "key": "aprs-phrase-6",
+    "label": "User phrase 6 (Menu 621)",
+    "type": "text",
+    "max_length": 32
+  },
+  {
+    "key": "aprs-phrase-7",
+    "label": "User phrase 7 (Menu 621)",
+    "type": "text",
+    "max_length": 32
+  },
+  {
+    "key": "aprs-phrase-8",
+    "label": "User phrase 8 (Menu 621)",
+    "type": "text",
+    "max_length": 32
+  },
+  {
+    "key": "aprs-auto-reply",
+    "label": "Automatic message reply (Menu 622)",
+    "type": "select",
+    "options": [
+      "Off",
+      "On, no delay",
+      "On, 10 s delay",
+      "On, 30 s delay"
+    ]
+  },
+  {
+    "key": "aprs-auto-reply-text",
+    "label": "Automatic reply text (Menu 622)",
+    "type": "text",
+    "max_length": 49
+  },
+  {
+    "key": "aprs-auto-reply-to",
+    "label": "Automatic reply to call sign (Menu 622)",
+    "type": "text",
+    "max_length": 9
+  },
+  {
+    "key": "aprs-message-groups",
+    "label": "Message group codes (Menu 623)",
+    "type": "text",
+    "max_length": 59
+  },
+  {
+    "key": "aprs-bulletin-groups",
+    "label": "Bulletin group codes (Menu 623)",
+    "type": "text",
+    "max_length": 29
+  },
+  {
+    "key": "section-aprs-display-and-sound",
+    "label": "APRS Display and Sound",
+    "type": "section",
+    "group": "APRS"
+  },
+  {
+    "key": "aprs-rx-beep",
+    "label": "RX beep (Menu 624)",
+    "type": "select",
+    "options": [
+      "All",
+      "All new",
+      "Mine",
+      "Message only",
+      "Off"
+    ]
+  },
+  {
+    "key": "aprs-tx-beep",
+    "label": "TX beep (Menu 624)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-voice",
+    "label": "APRS voice (Menu 624)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-special-call",
+    "label": "Special call (Menu 624)",
+    "type": "text",
+    "max_length": 9
+  },
+  {
+    "key": "aprs-interrupt-display-area",
+    "label": "Interrupt display area (Menu 625)",
+    "type": "select",
+    "options": [
+      "Off",
+      "Half",
+      "Entire",
+      "Entire always"
+    ]
+  },
+  {
+    "key": "aprs-auto-brightness",
+    "label": "Interrupt automatic brightness (Menu 625)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-change-colour",
+    "label": "Interrupt colour change (Menu 625)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-interrupt-time",
+    "label": "Interrupt time (Menu 625)",
+    "type": "select",
+    "options": [
+      "3 s",
+      "5 s",
+      "10 s",
+      "Infinite"
+    ]
+  },
+  {
+    "key": "aprs-temperature-unit",
+    "label": "Temperature unit (Menu 626)",
+    "type": "select",
+    "options": [
+      "Fahrenheit",
+      "Celsius"
+    ]
+  },
+  {
+    "key": "aprs-speed-unit",
+    "label": "Speed and distance unit (Menu 626)",
+    "type": "select",
+    "options": [
+      "mi/h, mile",
+      "km/h, km",
+      "knots, nm"
+    ]
+  },
+  {
+    "key": "aprs-altitude-unit",
+    "label": "Altitude and rain unit (Menu 626)",
+    "type": "select",
+    "options": [
+      "feet, inch",
+      "m, mm"
+    ]
+  },
+  {
+    "key": "aprs-position-format",
+    "label": "Position format (Menu 627)",
+    "type": "select",
+    "options": [
+      "dd mm.mm",
+      "dd mm ss.s"
+    ]
+  },
+  {
+    "key": "aprs-grid-format",
+    "label": "Grid format (Menu 627)",
+    "type": "select",
+    "options": [
+      "Maidenhead Grid",
+      "SAR Grid (CONV)",
+      "SAR Grid (CELL)"
+    ]
+  },
+  {
+    "key": "section-aprs-navitra",
+    "label": "APRS NAVITRA",
+    "type": "section",
+    "group": "APRS"
+  },
+  {
+    "key": "aprs-navitra-group",
+    "label": "NAVITRA group mode (Menu 628)",
+    "type": "boolean"
+  },
+  {
+    "key": "aprs-navitra-code",
+    "label": "NAVITRA group code (Menu 628)",
+    "type": "text",
+    "max_length": 3
+  },
+  {
+    "key": "aprs-navitra-in-use",
+    "label": "NAVITRA message in use (Menu 629)",
+    "type": "select",
+    "options": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+    ]
+  },
+  {
+    "key": "aprs-navitra-1",
+    "label": "NAVITRA message 1 (Menu 629)",
+    "type": "text",
+    "max_length": 20
+  },
+  {
+    "key": "aprs-navitra-2",
+    "label": "NAVITRA message 2 (Menu 629)",
+    "type": "text",
+    "max_length": 20
+  },
+  {
+    "key": "aprs-navitra-3",
+    "label": "NAVITRA message 3 (Menu 629)",
+    "type": "text",
+    "max_length": 20
+  },
+  {
+    "key": "aprs-navitra-4",
+    "label": "NAVITRA message 4 (Menu 629)",
+    "type": "text",
+    "max_length": 20
+  },
+  {
+    "key": "aprs-navitra-5",
+    "label": "NAVITRA message 5 (Menu 629)",
+    "type": "text",
+    "max_length": 20
+  },
+  {
+    "key": "section-sky-command",
+    "label": "Sky Command",
+    "type": "section",
+    "group": "APRS"
+  },
+  {
+    "key": "sky-commander",
+    "label": "Sky Command commander call sign (Menu 700)",
+    "type": "text",
+    "max_length": 9
+  },
+  {
+    "key": "sky-transporter",
+    "label": "Sky Command transporter call sign (Menu 701)",
+    "type": "text",
+    "max_length": 9
+  },
+  {
+    "key": "sky-tone",
+    "label": "Sky Command tone frequency (Menu 702)",
+    "type": "select",
+    "options": [
+      "67.0 Hz",
+      "69.3 Hz",
+      "71.9 Hz",
+      "74.4 Hz",
+      "77.0 Hz",
+      "79.7 Hz",
+      "82.5 Hz",
+      "85.4 Hz",
+      "88.5 Hz",
+      "91.5 Hz",
+      "94.8 Hz",
+      "97.4 Hz",
+      "100.0 Hz",
+      "103.5 Hz",
+      "107.2 Hz",
+      "110.9 Hz",
+      "114.8 Hz",
+      "118.8 Hz",
+      "123.0 Hz",
+      "127.3 Hz",
+      "131.8 Hz",
+      "136.5 Hz",
+      "141.3 Hz",
+      "146.2 Hz",
+      "151.4 Hz",
+      "156.7 Hz",
+      "162.2 Hz",
+      "167.9 Hz",
+      "173.8 Hz",
+      "179.9 Hz",
+      "186.2 Hz",
+      "192.8 Hz",
+      "203.5 Hz",
+      "206.5 Hz",
+      "210.7 Hz",
+      "218.1 Hz",
+      "225.7 Hz",
+      "229.1 Hz",
+      "233.6 Hz",
+      "241.8 Hz",
+      "250.3 Hz",
+      "254.1 Hz"
+    ]
+  }
+]

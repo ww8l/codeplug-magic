@@ -206,6 +206,13 @@ pub(crate) enum W {
     Config,
     /// The live APRS/TNC block, `0x8100`.
     Aprs,
+    /// `0x0000`-`0x01FF`: repeater, remote control, DTMF and EchoLink memories.
+    /// ⚠ The first 16 bytes are the image's header, which no setting may touch.
+    /// TM-V71 and TM-D710G only; the TM-D710A's table does not use it.
+    Common,
+    /// The TM-D710**G**'s live APRS block. Not at the A's address and not laid
+    /// out like it: 0x700 bytes, past the end of a 16-bit image.
+    AprsG,
 }
 
 /// `0x0200` block 0; PM1-5 follow at a `0x200` stride, and this form never
@@ -214,22 +221,25 @@ const CONFIG_BASE: u16 = 0x0200;
 const CONFIG_LEN: usize = 0x200;
 
 impl W {
-    pub(crate) fn base(self) -> u16 {
+    pub(crate) fn base(self) -> u32 {
         match self {
-            W::Config => CONFIG_BASE,
-            W::Aprs => APRS_LIVE,
+            W::Config => CONFIG_BASE.into(),
+            W::Aprs => APRS_LIVE.into(),
+            W::Common => 0x0000,
+            W::AprsG => 0x1_0100,
         }
     }
     pub(crate) fn len(self) -> usize {
         match self {
             W::Config => CONFIG_LEN,
             W::Aprs => APRS_BLOCK_LEN,
+            W::Common => 0x200,
+            W::AprsG => 0x700,
         }
     }
-    pub(crate) const ALL: [W; 2] = [W::Config, W::Aprs];
 }
 
-/// The windows as read off the radio, in [`W::ALL`] order.
+/// The windows as read off the radio, in [`super::Variant::windows`] order.
 ///
 /// Carried as a list of `(window, bytes)` rather than a struct with a named
 /// field per window so that adding a third region is a table entry, not a new
@@ -264,8 +274,10 @@ impl AF {
     pub(crate) fn span(&self) -> usize {
         match self.kind {
             AK::Text { bytes, .. } => bytes,
-            AK::LatLon { .. } => 5,
-            AK::Symbol => 2,
+            AK::Digits { len, .. } => len,
+            AK::LatLon { .. } | AK::FineLatLon { .. } => 5,
+            AK::Target { .. } => 4,
+            AK::Symbol | AK::Uint16 { .. } => 2,
             AK::Bool | AK::Bit { .. } | AK::Enum { .. } | AK::Uint { .. } | AK::Ctcss => 1,
         }
     }
@@ -287,6 +299,12 @@ pub(crate) enum AK {
     /// this radio**: the APRS call sign pads with `00` and the power-on message
     /// with `FF`. Assuming one from the other would have been wrong.
     Text { bytes: usize, chars: usize, pad: u8 },
+    /// An ASCII digit string padded with `FF`. With `dtmf` it also takes
+    /// `A`-`D`, `*` and `#`, the last two stored as `E` and `F` (LA3QMA's DTMF
+    /// table; CHIRP's TM-D710G image holds `F9999E999` in a DTMF memory).
+    /// `exact` is for a number that is always `len` digits, the remote control
+    /// ID: padded like the others it would be an ID nobody could send.
+    Digits { len: usize, dtmf: bool, exact: bool },
     /// A 0-based index into the driver's own 42-tone CTCSS table — the same one
     /// the channel encoder uses, read rather than re-typed so the two cannot
     /// drift. Measured at `08` = 88.5 Hz and `0C` = 100.0 Hz.
@@ -307,6 +325,10 @@ pub(crate) enum AK {
     /// made an earlier split that put both flags up front fit the operator's own
     /// data perfectly and predict the wrong thing.
     LatLon { lon: bool },
+    /// [`AK::LatLon`] as the TM-D710**G** stores it: the same five bytes, but
+    /// the fraction counts TEN-thousandths. MCP-6A saves 34.56 as `22 E0 15`.
+    /// Reading one as the other puts a station up to a mile out.
+    FineLatLon { lon: bool },
     /// A station icon: the raw APRS symbol **table** byte then **code** byte,
     /// exactly two printable characters.
     ///
@@ -316,9 +338,30 @@ pub(crate) enum AK {
     /// manual, so the encoding rests on a standard instead of on a printed
     /// order this radio's manual has already got wrong three different ways.
     Symbol,
+    /// A 16-bit little-endian number. TM-D710G track log only.
+    Uint16 { min: u16, max: u16 },
+    /// Half of a TM-D710G target point (menu 504): `[deg][min][frac LE]`, the
+    /// fraction in ten-thousandths of a minute, with the hemisphere in a byte
+    /// the two halves share at record offset 18: bit 2 = south, bit 3 = west.
+    /// Not the [`AK::LatLon`] layout. Read off Kenwood's MCP-6A.
+    Target { lon: bool },
+}
+
+impl AK {
+    /// For a [`AK::Target`] field at `off`, where its hemisphere bit lives.
+    fn hemisphere(&self, off: usize) -> Option<(usize, u8)> {
+        match self {
+            AK::Target { lon: false } => Some((off + 8, 1 << 2)),
+            AK::Target { lon: true } => Some((off + 4, 1 << 3)),
+            _ => None,
+        }
+    }
 }
 
 include!("tmd710_image_table.rs");
+
+include!("tmv71_image_table.rs");
+include!("tmd710g_image_table.rs");
 
 /// `88.5 Hz` and friends, in table order.
 pub(crate) fn ctcss_labels() -> Vec<String> {
@@ -335,13 +378,31 @@ fn bytes_of<'a>(wins: &'a [(W, Vec<u8>)], f: &AF, n: usize) -> Option<&'a [u8]> 
 }
 
 /// Decode the windows into the profile form's shape.
-pub(crate) fn decode(wins: &[(W, Vec<u8>)], out: &mut Map<String, Value>) {
-    for f in TMD710_IMAGE_FIELDS {
+pub(crate) fn decode(wins: &[(W, Vec<u8>)], out: &mut Map<String, Value>, fields: &[AF]) {
+    for f in fields {
         if f.span() > 1 {
             let Some(raw) = bytes_of(wins, f, f.span()) else { continue };
             let value = match f.kind {
                 AK::Text { .. } | AK::Symbol => json!(trim_text(raw)),
-                AK::LatLon { lon } => json!(decode_latlon(raw, lon)),
+                AK::Digits { dtmf, .. } => {
+                    // CHIRP's G image holds ten spaces for an empty group link.
+                    let s = trim_text(raw).trim().to_string();
+                    json!(if dtmf { s.replace('E', "*").replace('F', "#") } else { s })
+                }
+                AK::LatLon { lon } => json!(decode_latlon(raw, lon, 3)),
+                AK::FineLatLon { lon } => json!(decode_latlon(raw, lon, 4)),
+                AK::Target { lon } => {
+                    let (at, mask) = f.kind.hemisphere(f.off).expect("a target has one");
+                    let Some((_, buf)) = wins.iter().find(|(w, _)| *w == f.win) else { continue };
+                    let mut half = raw.to_vec();
+                    if half.iter().any(|b| *b != 0) {
+                        half.push(u8::from(buf[at] & mask != 0));
+                    } else {
+                        half.push(0);
+                    }
+                    json!(decode_latlon(&half, lon, 4))
+                }
+                AK::Uint16 { .. } => json!(u16::from_le_bytes([raw[0], raw[1]])),
                 _ => unreachable!("{} spans {} bytes but is not a multi-byte kind", f.key, f.span()),
             };
             out.insert(f.key.to_string(), value);
@@ -350,7 +411,13 @@ pub(crate) fn decode(wins: &[(W, Vec<u8>)], out: &mut Map<String, Value>) {
         let Some(&b) = bytes_of(wins, f, 1).map(|s| &s[0]) else { continue };
         let value = match &f.kind {
             // Handled above; the `continue` there is what makes these arms dead.
-            AK::Text { .. } | AK::Symbol | AK::LatLon { .. } => {
+            AK::Text { .. }
+            | AK::Digits { .. }
+            | AK::Symbol
+            | AK::LatLon { .. }
+            | AK::FineLatLon { .. }
+            | AK::Target { .. }
+            | AK::Uint16 { .. } => {
                 unreachable!("multi-byte kinds decode before this match")
             }
             AK::Bool => json!(b != 0),
@@ -394,7 +461,7 @@ fn trim_text(raw: &[u8]) -> String {
 /// hold exactly that. It decodes to the empty string so the form shows a blank
 /// rather than a spurious position on the equator, and [`encode_latlon`] writes
 /// the zeros back for an empty string, so the round trip is exact.
-fn decode_latlon(raw: &[u8], lon: bool) -> String {
+fn decode_latlon(raw: &[u8], lon: bool, places: usize) -> String {
     if raw.iter().all(|b| *b == 0) {
         return String::new();
     }
@@ -415,11 +482,11 @@ fn decode_latlon(raw: &[u8], lon: bool) -> String {
     // the same position differently from the radio is a form you cannot check
     // against the radio.
     let deg = if lon { format!("{:03}", raw[0]) } else { format!("{:02}", raw[0]) };
-    format!("{hemi} {deg} {:02}.{frac:03}", raw[1])
+    format!("{hemi} {deg} {:02}.{frac:0places$}", raw[1])
 }
 
 /// `"N 40 29.240"` -> `[deg, min, frac lo, frac hi, hemisphere]`.
-fn encode_latlon(f: &AF, v: &Value, lon: bool) -> Result<Vec<u8>, String> {
+fn encode_latlon(f: &AF, v: &Value, lon: bool, places: usize) -> Result<Vec<u8>, String> {
     let raw = v
         .as_str()
         .ok_or_else(|| format!("{} expects text, got {v}", f.display()))?;
@@ -455,12 +522,12 @@ fn encode_latlon(f: &AF, v: &Value, lon: bool) -> Result<Vec<u8>, String> {
     };
     let (whole, frac) = match m.split_once('.') {
         Some((whole, fr)) => {
-            if fr.is_empty() || fr.len() > 3 || !fr.bytes().all(|b| b.is_ascii_digit()) {
+            if fr.is_empty() || fr.len() > places || !fr.bytes().all(|b| b.is_ascii_digit()) {
                 return Err(bad());
             }
             // Left-aligned, because it is a decimal fraction: ".5" is 500
             // thousandths of a minute, not 5.
-            (whole, format!("{fr:0<3}").parse::<u16>().map_err(|_| bad())?)
+            (whole, format!("{fr:0<places$}").parse::<u16>().map_err(|_| bad())?)
         }
         None => (m, 0),
     };
@@ -523,13 +590,51 @@ fn encode_text(f: &AF, v: &Value) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// A digit string as the radio stores it, or a refusal naming the character.
+fn encode_digits(f: &AF, v: &Value, len: usize, dtmf: bool, exact: bool) -> Result<Vec<u8>, String> {
+    let s = v
+        .as_str()
+        .ok_or_else(|| format!("{} expects text, got {v}", f.display()))?
+        .trim();
+    let mut out = Vec::with_capacity(len);
+    for c in s.chars() {
+        out.push(match c.to_ascii_uppercase() {
+            c @ '0'..='9' => c as u8,
+            c @ 'A'..='D' if dtmf => c as u8,
+            '*' if dtmf => b'E',
+            '#' if dtmf => b'F',
+            _ => {
+                let set = if dtmf { "0-9, A-D, * and #" } else { "the digits 0-9" };
+                return Err(format!("{} takes only {set}; got {c:?}", f.display()));
+            }
+        });
+    }
+    if out.len() > len {
+        return Err(format!("{} is {} digits; the radio holds {len}", f.display(), out.len()));
+    }
+    if exact && out.len() != len {
+        return Err(format!("{} is always {len} digits; got {s:?}", f.display()));
+    }
+    out.resize(len, 0xFF);
+    Ok(out)
+}
+
 /// One multi-byte field's value as the bytes the radio stores, or `None` when
 /// the field is a single byte and belongs to [`encode_one`].
 fn encode_multi(f: &AF, v: &Value) -> Option<Result<Vec<u8>, String>> {
     match f.kind {
         AK::Text { .. } => Some(encode_text(f, v)),
+        AK::Digits { len, dtmf, exact } => Some(encode_digits(f, v, len, dtmf, exact)),
         AK::Symbol => Some(encode_symbol(f, v)),
-        AK::LatLon { lon } => Some(encode_latlon(f, v, lon)),
+        AK::LatLon { lon } => Some(encode_latlon(f, v, lon, 3)),
+        AK::FineLatLon { lon } => Some(encode_latlon(f, v, lon, 4)),
+        // The fifth byte is the hemisphere, which `patch` folds into its bit.
+        AK::Target { lon } => Some(encode_latlon(f, v, lon, 4)),
+        AK::Uint16 { min, max } => Some(match v.as_u64() {
+            Some(n) if (u64::from(min)..=u64::from(max)).contains(&n) => Ok((n as u16).to_le_bytes().to_vec()),
+            Some(n) => Err(format!("{} is {n}, outside the radio's {min}..={max}", f.display())),
+            None => Err(format!("{} expects a number, got {v}", f.display())),
+        }),
         _ => None,
     }
 }
@@ -537,7 +642,13 @@ fn encode_multi(f: &AF, v: &Value) -> Option<Result<Vec<u8>, String>> {
 /// One form value as the byte the radio stores.
 fn encode_one(f: &AF, v: &Value) -> Result<u8, String> {
     Ok(match &f.kind {
-        AK::Text { .. } | AK::Symbol | AK::LatLon { .. } => {
+        AK::Text { .. }
+            | AK::Digits { .. }
+            | AK::Symbol
+            | AK::LatLon { .. }
+            | AK::FineLatLon { .. }
+            | AK::Target { .. }
+            | AK::Uint16 { .. } => {
             unreachable!("multi-byte kinds go through encode_multi")
         }
         AK::Bool | AK::Bit { .. } => match v.as_bool() {
@@ -597,15 +708,21 @@ fn encode_one(f: &AF, v: &Value) -> Result<u8, String> {
 ///
 /// Returns the patched windows and the number of form fields whose value moved.
 /// A masked byte counts once per field, which is what an operator changed.
-pub(crate) fn patch(base: &[(W, Vec<u8>)], settings: &Value) -> Result<(Windows, usize), String> {
+pub(crate) fn patch(
+    base: &[(W, Vec<u8>)],
+    settings: &Value,
+    fields: &[AF],
+) -> Result<(Windows, usize), String> {
     for (w, buf) in base {
         if buf.len() != w.len() {
             return Err(format!("{w:?} is {} bytes, got {}", w.len(), buf.len()));
         }
     }
+    let mut held = Map::new();
+    decode(base, &mut held, fields);
     let mut out: Vec<(W, Vec<u8>)> = base.to_vec();
     let mut changed = 0usize;
-    for f in TMD710_IMAGE_FIELDS {
+    for f in fields {
         let Some(v) = settings.get(f.key) else { continue };
         if v.is_null() {
             continue;
@@ -626,16 +743,32 @@ pub(crate) fn patch(base: &[(W, Vec<u8>)], settings: &Value) -> Result<(Windows,
         if v.as_str() == Some("") {
             continue;
         }
+        // A value the form shows because the radio holds it is not a change, so
+        // it is never re-encoded. That matters when the radio holds something
+        // this table would refuse to write: a TM-V71 ships with an eight
+        // character power-on message and shows six, and refusing it here would
+        // block every setting over a field nobody edited.
+        if held.get(f.key) == Some(v) {
+            continue;
+        }
         let Some((_, buf)) = out.iter_mut().find(|(w, _)| *w == f.win) else { continue };
 
         if let Some(encoded) = encode_multi(f, v) {
-            let encoded = encoded?;
+            let mut encoded = encoded?;
             let n = f.span();
+            let mut moved = false;
+            if let Some((at, mask)) = f.kind.hemisphere(f.off) {
+                let flag = encoded.pop().expect("five bytes") != 0;
+                let want = if flag { buf[at] | mask } else { buf[at] & !mask };
+                moved = want != buf[at];
+                buf[at] = want;
+            }
             debug_assert_eq!(encoded.len(), n, "{} encoded {} bytes", f.key, encoded.len());
             if buf[f.off..f.off + n] != encoded[..] {
                 buf[f.off..f.off + n].copy_from_slice(&encoded);
-                changed += 1;
+                moved = true;
             }
+            changed += usize::from(moved);
             continue;
         }
 
@@ -681,7 +814,7 @@ pub(crate) fn read_window(pm: &mut ProgramMode<'_>, w: W) -> Result<Vec<u8>, Str
     let mut out = Vec::with_capacity(w.len());
     while out.len() < w.len() {
         let want = (w.len() - out.len()).min(256);
-        let addr = w.base() + out.len() as u16;
+        let addr = w.base() + out.len() as u32;
         let got = pm.read(addr, if want == 256 { 0 } else { want as u8 })?;
         if got.len() != want {
             return Err(format!(
@@ -695,11 +828,24 @@ pub(crate) fn read_window(pm: &mut ProgramMode<'_>, w: W) -> Result<Vec<u8>, Str
 }
 
 /// Every window this form covers.
-pub(crate) fn read_all(pm: &mut ProgramMode<'_>) -> Result<Windows, String> {
-    W::ALL.iter().map(|w| Ok((*w, read_window(pm, *w)?))).collect()
+pub(crate) fn read_all(pm: &mut ProgramMode<'_>, windows: &[W]) -> Result<Windows, String> {
+    windows.iter().map(|w| Ok((*w, read_window(pm, *w)?))).collect()
 }
 
-/// Write only what changed, then **read the written spans back**.
+/// Bytes that did not read back as written, as `(window, offset)`.
+pub(crate) type NotKept = Vec<(W, usize)>;
+
+/// The settings the byte at `off` of window `w` belongs to.
+pub(crate) fn owners(fields: &[AF], w: W, off: usize) -> impl Iterator<Item = &AF> {
+    fields.iter().filter(move |f| {
+        f.win == w
+            && ((f.off..f.off + f.span()).contains(&off)
+                || f.kind.hemisphere(f.off).is_some_and(|(at, _)| at == off))
+    })
+}
+
+/// Write only what changed, then **read the written spans back**. Returns the
+/// spans written and the bytes that did not take.
 ///
 /// ⚠ The read-back is not belt and braces. This protocol answers a write with
 /// `0x06` whether or not the radio kept it — an APRS block once answered `06`
@@ -713,23 +859,21 @@ pub(crate) fn write_narrow(
     pm: &mut ProgramMode<'_>,
     base: &[(W, Vec<u8>)],
     wanted: &[(W, Vec<u8>)],
-) -> Result<(Vec<String>, bool), String> {
+) -> Result<(Vec<String>, NotKept), String> {
     let mut written = Vec::new();
-    let mut verified = true;
+    let mut bad = Vec::new();
     for (w, want) in wanted {
         let Some((_, have)) = base.iter().find(|(bw, _)| bw == w) else { continue };
         for (start, end) in differing_runs(have, want) {
-            let addr = w.base() + start as u16;
+            let addr = w.base() + start as u32;
             pm.write(addr, &want[start..end])?;
             written.push(format!("0x{addr:04X}+{}", end - start));
 
             let back = pm.read(addr, if end - start == 256 { 0 } else { (end - start) as u8 })?;
-            if back != want[start..end] {
-                verified = false;
-            }
+            bad.extend((start..end).filter(|i| back.get(i - start) != Some(&want[*i])).map(|i| (*w, i)));
         }
     }
-    Ok((written, verified))
+    Ok((written, bad))
 }
 
 #[cfg(test)]
@@ -784,7 +928,7 @@ mod tests {
 
     fn decoded() -> Map<String, Value> {
         let mut m = Map::new();
-        decode(&sample(), &mut m);
+        decode(&sample(), &mut m, TMD710_IMAGE_FIELDS);
         m
     }
 
@@ -812,6 +956,10 @@ mod tests {
                 // Both render as text, and both are unguessable without the
                 // example the schema carries as a placeholder — so the
                 // placeholder is part of what has to agree, not decoration.
+                AK::Digits { len, .. } => {
+                    assert_eq!(e["type"], "text", "{}", f.key);
+                    assert_eq!(e["max_length"], json!(len), "{}", f.key);
+                }
                 AK::Symbol | AK::LatLon { .. } => {
                     assert_eq!(e["type"], "text", "{}", f.key);
                     assert!(
@@ -826,6 +974,9 @@ mod tests {
                     // form's ("W 180 59.999").
                     let want = if matches!(f.kind, AK::Symbol) { 2 } else { 12 };
                     assert_eq!(e["max_length"], json!(want), "{}", f.key);
+                }
+                AK::Uint16 { .. } | AK::Target { .. } | AK::FineLatLon { .. } => {
+                    unreachable!("{}: a TM-D710G kind, checked in family_tests", f.key)
                 }
                 AK::Uint { min, max } => {
                     assert_eq!(e["type"], "integer", "{}", f.key);
@@ -961,7 +1112,7 @@ mod tests {
         // and which therefore runs into its neighbour — invisible to a check
         // that only compares starting offsets, and it would corrupt the field
         // next door on the first write.
-        let mut owner: std::collections::HashMap<(u16, usize, i16), &str> =
+        let mut owner: std::collections::HashMap<(u32, usize, i16), &str> =
             std::collections::HashMap::new();
         for f in TMD710_IMAGE_FIELDS {
             let bit = match f.kind {
@@ -1011,8 +1162,7 @@ mod tests {
         let base = sample();
         let (out, changed) = patch(
             &base,
-            &json!({ "aprs-my-callsign": "W1AW", "power-on-message": "HI" }),
-        )
+            &json!({ "aprs-my-callsign": "W1AW", "power-on-message": "HI" }), TMD710_IMAGE_FIELDS)
         .unwrap();
         assert_eq!(changed, 2);
         let aprs = &out.iter().find(|(w, _)| *w == W::Aprs).unwrap().1;
@@ -1026,12 +1176,12 @@ mod tests {
     #[test]
     fn text_too_long_for_the_field_is_refused() {
         let base = sample();
-        let err = patch(&base, &json!({ "aprs-my-callsign": "WW8L-12345" })).unwrap_err();
+        let err = patch(&base, &json!({ "aprs-my-callsign": "WW8L-12345" }), TMD710_IMAGE_FIELDS).unwrap_err();
         assert!(err.contains("10 characters") && err.contains("Menu 600"), "{err}");
-        let err = patch(&base, &json!({ "power-on-message": "TOO LONG!" })).unwrap_err();
+        let err = patch(&base, &json!({ "power-on-message": "TOO LONG!" }), TMD710_IMAGE_FIELDS).unwrap_err();
         assert!(err.contains("Menu 500"), "{err}");
         // Non-printable is refused too, rather than written as a control byte.
-        assert!(patch(&base, &json!({ "power-on-message": "A\u{7}B" })).is_err());
+        assert!(patch(&base, &json!({ "power-on-message": "A\u{7}B" }), TMD710_IMAGE_FIELDS).is_err());
     }
 
     /// ★ The packet filter as it was actually measured: `04` marked Digi (which
@@ -1048,7 +1198,7 @@ mod tests {
             let mut wins = sample();
             wins.iter_mut().find(|(w, _)| *w == W::Aprs).unwrap().1[0x167] = mask;
             let mut m = Map::new();
-            decode(&wins, &mut m);
+            decode(&wins, &mut m, TMD710_IMAGE_FIELDS);
             for k in ["weather", "mobile", "navitra", "digi", "object", "others"] {
                 assert_eq!(
                     m[&format!("aprs-filter-{k}")],
@@ -1072,7 +1222,7 @@ mod tests {
         }
         let cfg_before = base.iter().find(|(w, _)| *w == W::Config).unwrap().1.clone();
 
-        let (out, changed) = patch(&base, &json!({ "aprs-temperature-unit": "Celsius" })).unwrap();
+        let (out, changed) = patch(&base, &json!({ "aprs-temperature-unit": "Celsius" }), TMD710_IMAGE_FIELDS).unwrap();
         assert_eq!(changed, 1);
         let aprs = &out.iter().find(|(w, _)| *w == W::Aprs).unwrap().1;
         assert_eq!(aprs[0x362], 0x01);
@@ -1090,7 +1240,7 @@ mod tests {
     #[test]
     fn a_masked_field_changes_only_its_own_bit() {
         let base = sample();
-        let (out, changed) = patch(&base, &json!({ "aprs-filter-digi": false })).unwrap();
+        let (out, changed) = patch(&base, &json!({ "aprs-filter-digi": false }), TMD710_IMAGE_FIELDS).unwrap();
         assert_eq!(changed, 1);
         assert_eq!(
             out.iter().find(|(w, _)| *w == W::Aprs).unwrap().1[0x167],
@@ -1103,7 +1253,7 @@ mod tests {
     #[test]
     fn every_field_round_trips_through_its_labels() {
         let base = sample();
-        let (out, changed) = patch(&base, &Value::Object(decoded())).unwrap();
+        let (out, changed) = patch(&base, &Value::Object(decoded()), TMD710_IMAGE_FIELDS).unwrap();
         assert_eq!(changed, 0, "decoding and re-encoding must move nothing");
         assert_eq!(out, base);
     }
@@ -1115,9 +1265,9 @@ mod tests {
         let mut base = sample();
         base.iter_mut().find(|(w, _)| *w == W::Aprs).unwrap().1[0x087] = 64;
         let mut m = Map::new();
-        decode(&base, &mut m);
+        decode(&base, &mut m, TMD710_IMAGE_FIELDS);
         assert_eq!(m["aprs-position-comment"], json!(64));
-        let (out, _) = patch(&base, &Value::Object(m)).unwrap();
+        let (out, _) = patch(&base, &Value::Object(m), TMD710_IMAGE_FIELDS).unwrap();
         assert_eq!(out.iter().find(|(w, _)| *w == W::Aprs).unwrap().1[0x087], 64);
     }
 
@@ -1167,7 +1317,7 @@ mod tests {
         assert_eq!(v["aprs-position-2-lon"], json!("W 104 59.150"));
 
         let base = sample();
-        let (out, changed) = patch(&base, &v).expect("re-encode");
+        let (out, changed) = patch(&base, &v, TMD710_IMAGE_FIELDS).expect("re-encode");
         assert_eq!(changed, 0, "decoding and re-encoding the radio's own bytes moved one");
         assert_eq!(out, base);
     }
@@ -1182,14 +1332,14 @@ mod tests {
     #[test]
     fn the_poked_positions_decode_to_what_the_front_panel_showed() {
         // lat 12/34/321 with hemisphere 1, lon 98/12/654 with hemisphere 1
-        assert_eq!(decode_latlon(&[12, 34, 0x41, 0x01, 1], false), "S 12 34.321");
-        assert_eq!(decode_latlon(&[98, 12, 0x8E, 0x02, 1], true), "W 098 12.654");
+        assert_eq!(decode_latlon(&[12, 34, 0x41, 0x01, 1], false, 3), "S 12 34.321");
+        assert_eq!(decode_latlon(&[98, 12, 0x8E, 0x02, 1], true, 3), "W 098 12.654");
         // and the same slots with hemisphere 0, which read N and E on the screen
-        assert_eq!(decode_latlon(&[12, 34, 0x41, 0x01, 0], false), "N 12 34.321");
-        assert_eq!(decode_latlon(&[98, 12, 0x8E, 0x02, 0], true), "E 098 12.654");
+        assert_eq!(decode_latlon(&[12, 34, 0x41, 0x01, 0], false, 3), "N 12 34.321");
+        assert_eq!(decode_latlon(&[98, 12, 0x8E, 0x02, 0], true, 3), "E 098 12.654");
         // the second slot, a different set of digits entirely
-        assert_eq!(decode_latlon(&[56, 7, 0x7A, 0x03, 1], false), "S 56 07.890");
-        assert_eq!(decode_latlon(&[123, 45, 0x9E, 0x02, 0], true), "E 123 45.670");
+        assert_eq!(decode_latlon(&[56, 7, 0x7A, 0x03, 1], false, 3), "S 56 07.890");
+        assert_eq!(decode_latlon(&[123, 45, 0x9E, 0x02, 0], true, 3), "E 123 45.670");
     }
 
     #[test]
@@ -1197,15 +1347,15 @@ mod tests {
         let lat = field("aprs-position-1-lat");
         let want = vec![40, 29, 0xF0, 0x00, 0];
         for s in ["N 40 29.240", "n 40 29.240", "40 29.240 N", "  N   40   29.240  "] {
-            assert_eq!(encode_latlon(lat, &json!(s), false).expect(s), want, "{s:?}");
+            assert_eq!(encode_latlon(lat, &json!(s), false, 3).expect(s), want, "{s:?}");
         }
         // A fraction is DECIMAL, so ".5" is 500 thousandths of a minute, not 5.
         assert_eq!(
-            encode_latlon(lat, &json!("N 40 29.5"), false).expect("short fraction"),
+            encode_latlon(lat, &json!("N 40 29.5"), false, 3).expect("short fraction"),
             vec![40, 29, 0xF4, 0x01, 0]
         );
         assert_eq!(
-            encode_latlon(lat, &json!("N 40 29"), false).expect("no fraction"),
+            encode_latlon(lat, &json!("N 40 29"), false, 3).expect("no fraction"),
             vec![40, 29, 0, 0, 0]
         );
     }
@@ -1215,14 +1365,14 @@ mod tests {
         let lat = field("aprs-position-1-lat");
         let lon = field("aprs-position-1-lon");
         for s in ["E 40 29.240", "40 29.240", "N 91 00.000", "N 40 60.000", "N 40 29.2405"] {
-            assert!(encode_latlon(lat, &json!(s), false).is_err(), "{s:?} was accepted");
+            assert!(encode_latlon(lat, &json!(s), false, 3).is_err(), "{s:?} was accepted");
         }
         // A longitude reaches 180 and takes E/W, not N/S — the two halves do not
         // share a range or a letter pair.
-        assert!(encode_latlon(lon, &json!("N 104 55.840"), true).is_err());
-        assert!(encode_latlon(lon, &json!("W 104 55.840"), true).is_ok());
-        assert!(encode_latlon(lon, &json!("W 181 00.000"), true).is_err());
-        assert!(encode_latlon(lat, &json!("N 104 55.840"), false).is_err(), "past 90");
+        assert!(encode_latlon(lon, &json!("N 104 55.840"), true, 3).is_err());
+        assert!(encode_latlon(lon, &json!("W 104 55.840"), true, 3).is_ok());
+        assert!(encode_latlon(lon, &json!("W 181 00.000"), true, 3).is_err());
+        assert!(encode_latlon(lat, &json!("N 104 55.840"), false, 3).is_err(), "past 90");
     }
 
     /// An unused slot is all zeros on the radio and blank in the form, both ways.
@@ -1232,7 +1382,7 @@ mod tests {
         assert_eq!(v["aprs-position-3-lat"], json!(""), "slot 3 is unused");
         assert_eq!(v["aprs-position-5-lon"], json!(""));
         assert_eq!(
-            encode_latlon(field("aprs-position-3-lat"), &json!(""), false).expect("blank"),
+            encode_latlon(field("aprs-position-3-lat"), &json!(""), false, 3).expect("blank"),
             vec![0; 5]
         );
     }
@@ -1287,13 +1437,13 @@ mod tests {
             "aprs-position-1-lon": "",
             "aprs-station-icon": "",
         });
-        let (out, changed) = patch(&base, &blank).expect("a blank profile must not fail");
+        let (out, changed) = patch(&base, &blank, TMD710_IMAGE_FIELDS).expect("a blank profile must not fail");
         assert_eq!(changed, 0, "a blank field counted as a change");
         assert_eq!(out, base, "a blank profile rewrote the radio's own bytes");
 
         // And a value that IS set still lands, so this is not a blanket skip.
         let (out, changed) =
-            patch(&base, &json!({ "aprs-status-text-1": "CQ" })).expect("a real value");
+            patch(&base, &json!({ "aprs-status-text-1": "CQ" }), TMD710_IMAGE_FIELDS).expect("a real value");
         assert_eq!(changed, 1);
         let (_, aprs) = out.iter().find(|(w, _)| *w == W::Aprs).expect("aprs window");
         assert_eq!(&aprs[0x08A..0x08C], b"CQ");

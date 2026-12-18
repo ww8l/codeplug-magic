@@ -77,6 +77,8 @@ pub(crate) mod icom_id5100;
 pub(crate) mod kenwood_thd72;
 pub(crate) mod kenwood_thd75;
 pub(crate) mod kenwood_tmd710;
+pub(crate) mod kenwood_tmd710g;
+pub(crate) mod kenwood_tmv71;
 /// Phase 1 capture harness for the TM-D710 (#113). Throwaway, like the FT5D's
 /// `hw_probe`: it measures, it is never linked into the app, and it goes when
 /// the driver it is informing exists.
