@@ -313,6 +313,9 @@ pub(crate) enum Kind {{
     Choice {{ mask: u8, values: &'static [u8] }},
     /// DTMF digits 0-9 and A-D, one per byte as its value, padded 0xFF.
     Dtmf,
+    /// 15 DTMF cells (digits as [`Kind::Dtmf`], then `*` 0x0E and `#` 0x0F), padded
+    /// 0xFF, then how many are used. The TD-H3 and TD-H3 Plus only.
+    DtmfLen,
     /// ASCII text, padded with spaces.
     Text,
 }}

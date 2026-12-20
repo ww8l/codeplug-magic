@@ -27,6 +27,8 @@ use super::{backup_filename, download, ident, write_and_verify, TidradioTdh8, Va
 
 /// The DTMF digits CHIRP's `dtmfcharsani` allows: stored as their value.
 const DTMF_CHARS: &[u8] = b"0123456789ABCD";
+/// The digits a [`Kind::DtmfLen`] code may hold.
+const DTMF_LEN_CHARS: &[u8] = b"0123456789ABCD*#";
 
 impl SettingsReader for TidradioTdh8 {
     /// One session: the image read doubles as the backup.
@@ -62,11 +64,14 @@ impl SettingsWriter for TidradioTdh8 {
         let mut image = base.clone();
         let settings_json =
             serde_json::to_string(settings).map_err(|e| format!("invalid profile settings: {e}"))?;
+        let rejected = rejected_settings(schema_json, settings, |one| {
+            apply_profile_settings_for(v, &mut base.clone(), schema_json, one)
+        })?;
         let fields_written = apply_profile_settings_for(v, &mut image, schema_json, &settings_json)?;
         let report = |verified, note| SettingsWriteReport {
             fields_written,
             verified: Some(verified),
-            note,
+            note: with_rejected(note, &rejected),
             backup_path: backup_path.to_string_lossy().to_string(),
             expected_path: None,
             windows_written: Vec::new(),
@@ -74,7 +79,14 @@ impl SettingsWriter for TidradioTdh8 {
         if image == base {
             return Ok(report(
                 true,
-                Some("every setting already matched the radio — nothing was written".into()),
+                Some(
+                    if rejected.is_empty() {
+                        "every setting already matched the radio — nothing was written"
+                    } else {
+                        "every other setting already matched the radio — nothing was written."
+                    }
+                    .into(),
+                ),
             ));
         }
         let restore_hint = |e: String| {
@@ -137,7 +149,7 @@ pub(crate) fn decode_settings_from_image(
     Ok(Value::Object(out))
 }
 
-fn read_value(image: &[u8], f: &Field, options: &[String]) -> Value {
+pub(crate) fn read_value(image: &[u8], f: &Field, options: &[String]) -> Value {
     let raw = &image[f.at..f.at + f.len];
     match f.kind {
         Kind::Choice { mask, values } => {
@@ -162,12 +174,29 @@ fn read_value(image: &[u8], f: &Field, options: &[String]) -> Value {
                 .collect();
             digits.map_or(Value::Null, |s| json!(s))
         }
+        Kind::DtmfLen => {
+            let (cells, used) = (&raw[..raw.len() - 1], raw[raw.len() - 1] as usize);
+            if used == 0 || raw.iter().all(|&b| b == 0xFF) {
+                return json!("");
+            }
+            if used > cells.len() {
+                return Value::Null; // digits with no length: the radio has no code here
+            }
+            let digits: Option<String> = cells[..used]
+                .iter()
+                .map(|&b| DTMF_LEN_CHARS.get(b as usize).map(|&c| c as char))
+                .collect();
+            digits.map_or(Value::Null, |s| json!(s))
+        }
         // Printable ASCII padded with spaces is the text, trailing spaces off
         // (writing it back pads it the same way). Nothing printable at all —
         // a factory 0x00 / 0xFF fill — is blank. Text mixed with other bytes
         // comes back null: shown, it could only be rewritten without them.
         Kind::Text => {
             let printable = |b: &u8| (0x20..0x7F).contains(b);
+            // A TD-H3 or TD-H3 Plus may hold text padded with zeros instead.
+            let end = raw.iter().rposition(|&b| b != 0x00).map_or(0, |i| i + 1);
+            let raw = &raw[..end];
             if raw.iter().all(printable) {
                 json!(String::from_utf8_lossy(raw).trim_end())
             } else if raw.iter().all(|b| *b == 0x20 || !printable(b)) {
@@ -203,7 +232,41 @@ pub(crate) fn apply_profile_settings_for(
     Ok(placed)
 }
 
-fn put(image: &mut [u8], f: &Field, options: &[String], value: &Value) -> bool {
+/// The profile's values the encoder will not place (a DTMF code with a dash in
+/// it, text outside ASCII), each with its label, so a write can say which fields
+/// stayed as the radio had them. `apply` runs the encoder on a copy of the image.
+pub(crate) fn rejected_settings(
+    schema_json: &str,
+    settings: &Value,
+    apply: impl Fn(&str) -> Result<usize, String>,
+) -> Result<Vec<String>, String> {
+    let schema: Value =
+        serde_json::from_str(schema_json).map_err(|e| format!("invalid settings schema: {e}"))?;
+    let mut out = Vec::new();
+    for f in schema.as_array().into_iter().flatten() {
+        let Some(key) = f.get("key").and_then(Value::as_str) else { continue };
+        let Some(value) = settings.get(key) else { continue };
+        // Blank is "leave the radio alone".
+        if value.is_null() || value.as_str().is_some_and(|s| s.trim().is_empty()) {
+            continue;
+        }
+        if apply(&json!({ key: value }).to_string())? == 0 {
+            let label = f.get("label").and_then(Value::as_str).unwrap_or(key);
+            out.push(format!("{label} ({value} cannot be stored on this radio)"));
+        }
+    }
+    Ok(out)
+}
+
+/// A write's note with the rejected settings after it.
+pub(crate) fn with_rejected(note: Option<String>, rejected: &[String]) -> Option<String> {
+    match (note, crate::radios::settings_bounds::note_line_with(&[], rejected)) {
+        (Some(n), Some(r)) => Some(format!("{n} {r}")),
+        (n, r) => n.or(r),
+    }
+}
+
+pub(crate) fn put(image: &mut [u8], f: &Field, options: &[String], value: &Value) -> bool {
     let at = f.at;
     match f.kind {
         Kind::Choice { mask, values } => {
@@ -237,12 +300,34 @@ fn put(image: &mut [u8], f: &Field, options: &[String], value: &Value) -> bool {
             image[at..at + f.len].copy_from_slice(&out);
             true
         }
+        Kind::DtmfLen => {
+            let Some(code) = value.as_str().map(str::trim).filter(|s| !s.is_empty()) else {
+                return false;
+            };
+            if code.len() > f.len - 1 {
+                return false;
+            }
+            let mut out = vec![0xFFu8; f.len];
+            out[f.len - 1] = code.len() as u8;
+            for (i, c) in code.bytes().enumerate() {
+                match DTMF_LEN_CHARS.iter().position(|&d| d == c.to_ascii_uppercase()) {
+                    Some(d) => out[i] = d as u8,
+                    None => return false,
+                }
+            }
+            image[at..at + f.len].copy_from_slice(&out);
+            true
+        }
         Kind::Text => {
             let Some(text) = value.as_str().filter(|s| !s.trim().is_empty()) else {
                 return false;
             };
             if text.len() > f.len || !text.bytes().all(|b| (0x20..0x7F).contains(&b)) {
                 return false;
+            }
+            // The same text, however it is padded, is left as the radio has it.
+            if read_value(image, f, options).as_str() == Some(text.trim_end()) {
+                return true;
             }
             let mut out = vec![b' '; f.len];
             out[..text.len()].copy_from_slice(text.as_bytes());

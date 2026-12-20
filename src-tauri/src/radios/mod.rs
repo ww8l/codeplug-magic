@@ -93,6 +93,7 @@ pub(crate) mod settings_bounds;
 pub(crate) mod tidradio_tdh3;
 pub(crate) mod tidradio_tdh8;
 pub(crate) mod tidradio_tdh8ham;
+pub(crate) mod tidradio_tdh3plus;
 pub(crate) mod tidradio_tdh8g3;
 pub(crate) mod tidradio_tdh8g3ham;
 pub(crate) mod radtel_rt730;

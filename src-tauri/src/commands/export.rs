@@ -565,6 +565,14 @@ pub(crate) fn channel_fit(channel: &Channel, model: &RadioModel) -> ChannelFit {
     let tx_freq = tx_frequency(channel);
     let tx_ok = tx_capable(model, channel.rx_freq) && tx_capable(model, tx_freq);
     if tx_ok {
+        if mode == "AM"
+            && crate::radios::registry::driver_for_model(model).is_some_and(|d| d.am_receive_only())
+        {
+            return ChannelFit::ReceiveOnly(format!(
+                "Receive only — the {} does not transmit AM",
+                model.display_name
+            ));
+        }
         return ChannelFit::Included;
     }
 

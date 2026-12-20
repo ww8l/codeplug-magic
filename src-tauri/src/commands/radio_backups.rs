@@ -82,6 +82,7 @@ fn label_for(key: &str) -> String {
     match key {
         "uv5r" | "baofeng_uv5r" => "Baofeng UV-5R",
         "tdh3" | "tidradio_tdh3" => "TIDRADIO TD-H3",
+        "tdh3plus" | "tidradio_tdh3plus" => "TIDRADIO TD-H3 Plus",
         "anytone" | "anytone_atd890uv" => "AnyTone AT-D890UV",
         "ft5d" | "yaesu_ft5d" => "Yaesu FT5D",
         "yaesu_ft1d" => "Yaesu FT-1D",

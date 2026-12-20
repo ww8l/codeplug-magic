@@ -5,6 +5,8 @@
 //! contributors; CHIRP b63b38d1). Nobody here owns one of these radios: nothing
 //! about them has been confirmed on hardware, so every model ships Experimental
 //! and the app warns before every write. See `docs/radios/tidradio-tdh8-family.md`.
+//! The exception is the TD-H3 Plus, which joined later and is Hardware verified
+//! (`radios/tidradio_tdh3plus`).
 //!
 //! One `Variant` per CHIRP class, each in a folder of its own holding a
 //! `Variant` and a [`TidradioTdh8`] around it (the UV-17Pro family's pattern).
@@ -19,12 +21,13 @@
 //! magic and memory size ([`tidradio_tdh3::do_ident_with`] and friends) — the
 //! same bytes CHIRP sends, the only difference between the models on the wire.
 //!
-//! ## Three memory layouts
+//! ## Four memory layouts
 //!
 //! | layout | models | image | names | used / scan bitmaps |
 //! |---|---|---|---|---|
 //! | H8 | TD-H8 (1st/2nd gen), TD-H8 HAM | 8 + 0x1F00 | 16-byte cells at 0x0D48 | 0x1A08 / 0x1A28 |
 //! | H3 | TD-H8 3rd Gen (+ HAM) — the TD-H3's own layout | 8 + 0x2000 | 8-byte cells at 0x0D48 | 0x1908 / 0x1928 |
+//! | H3 Plus | TD-H3 Plus | 8 + 0x3140, written to 0x1F80 | 8-byte cells at 0x0D48 | 0x1908 / 0x1928 |
 //! | RT-730 | Radtel RT-730 | 8 + 0x6400 | 8-byte cells at 0x0D48 | 0x1A08 / 0x1A28 |
 //!
 //! Image offsets include the 8-byte ident the image starts with (CHIRP's
@@ -39,7 +42,7 @@ pub(crate) mod settings;
 pub(crate) mod settings_table;
 
 #[cfg(test)]
-mod fake_tests;
+pub(crate) mod fake_tests;
 #[cfg(test)]
 mod oracle;
 
@@ -78,6 +81,12 @@ pub(crate) struct Layout {
     /// CHIRP `_memsize`: reads run in 0x20 blocks from 0 while below it, and a
     /// write covers the same range (`_ranges_main`).
     pub memsize: u16,
+    /// Where a write stops. `memsize`, except on the TD-H3 Plus, whose memory
+    /// above 0x2000 is read into every backup and never written.
+    pub write_end: u16,
+    /// Bit 0 of a channel's last byte is AM (the TD-H3 Plus). Elsewhere the radio
+    /// decides by frequency.
+    pub channel_am: bool,
     /// Distance between two names (`names[200]`): 16 on the H8, whose name cell
     /// is followed by 8 bytes CHIRP does not map.
     pub name_stride: usize,
@@ -93,12 +102,19 @@ impl Layout {
     pub(crate) const fn image_len(&self) -> usize {
         IDENT_LEN + (self.memsize as usize).div_ceil(BLOCK) * BLOCK
     }
+
+    /// The end of the part of the image a write covers.
+    pub(crate) const fn written_len(&self) -> usize {
+        IDENT_LEN + (self.write_end as usize).div_ceil(BLOCK) * BLOCK
+    }
 }
 
 /// CHIRP `MEM_FORMAT`: the 1st/2nd generation TD-H8.
 pub(crate) static LAYOUT_H8: Layout = Layout {
     name: "H8",
     memsize: 0x1EEF,
+    write_end: 0x1EEF,
+    channel_am: false,
     name_stride: 16,
     used_base: 0x1A08,
     scan_base: 0x1A28,
@@ -109,16 +125,33 @@ pub(crate) static LAYOUT_H8: Layout = Layout {
 pub(crate) static LAYOUT_H3: Layout = Layout {
     name: "H3",
     memsize: 0x1FEF,
+    write_end: 0x1FEF,
+    channel_am: false,
     name_stride: 8,
     used_base: 0x1908,
     scan_base: 0x1928,
     fields: FIELDS_H3,
 };
 
+/// The TD-H3 Plus: the TD-H3's layout plus memory at 0x3000-0x313F
+/// (`radios/tidradio_tdh3plus`).
+pub(crate) static LAYOUT_H3PLUS: Layout = Layout {
+    name: "H3 Plus",
+    memsize: 0x3140,
+    write_end: 0x1F80,
+    channel_am: true,
+    name_stride: 8,
+    used_base: 0x1908,
+    scan_base: 0x1928,
+    fields: crate::radios::tidradio_tdh3plus::settings_table::FIELDS_H3PLUS,
+};
+
 /// CHIRP `MEM_FORMAT_RT730`.
 pub(crate) static LAYOUT_RT730: Layout = Layout {
     name: "RT-730",
     memsize: 0x6400,
+    write_end: 0x6400,
+    channel_am: false,
     name_stride: 8,
     used_base: 0x1A08,
     scan_base: 0x1A28,
@@ -202,6 +235,8 @@ const FAMILY_PREFIXES: &[(&str, &str)] = &[
     ("tidradio_tdh8g3ham", "TD-H8 3rd Gen HAM"),
     ("rt730", "RT-730"),
     ("radtel_rt730", "RT-730"),
+    ("tdh3plus", "TD-H3 Plus"),
+    ("tidradio_tdh3plus", "TD-H3 Plus"),
     ("tdh3", "TD-H3"),
     ("tidradio_tdh3", "TD-H3"),
 ];
@@ -215,6 +250,7 @@ pub(crate) fn family() -> Vec<&'static Variant> {
         &crate::radios::tidradio_tdh8g3::VARIANT,
         &crate::radios::tidradio_tdh8g3ham::VARIANT,
         &crate::radios::radtel_rt730::VARIANT,
+        &crate::radios::tidradio_tdh3plus::VARIANT,
     ]
 }
 
@@ -244,6 +280,19 @@ impl RadioDriver for TidradioTdh8 {
         } else {
             &["FM", "NFM"]
         }
+    }
+
+    /// Seen on a real Plus (2026-12-20); nobody has checked the others.
+    fn connection_hint(&self) -> Option<&'static str> {
+        self.0.layout.channel_am.then_some(
+            "If a read, write or restore says \u{201c}no response\u{201d} right after \
+             another one, switch the radio off and on first.",
+        )
+    }
+
+    /// The Plus transmits FM on an AM channel (CHIRP issue 11968).
+    fn am_receive_only(&self) -> bool {
+        self.0.layout.channel_am
     }
 
     fn identify(&self, port: &str) -> Result<RadioIdentity, String> {
@@ -297,8 +346,7 @@ impl ImageRestorer for TidradioTdh8 {
         check_restore_image_for(self.0, &image)?;
         let v = self.0;
         let mut p = tdh3::open_port(port)?;
-        ident(&mut *p, v)?;
-        tdh3::upload_to(&mut *p, &image, v.layout.memsize)?;
+        restore_write(&mut *p, v, &image)?;
         std::thread::sleep(SETTLE);
         // Every block was acknowledged by now: a read-back that cannot run must
         // say so, or it reads as a restore that never happened.
@@ -309,7 +357,7 @@ impl ImageRestorer for TidradioTdh8 {
                  before restoring again."
             )
         })?;
-        match compare(&image, &back) {
+        match compare(v, &image, &back) {
             None => Ok(()),
             Some(why) => Err(format!(
                 "the radio acknowledged the restore, but {why}. The radio does NOT hold this \
@@ -317,6 +365,18 @@ impl ImageRestorer for TidradioTdh8 {
             )),
         }
     }
+}
+
+/// The write half of a restore. A TD-H3 answers as a Plus, and a Plus backup
+/// would erase its power calibration, so for the Plus that is compared first.
+pub(crate) fn restore_write(p: &mut dyn SerialPort, v: &Variant, image: &[u8]) -> Result<(), String> {
+    ident(p, v)?;
+    if v.layout.channel_am {
+        tdh3::check_calibration(p, image)?;
+        std::thread::sleep(SETTLE);
+        reident(p, v)?;
+    }
+    tdh3::upload_to(p, image, v.layout.write_end)
 }
 
 impl ImageReader for TidradioTdh8 {
@@ -343,7 +403,7 @@ impl ImageProgrammer for TidradioTdh8 {
         check_restore_image_for(self.0, image)?;
         let mut p = tdh3::open_port(port)?;
         ident(&mut *p, self.0)?;
-        tdh3::upload_to(&mut *p, image, self.0.layout.memsize)
+        tdh3::upload_to(&mut *p, image, self.0.layout.write_end)
     }
 
     fn build_image(
@@ -403,8 +463,16 @@ impl ImageProgrammer for TidradioTdh8 {
         let mut image = base.clone();
         let channels_written = req.channels.len();
         patch_image(v, req.model, &mut image, req.channels);
+        let mut warnings = Vec::new();
         let settings_written = match req.settings {
             Some((settings, schema)) => {
+                warnings.extend(
+                    settings::rejected_settings(schema, settings, |one| {
+                        settings::apply_profile_settings_for(v, &mut base.clone(), schema, one)
+                    })?
+                    .into_iter()
+                    .map(|r| format!("Setting not written: {r}.")),
+                );
                 let settings_json = serde_json::to_string(settings)
                     .map_err(|e| format!("invalid profile settings: {e}"))?;
                 Some(settings::apply_profile_settings_for(v, &mut image, schema, &settings_json)?)
@@ -446,7 +514,7 @@ impl ImageProgrammer for TidradioTdh8 {
             expected_path: None,
             windows_written: Vec::new(),
             skipped: Vec::new(),
-            warnings: Vec::new(),
+            warnings,
         })
     }
 }
@@ -458,17 +526,17 @@ impl ImageProgrammer for TidradioTdh8 {
 /// The whole range goes out, as CHIRP writes it and as the TD-H3 is proven to
 /// take it. Nobody has measured whether one of these radios commits a block
 /// written alone, so a narrower write would be the untested path.
-fn write_and_verify(
+pub(crate) fn write_and_verify(
     p: &mut dyn SerialPort,
     v: &Variant,
     image: &[u8],
 ) -> Result<(bool, Option<String>), String> {
     std::thread::sleep(SETTLE);
     reident(p, v)?;
-    tdh3::upload_to(p, image, v.layout.memsize)?;
+    tdh3::upload_to(p, image, v.layout.write_end)?;
     std::thread::sleep(SETTLE);
     Ok(match reident(p, v).and_then(|i| download(p, v, &i)) {
-        Ok(back) => match compare(image, &back) {
+        Ok(back) => match compare(v, image, &back) {
             None => (true, None),
             Some(why) => (
                 false,
@@ -524,7 +592,8 @@ pub(crate) fn check_ident(v: &Variant, id: &[u8]) -> Result<(), String> {
         " The model code matches, but the ident's last bytes are not the FF FF CHIRP expects \
          (another firmware?), so it is not treated as this model."
     } else if id.starts_with(IDENT_HAM) {
-        " That is the ident of a HAM-locked unit: pick the HAM model of this radio."
+        " That is the ident of a HAM-locked unit: pick the HAM model of this radio, if the \
+         app has one."
     } else if id.starts_with(IDENT_OPEN) {
         " That is the ident of an unrestricted unit: pick the model without HAM in its name."
     } else if id.starts_with(IDENT_GMRS) {
@@ -543,7 +612,13 @@ pub(crate) fn check_ident(v: &Variant, id: &[u8]) -> Result<(), String> {
 
 /// The whole image, ident first: CHIRP's `_do_download`.
 pub(crate) fn download(p: &mut dyn SerialPort, v: &Variant, id: &[u8]) -> Result<Vec<u8>, String> {
-    let image = tdh3::download_to(p, id, v.layout.memsize)?;
+    let image = tdh3::download_to(p, id, v.layout.memsize).map_err(|e| {
+        if v.layout.channel_am {
+            format!("{e}. If this is a TD-H3 rather than a TD-H3 Plus, pick the TD-H3 model.")
+        } else {
+            e
+        }
+    })?;
     if image.len() != v.layout.image_len() {
         return Err(format!(
             "the read came back {} bytes, not the {} of a {} image (CHIRP's {} layout)",
@@ -553,15 +628,32 @@ pub(crate) fn download(p: &mut dyn SerialPort, v: &Variant, id: &[u8]) -> Result
             v.layout.name
         ));
     }
+    if v.layout.channel_am && is_a_plain_td_h3(&image) {
+        return Err(
+            "this looks like a TD-H3, not a TD-H3 Plus: it holds the TD-H3's power calibration \
+             and nothing in the memory only the Plus has. Pick the TD-H3 model. Nothing was \
+             written."
+                .into(),
+        );
+    }
     Ok(image)
 }
 
-/// `None` when every byte past the ident matches, else how many and where.
-fn compare(want: &[u8], got: &[u8]) -> Option<String> {
+/// The TD-H3 answers the Plus's magic with the Plus's ident, so only memory can
+/// tell them apart: a TD-H3 holds power calibration where both Plus images seen
+/// so far hold 0xFF, and the Plus has contents above 0x3000. Both signs are
+/// asked for, so neither alone can refuse a radio.
+fn is_a_plain_td_h3(image: &[u8]) -> bool {
+    !tdh3::power_tune_blank(image) && image[IDENT_LEN + 0x3000..].iter().all(|&b| b == 0xFF)
+}
+
+/// `None` when every byte a write covers reads back as sent, else how many
+/// differ and where.
+pub(crate) fn compare(v: &Variant, want: &[u8], got: &[u8]) -> Option<String> {
     if want.len() != got.len() {
         return Some(format!("{} bytes came back for {}", got.len(), want.len()));
     }
-    let differ: Vec<usize> = (IDENT_LEN..want.len()).filter(|&i| want[i] != got[i]).collect();
+    let differ: Vec<usize> = (IDENT_LEN..want.len().min(v.layout.written_len())).filter(|&i| want[i] != got[i]).collect();
     differ.first().map(|&i| {
         format!(
             "{} byte(s) read back differently, first at radio address 0x{:04X} (wrote 0x{:02X}, \
@@ -631,16 +723,25 @@ pub(crate) fn check_restore_image_for(v: &Variant, image: &[u8]) -> Result<(), S
 /// shape as this model's own; refuse it by the prefix in its name. A name with
 /// no family prefix (a CHIRP `.img`, a renamed file) is allowed.
 pub(crate) fn check_restore_file_name_for(v: &Variant, file_name: &str) -> Result<(), String> {
+    check_prefix(v.file_prefix, v.key, v.short, file_name)
+}
+
+/// The same for a model named outright: the TD-H3, which is not a [`Variant`].
+pub(crate) fn check_prefix(
+    file_prefix: &str,
+    key: &str,
+    short: &str,
+    file_name: &str,
+) -> Result<(), String> {
     let lower = file_name.to_ascii_lowercase();
     let writer = FAMILY_PREFIXES
         .iter()
         .filter(|(prefix, _)| lower.starts_with(&format!("{prefix}-")))
         .max_by_key(|(prefix, _)| prefix.len());
     match writer {
-        Some((prefix, model)) if *prefix != v.file_prefix && *prefix != v.key => Err(format!(
-            "{file_name} is a backup this app took from a {model}, not a {}. It is not written \
-             to this radio. Pick a {}-… backup.",
-            v.short, v.file_prefix
+        Some((prefix, model)) if *prefix != file_prefix && *prefix != key => Err(format!(
+            "{file_name} is a backup this app took from a {model}, not a {short}. It is not \
+             written to this radio. Pick a {file_prefix}-… backup."
         )),
         _ => Ok(()),
     }
@@ -682,7 +783,7 @@ fn in_airband(mhz: f64) -> bool {
     (108.0..136.0).contains(&mhz)
 }
 
-fn name_at(v: &Variant, n: usize) -> usize {
+pub(crate) fn name_at(v: &Variant, n: usize) -> usize {
     NAME_BASE + (n - 1) * v.layout.name_stride
 }
 
@@ -703,8 +804,12 @@ pub(crate) fn decode_channels(v: &Variant, image: &[u8]) -> Vec<DecodedChannel> 
         let rxtone = tdh3::lbcd_to_u32(&m[8..10]);
         let txtone = tdh3::lbcd_to_u32(&m[10..12]);
         // CHIRP falls back to the first level when the index is out of range.
-        let power = v.power.get(((m[14] >> 4) & 0x03) as usize).unwrap_or(&v.power[0]);
-        let mode = if in_airband(rx_mhz) {
+        // A TD-H3 Plus shows a stored 2 as High (seen on its screen). The others
+        // have three levels, and CHIRP reads a 3 as the lowest.
+        let spare = if v.layout.channel_am { v.power.len() - 1 } else { 0 };
+        let power = v.power.get(((m[14] >> 4) & 0x03) as usize).unwrap_or(&v.power[spare]);
+        let am = if v.layout.channel_am { m[15] & 0x01 != 0 } else { in_airband(rx_mhz) };
+        let mode = if am {
             "AM"
         } else if m[14] & 0x08 != 0 {
             "NFM"
@@ -761,6 +866,10 @@ fn power_index(v: &Variant, c: &Channel) -> u8 {
         .unwrap_or(v.power.len() - 1) as u8
 }
 
+fn is_am(c: &Channel) -> bool {
+    c.mode.as_deref().is_some_and(|m| m.eq_ignore_ascii_case("AM"))
+}
+
 /// One 16-byte record as CHIRP's `set_memory` builds it with no extras: zeros,
 /// then frequencies, tones, bandwidth and power. PTT-ID, BCL and frequency hop
 /// stay zero.
@@ -777,7 +886,20 @@ fn encode_channel(v: &Variant, c: &Channel, rx_only: bool) -> [u8; ENTRY_LEN] {
     m[10..12].copy_from_slice(&txtone);
     // CHIRP: `wide = 0` for FM, 1 for anything else (NFM, and AM in the air band).
     let fm = c.mode.as_deref().is_none_or(|s| s.eq_ignore_ascii_case("FM"));
-    m[14] = (power_index(v, c) << 4) | (u8::from(!fm) << 3);
+    // The Plus has an AM bit of its own, and there AM is not narrow.
+    let am = v.layout.channel_am && is_am(c);
+    m[14] = (power_index(v, c) << 4) | (u8::from(!fm && !am) << 3);
+    m[15] = u8::from(am);
+    // CHIRP's beta gives the Plus a shift direction as well as a transmit
+    // frequency. The TD-H3 has the field and ignores it (measured), so only the
+    // Plus is sent it.
+    if v.layout.channel_am && !rx_only {
+        m[14] |= match c.duplex.as_deref() {
+            Some("-") => 1,
+            Some("+") => 2,
+            _ => 0,
+        };
+    }
     m
 }
 
@@ -866,7 +988,8 @@ mod tests {
                 "{} not in FAMILY_PREFIXES",
                 v.file_prefix
             );
-            assert!(!v.hardware_verified, "{} is Experimental", v.key);
+            // The one model someone has run the ladder on.
+            assert_eq!(v.hardware_verified, v.key == "tidradio_tdh3plus", "{}", v.key);
         }
     }
 

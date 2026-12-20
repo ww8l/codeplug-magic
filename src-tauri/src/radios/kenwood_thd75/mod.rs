@@ -142,6 +142,7 @@ mod tests {
                 diagnostics: false,
                 after_write: None,
                 usb_direct: false,
+                connection_hint: None,
                 clears_unused_slots: true,
                 write_card_settings: true,
                 hardware_verified: true,

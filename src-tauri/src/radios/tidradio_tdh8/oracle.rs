@@ -256,6 +256,54 @@ fn oracle() {
     }
 }
 
+/// The TD-H3 Plus's channels on a real Plus image (`TDH3PLUS_IMG`), for
+/// `scripts/tidradio_tdh3_family/chirp_oracle.py` to repeat through CHIRP's beta.
+/// Its settings table is measured from that beta, so only channels are compared.
+#[test]
+#[ignore]
+fn plus_channels() {
+    let v = &crate::radios::tidradio_tdh3plus::VARIANT;
+    let base = std::fs::read(std::env::var("TDH3PLUS_IMG").expect("set TDH3PLUS_IMG")).unwrap();
+    let dir = std::path::PathBuf::from(std::env::var("TDH8_OUT").expect("set TDH8_OUT")).join(v.key);
+    std::fs::create_dir_all(&dir).unwrap();
+    let seed = crate::seed::test_model("TD-H3 Plus");
+    let mut rows = matrix();
+    rows.retain(|r| r.name != "MID"); // this model has two levels
+    let mut x = c(243.0);
+    x.mode = Some("AM".into());
+    let mut j = mem(243.0, "", 0.0);
+    j["mode"] = json!("AM");
+    rows.push(Row { name: "MILAIR", ch: x, chirp: j });
+    rows.retain(|r| !matches!(export::channel_fit(&r.ch, &seed), export::ChannelFit::Excluded(_)));
+    let slots: Vec<SlotChannel> = rows
+        .iter()
+        .enumerate()
+        .map(|(i, r)| SlotChannel { slot: i, name: r.name.to_string(), channel: r.ch.clone() })
+        .collect();
+    let mut img = base.clone();
+    patch_image(v, &seed, &mut img, &slots);
+    let chirp: Vec<Value> = rows
+        .iter()
+        .enumerate()
+        .map(|(i, r)| {
+            let mut j = r.chirp.clone();
+            j["number"] = json!(i + 1);
+            j["name"] = json!(r.name);
+            let rec = CHANNEL_BASE + (i + 1) * ENTRY_LEN;
+            if img[rec + 4..rec + 8] == [0xFF; 4] {
+                j["duplex"] = json!("off");
+                j["offset"] = json!(0);
+            }
+            j
+        })
+        .collect();
+    let write = |name: &str, bytes: &[u8]| std::fs::write(dir.join(name), bytes).unwrap();
+    write("base.bin", &base);
+    write("ours.bin", &img);
+    write("matrix.json", serde_json::to_string_pretty(&chirp).unwrap().as_bytes());
+    println!("{} memories", rows.len());
+}
+
 /// The restore gate against real files: every `.img` in the directories named
 /// by `TDH8_GATE_DIRS` (`:`-separated), under every family model. Prints which
 /// models would take each file; a person reads the table.

@@ -8,16 +8,14 @@
  * Adding a radio: if the generic dialog covers it (identify → download backup →
  * program → verify, all from `program_radio`), add NOTHING here and leave
  * `programming_ui` at 'generic'. Only radios needing bespoke controls — the
- * TD-H3's Radio Options tab, the AnyTone's three payloads — earn a line.
+ * AnyTone's separate Verify after its reboot — earn a line.
  */
 import type { ProgramDialog } from "../../lib/radioProgramming";
 import { ProgramRadioDialog } from "./ProgramRadioDialog";
-import { Tdh3ProgramDialog } from "./Tdh3ProgramDialog";
 import { AnytoneProgramDialog } from "./AnytoneProgramDialog";
 
 const PROGRAM_DIALOGS: Record<string, ProgramDialog> = {
   generic: ProgramRadioDialog,
-  tdh3: Tdh3ProgramDialog,
   anytone: AnytoneProgramDialog,
 };
 

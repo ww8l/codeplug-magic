@@ -165,7 +165,7 @@ fn a_write_covers_the_whole_range_ends_with_e_and_reads_back() {
         image[CHANNEL_BASE + ENTRY_LEN] = 0x00; // channel 1's first byte
         let (ok, note) = write_and_verify(&mut p, v, &image).unwrap();
         assert!(ok, "{}: {note:?}", v.key);
-        let want: Vec<u16> = (0..v.layout.memsize).step_by(BLOCK).collect();
+        let want: Vec<u16> = (0..v.layout.write_end).step_by(BLOCK).collect();
         assert_eq!(p.radio.writes, want, "{}", v.key);
         assert_eq!(p.radio.ends, 1, "{}", v.key);
         assert_eq!(p.radio.image(v), image, "{}", v.key);
@@ -195,9 +195,9 @@ fn a_read_back_that_differs_is_reported_not_hidden() {
     let mut p = port(FakeTdh8::new(v, v.ident));
     let id = ident(&mut p, v).unwrap();
     let base = download(&mut p, v, &id).unwrap();
-    assert!(compare(&base, &base).is_none());
+    assert!(compare(v, &base, &base).is_none());
     let mut other = base.clone();
     other[0x0CA9] ^= 0x01;
-    let why = compare(&base, &other).unwrap();
+    let why = compare(v, &base, &other).unwrap();
     assert!(why.contains("0x0CA1"), "{why}"); // radio address = image offset - 8
 }
