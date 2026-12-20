@@ -1,0 +1,689 @@
+[
+ {
+  "key": "section-general",
+  "label": "General",
+  "type": "section",
+  "group": "General"
+ },
+ {
+  "key": "save",
+  "label": "Power Save",
+  "type": "select",
+  "options": [
+   "Off",
+   "Level 1(1:1)",
+   "Level 2(1:2)",
+   "Level 3(1:3)",
+   "Level 4(1:4)"
+  ]
+ },
+ {
+  "key": "keyautolock",
+  "label": "Auto Keypad Lock",
+  "type": "boolean"
+ },
+ {
+  "key": "lang",
+  "label": "Language",
+  "type": "select",
+  "options": [
+   "English",
+   "Chinese",
+   "Turkish",
+   "Russian",
+   "German",
+   "Spanish",
+   "Italian",
+   "French"
+  ]
+ },
+ {
+  "key": "alarm",
+  "label": "Alarm Mode",
+  "type": "select",
+  "options": [
+   "On Site",
+   "TX Alarm"
+  ]
+ },
+ {
+  "key": "bt_on",
+  "label": "Bluetooth",
+  "type": "boolean"
+ },
+ {
+  "key": "bt_mode",
+  "label": "Bluetooth Mode",
+  "type": "select",
+  "options": [
+   "Receiver",
+   "Emitter"
+  ]
+ },
+ {
+  "key": "bt_odptt",
+  "label": "Bluetooth OD PTT",
+  "type": "select",
+  "options": [
+   "OD",
+   "OD+Analog"
+  ]
+ },
+ {
+  "key": "bt_odmode",
+  "label": "Bluetooth OD Mode",
+  "type": "select",
+  "options": [
+   "Local Mode",
+   "Forward Mode",
+   "Full Mode"
+  ]
+ },
+ {
+  "key": "bt_micgain",
+  "label": "Bluetooth Mic Gain",
+  "type": "select",
+  "options": [
+   "Gain Level 1",
+   "Gain Level 2",
+   "Gain Level 3",
+   "Gain Level 4",
+   "Gain Level 5"
+  ]
+ },
+ {
+  "key": "bt_spkgain",
+  "label": "Bluetooth Speaker Gain",
+  "type": "select",
+  "options": [
+   "Gain Level 1",
+   "Gain Level 2",
+   "Gain Level 3",
+   "Gain Level 4",
+   "Gain Level 5"
+  ]
+ },
+ {
+  "key": "section-display",
+  "label": "Display",
+  "type": "section",
+  "group": "Display"
+ },
+ {
+  "key": "ligcon",
+  "label": "Backlight Time",
+  "type": "select",
+  "options": [
+   "CONT",
+   "5s",
+   "10s",
+   "15s",
+   "30s"
+  ]
+ },
+ {
+  "key": "brightness",
+  "label": "Brightness",
+  "type": "select",
+  "options": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5"
+  ]
+ },
+ {
+  "key": "display",
+  "label": "Display Mode",
+  "type": "select",
+  "options": [
+   "Single",
+   "Dual",
+   "Classic"
+  ]
+ },
+ {
+  "key": "menucolor",
+  "label": "Menu Color",
+  "type": "select",
+  "options": [
+   "Blue",
+   "Red",
+   "Green",
+   "Yellow",
+   "Purple",
+   "Orange",
+   "L. Blue",
+   "Cyan",
+   "Gray",
+   "D. Blue",
+   "L. Green",
+   "Brown",
+   "Pink",
+   "B. Red",
+   "G. Blue",
+   "L. Gray",
+   "LG. Blue",
+   "LB. Blue"
+  ]
+ },
+ {
+  "key": "mdfa",
+  "label": "Display Type A",
+  "type": "select",
+  "options": [
+   "Freq + Number",
+   "Name + Number"
+  ]
+ },
+ {
+  "key": "mdfb",
+  "label": "Display Type B",
+  "type": "select",
+  "options": [
+   "Freq + Number",
+   "Name + Number"
+  ]
+ },
+ {
+  "key": "txled",
+  "label": "Screen On While Transmitting",
+  "type": "boolean"
+ },
+ {
+  "key": "rxled",
+  "label": "Screen On While Receiving",
+  "type": "boolean"
+ },
+ {
+  "key": "breathled",
+  "label": "Breathing LED",
+  "type": "select",
+  "options": [
+   "Off",
+   "5s",
+   "10s",
+   "15s",
+   "30s"
+  ]
+ },
+ {
+  "key": "ponmsg",
+  "label": "Power-On Display",
+  "type": "select",
+  "options": [
+   "Voltage",
+   "Message",
+   "Picture"
+  ]
+ },
+ {
+  "key": "poweron_msg.msg1",
+  "label": "Power-On Message 1",
+  "type": "text",
+  "max_length": 16
+ },
+ {
+  "key": "poweron_msg.msg2",
+  "label": "Power-On Message 2",
+  "type": "text",
+  "max_length": 16
+ },
+ {
+  "key": "poweron_msg.msg3",
+  "label": "Power-On Message 3",
+  "type": "text",
+  "max_length": 16
+ },
+ {
+  "key": "section-sounds",
+  "label": "Sounds",
+  "type": "section",
+  "group": "Sounds"
+ },
+ {
+  "key": "voiceprompt",
+  "label": "Voice Prompt",
+  "type": "boolean"
+ },
+ {
+  "key": "btnvoice",
+  "label": "Key Beep",
+  "type": "boolean"
+ },
+ {
+  "key": "rogerprompt",
+  "label": "Roger Beep",
+  "type": "select",
+  "options": [
+   "Off",
+   "TONE1",
+   "TONE2"
+  ]
+ },
+ {
+  "key": "section-transmit-receive",
+  "label": "Transmit & Receive",
+  "type": "section",
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "squelch",
+  "label": "Squelch Level",
+  "type": "select",
+  "options": [
+   "0",
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9"
+  ]
+ },
+ {
+  "key": "tot",
+  "label": "Time-Out Timer",
+  "type": "select",
+  "options": [
+   "Off",
+   "30s",
+   "60s",
+   "90s",
+   "120s",
+   "150s",
+   "180s",
+   "210s"
+  ]
+ },
+ {
+  "key": "sync",
+  "label": "Dual Watch",
+  "type": "boolean"
+ },
+ {
+  "key": "micgain",
+  "label": "Mic Gain",
+  "type": "select",
+  "options": [
+   "00",
+   "01",
+   "02",
+   "03",
+   "04",
+   "05",
+   "06",
+   "07",
+   "08",
+   "09"
+  ]
+ },
+ {
+  "key": "voxgain",
+  "label": "VOX Gain",
+  "type": "select",
+  "options": [
+   "Off",
+   "1",
+   "2",
+   "3",
+   "4",
+   "5"
+  ]
+ },
+ {
+  "key": "voxdelay",
+  "label": "VOX Delay",
+  "type": "select",
+  "options": [
+   "1.0s",
+   "2.0s",
+   "3.0s"
+  ]
+ },
+ {
+  "key": "tonevoice",
+  "label": "Repeater Tone Burst",
+  "type": "select",
+  "options": [
+   "1000 Hz",
+   "1450 Hz",
+   "1750 Hz",
+   "2100 Hz"
+  ]
+ },
+ {
+  "key": "tailclean",
+  "label": "Squelch Tail Elimination",
+  "type": "boolean"
+ },
+ {
+  "key": "tx220",
+  "label": "TX 200 MHz Enable",
+  "type": "boolean"
+ },
+ {
+  "key": "tx350",
+  "label": "TX 350 MHz Enable",
+  "type": "boolean"
+ },
+ {
+  "key": "tx500",
+  "label": "TX 500 MHz Enable",
+  "type": "boolean"
+ },
+ {
+  "key": "section-memory-vfo",
+  "label": "Memory & VFO",
+  "type": "section",
+  "group": "Memory & VFO"
+ },
+ {
+  "key": "aworkmode",
+  "label": "VFO A Work Mode",
+  "type": "select",
+  "options": [
+   "VFO",
+   "VFO+Channel",
+   "Channel"
+  ]
+ },
+ {
+  "key": "astep",
+  "label": "VFO A Step",
+  "type": "select",
+  "options": [
+   "2.5K",
+   "5K",
+   "6.25K",
+   "10K",
+   "12.5K",
+   "25K",
+   "50K",
+   "0.5K",
+   "8.33K"
+  ]
+ },
+ {
+  "key": "bworkmode",
+  "label": "VFO B Work Mode",
+  "type": "select",
+  "options": [
+   "VFO",
+   "VFO+Channel",
+   "Channel"
+  ]
+ },
+ {
+  "key": "bstep",
+  "label": "VFO B Step",
+  "type": "select",
+  "options": [
+   "2.5K",
+   "5K",
+   "6.25K",
+   "10K",
+   "12.5K",
+   "25K",
+   "50K",
+   "0.5K",
+   "8.33K"
+  ]
+ },
+ {
+  "key": "section-scan",
+  "label": "Scan",
+  "type": "section",
+  "group": "Scan"
+ },
+ {
+  "key": "scanmode",
+  "label": "Scan Resume",
+  "type": "select",
+  "options": [
+   "TO",
+   "CO",
+   "SE"
+  ]
+ },
+ {
+  "key": "hangtime",
+  "label": "Scan Hang Time",
+  "type": "select",
+  "options": [
+   "0.5s",
+   "1.0s",
+   "1.5s",
+   "2.0s",
+   "2.5s",
+   "3.0s",
+   "3.5s",
+   "4.0s",
+   "4.5s",
+   "5.0s",
+   "5.5s",
+   "6.0s",
+   "6.5s",
+   "7.0s",
+   "7.5s",
+   "8.0s",
+   "8.5s",
+   "9.0s",
+   "9.5s",
+   "10.0s"
+  ]
+ },
+ {
+  "key": "section-keys",
+  "label": "Keys",
+  "type": "section",
+  "group": "Keys"
+ },
+ {
+  "key": "ssidekey1",
+  "label": "PF1 Short Press",
+  "type": "select",
+  "options": [
+   "None",
+   "FM Radio",
+   "Lamp",
+   "Tone",
+   "Alarm",
+   "Weather",
+   "PTT2",
+   "OD PTT"
+  ]
+ },
+ {
+  "key": "lsidekey1",
+  "label": "PF1 Long Press",
+  "type": "select",
+  "options": [
+   "None",
+   "FM Radio",
+   "Lamp",
+   "Cancel Sq",
+   "Tone",
+   "Alarm",
+   "Weather"
+  ]
+ },
+ {
+  "key": "ssidekey2",
+  "label": "PF2 Short Press",
+  "type": "select",
+  "options": [
+   "None",
+   "FM Radio",
+   "Lamp",
+   "Tone",
+   "Alarm",
+   "Weather",
+   "PTT2",
+   "OD PTT"
+  ]
+ },
+ {
+  "key": "lsidekey2",
+  "label": "PF2 Long Press",
+  "type": "select",
+  "options": [
+   "None",
+   "FM Radio",
+   "Lamp",
+   "Cancel Sq",
+   "Tone",
+   "Alarm",
+   "Weather"
+  ]
+ },
+ {
+  "key": "section-dtmf-signaling",
+  "label": "DTMF & Signaling",
+  "type": "section",
+  "group": "DTMF & Signaling"
+ },
+ {
+  "key": "gcode",
+  "label": "Group Code",
+  "type": "select",
+  "options": [
+   "Off",
+   "*",
+   "#",
+   "A",
+   "B",
+   "C",
+   "D"
+  ]
+ },
+ {
+  "key": "dtmfst",
+  "label": "DTMF Side Tone",
+  "type": "boolean"
+ },
+ {
+  "key": "dtmfdecode",
+  "label": "DTMF Decode",
+  "type": "boolean"
+ },
+ {
+  "key": "dtmfspeed",
+  "label": "DTMF Speed",
+  "type": "select",
+  "options": [
+   "80ms",
+   "90ms",
+   "100ms",
+   "110ms",
+   "120ms",
+   "130ms",
+   "140ms",
+   "150ms"
+  ]
+ },
+ {
+  "key": "dtmfautorst",
+  "label": "DTMF Auto Reset Time",
+  "type": "select",
+  "options": [
+   "Off",
+   "5s",
+   "10s",
+   "15s"
+  ]
+ },
+ {
+  "key": "dtmfdecoderesp",
+  "label": "DTMF Decode Response",
+  "type": "select",
+  "options": [
+   "None",
+   "Ring",
+   "Callback",
+   "Ring+Callback"
+  ]
+ },
+ {
+  "key": "icode",
+  "label": "ID Code",
+  "type": "text",
+  "max_length": 3
+ },
+ {
+  "key": "group1",
+  "label": "DTMF Code 1",
+  "type": "text",
+  "max_length": 15
+ },
+ {
+  "key": "group2",
+  "label": "DTMF Code 2",
+  "type": "text",
+  "max_length": 15
+ },
+ {
+  "key": "group3",
+  "label": "DTMF Code 3",
+  "type": "text",
+  "max_length": 15
+ },
+ {
+  "key": "group4",
+  "label": "DTMF Code 4",
+  "type": "text",
+  "max_length": 15
+ },
+ {
+  "key": "group5",
+  "label": "DTMF Code 5",
+  "type": "text",
+  "max_length": 15
+ },
+ {
+  "key": "group6",
+  "label": "DTMF Code 6",
+  "type": "text",
+  "max_length": 15
+ },
+ {
+  "key": "group7",
+  "label": "DTMF Code 7",
+  "type": "text",
+  "max_length": 15
+ },
+ {
+  "key": "group8",
+  "label": "DTMF Code 8",
+  "type": "text",
+  "max_length": 15
+ },
+ {
+  "key": "scode",
+  "label": "PTT ID Start (BOT)",
+  "type": "text",
+  "max_length": 15
+ },
+ {
+  "key": "ecode",
+  "label": "PTT ID End (EOT)",
+  "type": "text",
+  "max_length": 15
+ },
+ {
+  "key": "stuncode",
+  "label": "Stun Code",
+  "type": "text",
+  "max_length": 15
+ },
+ {
+  "key": "killcode",
+  "label": "Kill Code",
+  "type": "text",
+  "max_length": 15
+ }
+]

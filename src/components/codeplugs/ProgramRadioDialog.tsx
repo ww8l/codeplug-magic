@@ -12,9 +12,6 @@ import {
   Undo2,
   MemoryStick,
   Ear,
-  ListChecks,
-  Settings2,
-  Users,
 } from "lucide-react";
 import { api } from "../../lib/api";
 import type {
@@ -25,6 +22,7 @@ import type {
   RadioIdent,
   SettingsWriteReport,
   CallsignDbReport,
+  CardSettingsWritten,
 } from "../../lib/types";
 import { FooterClose, Modal } from "../overlays";
 import { OperatorStepBox } from "../OperatorStepBox";
@@ -33,6 +31,7 @@ import { PortSelect, usePortChoice } from "../radioPort";
 import { WarningList } from "./ReportWarnings";
 import { Button, Spinner } from "../ui";
 import { DmrUserPicker, useDmrUserPick } from "./DmrUserPicker";
+import { PayloadPicker, type Payload, type PayloadOption } from "./PayloadPicker";
 import {
   driverKeyOf,
   isProgrammable,
@@ -51,7 +50,7 @@ const LOCKED_HINT =
 
 /**
  * The generic, capability-driven program dialog — the default any radio gets
- * (Chunk 3.7), and what the UV-5R uses.
+ * (Chunk 3.7), and what every radio but the AnyTones uses.
  *
  * Read: identify + download a full backup image. Write: `program_radio`
  * always downloads + backs up the radio first, then writes only the channel +
@@ -109,7 +108,11 @@ export function ProgramRadioDialog({
   // button just never consulted it.
   const canWriteOverCable = showCable && cableCapable;
   // The Profile payload: the driver writes settings on its own (SettingsWriter).
-  const canWriteProfile = showCable && caps?.write_settings === true;
+  const canWriteProfileOverCable = showCable && caps?.write_settings === true;
+  // Its card counterpart: the radio's own card file takes the profile's
+  // settings with the memories left as they are.
+  const canWriteProfileToCard = media != null && caps?.write_card_settings === true;
+  const canWriteProfile = canWriteProfileOverCable || canWriteProfileToCard;
   // The User DB payload: the radio keeps a caller-ID database of its own,
   // written from the DMR Contacts library (the MD-380 on md380tools firmware).
   const canWriteUserDb = showCable && caps?.write_callsign_db === true;
@@ -120,10 +123,10 @@ export function ProgramRadioDialog({
     null | "identify" | "download" | "program" | "restore" | "media" | "settings" | "userdb"
   >(null);
   // What the write sends: the codeplug's channels, or the profile's settings.
-  // The same choice the AnyTone dialog offers, for every radio whose driver
-  // can write settings on its own — so no radio's settings live only in the
+  // The same choice the AnyTone dialog offers, for every radio that takes its
+  // settings on their own, over the cable or on its card — so no radio's settings live only in the
   // profile editor while its channels live here.
-  const [payload, setPayload] = useState<"channels" | "userdb" | "profile">("channels");
+  const [payload, setPayload] = useState<Payload>("channels");
   const [settingsResult, setSettingsResult] = useState<SettingsWriteReport | null>(null);
   const [callsignResult, setCallsignResult] = useState<CallsignDbReport | null>(null);
   const profileMode = canWriteProfile && payload === "profile";
@@ -176,12 +179,12 @@ export function ProgramRadioDialog({
               dirty: false,
               nothingSet: savedSettingsEmpty(p.non_channel_settings),
             },
-            "radio",
+            canWriteProfileToCard ? "card" : "radio",
           ),
         ),
       )
       .catch(() => setProfileBlocked(null));
-  }, [profileMode, profileId]);
+  }, [profileMode, profileId, canWriteProfileToCard]);
   const [ident, setIdent] = useState<RadioIdent | null>(null);
   const [download, setDownload] = useState<DownloadResult | null>(null);
   const [program, setProgram] = useState<CodeplugProgramReport | null>(null);
@@ -190,6 +193,7 @@ export function ProgramRadioDialog({
     count: number;
     path: string;
   } | null>(null);
+  const [cardSettings, setCardSettings] = useState<CardSettingsWritten | null>(null);
   const [cards, setCards] = useState<MemoryCard[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -211,6 +215,7 @@ export function ProgramRadioDialog({
     setFillContacts(false);
     setConfirming(false);
     setMediaWritten(null);
+    setCardSettings(null);
     setError(null);
     setBusy(null);
     setCards(null);
@@ -237,6 +242,10 @@ export function ProgramRadioDialog({
     // program is the worst kind of stale — so every other run clears it.
     if (kind !== "settings") setSettingsResult(null);
     if (kind !== "userdb") setCallsignResult(null);
+    // A card takes the channels or the settings per write, so the last one's
+    // result goes with it.
+    setMediaWritten(null);
+    setCardSettings(null);
     setBusy(kind);
     try {
       await fn();
@@ -298,7 +307,8 @@ export function ProgramRadioDialog({
       );
     });
 
-  /// Patch the codeplug into the file the radio reads off its own memory card.
+  /// Patch the codeplug — or, for the Profile payload, only the profile's
+  /// settings — into the file the radio reads off its own memory card.
   /// The picker runs before `run` so cancelling it is not an error and leaves
   /// no spinner behind.
   const doMediaWrite = async (target?: string) => {
@@ -320,7 +330,13 @@ export function ProgramRadioDialog({
     }
     const to = path;
     await run("media", async () => {
-      setMediaWritten(null);
+      if (profileMode) {
+        if (profileId == null) {
+          throw "This codeplug has no radio profile — attach one under Codeplugs first.";
+        }
+        setCardSettings(await api.writeCardSettings(profileId, to));
+        return;
+      }
       // Report the path the exporter WROTE, not the one we asked it to write:
       // handed a card folder it creates the file and names it, and that name is
       // what the operator has to find on the radio's own Load screen.
@@ -346,6 +362,7 @@ export function ProgramRadioDialog({
     });
     if (typeof picked !== "string") return;
     await run("restore", async () => {
+      setConfirming(false);
       setDownload(null);
       setProgram(null);
       setIdent(null);
@@ -384,6 +401,40 @@ export function ProgramRadioDialog({
   const receiveOnly = (preview?.rows ?? []).filter(
     (r) => r.included && r.receive_only,
   );
+
+  // Why the card write cannot run in the mode chosen, for both card buttons.
+  const mediaBlocked = profileMode
+    ? profileId == null
+      ? "Attach a radio profile to this codeplug first"
+      : profileBlocked
+    : writeCount === 0
+      ? "This codeplug has no channels to program"
+      : null;
+
+  const withSettings = caps?.programs_settings === true || media != null;
+  const payloads: PayloadOption[] = [
+    {
+      id: "channels",
+      label: "Channel set",
+      detail: withSettings
+        ? "This codeplug's channels, with the profile's settings — full replace."
+        : "This codeplug's channels — full replace; the radio's settings are left alone.",
+    },
+  ];
+  if (canWriteUserDb) {
+    payloads.push({
+      id: "userdb",
+      label: "User DB",
+      detail: "Caller-ID database from your DMR Contacts library — channels untouched.",
+    });
+  }
+  if (canWriteProfile) {
+    payloads.push({
+      id: "profile",
+      label: "Profile",
+      detail: "Radio menu settings from the profile — channels untouched.",
+    });
+  }
 
   return (
     <Modal
@@ -574,15 +625,15 @@ export function ProgramRadioDialog({
                         <Button
                           variant="primary"
                           onClick={() => doMediaWrite(cards[0].path)}
-                          disabled={busy !== null || writeCount === 0}
-                          title={cards[0].path}
+                          disabled={busy !== null || mediaBlocked !== null}
+                          title={mediaBlocked ?? cards[0].path}
                         >
                           {busy === "media" ? (
                             <Spinner className="h-3.5 w-3.5" />
                           ) : (
                             <MemoryStick size={14} />
                           )}
-                          Write to “{cards[0].volume}”
+                          {profileMode ? "Write settings to" : "Write to"} “{cards[0].volume}”
                         </Button>
                       )}
                       <Button
@@ -590,11 +641,12 @@ export function ProgramRadioDialog({
                           showCable || cards?.length === 1 ? undefined : "primary"
                         }
                         onClick={() => doMediaWrite()}
-                        disabled={busy !== null || writeCount === 0}
+                        disabled={busy !== null || mediaBlocked !== null}
                         title={
-                          writeCount === 0
-                            ? "This codeplug has no channels to program"
-                            : "Patch this codeplug into the backup file on the radio’s memory card"
+                          mediaBlocked ??
+                          (profileMode
+                            ? "Patch the profile’s settings into the file on the radio’s memory card"
+                            : "Patch this codeplug into the backup file on the radio’s memory card")
                         }
                       >
                         {busy === "media" && cards?.length !== 1 ? (
@@ -606,7 +658,7 @@ export function ProgramRadioDialog({
                       </Button>
                     </>
                   )}
-                  {profileMode && (
+                  {profileMode && canWriteProfileOverCable && (
                     <Button
                       variant="primary"
                       onClick={() => setConfirming(true)}
@@ -692,9 +744,10 @@ export function ProgramRadioDialog({
                   {caps?.programs_settings
                     ? " and your profile’s radio settings"
                     : ""}
-                  , and reads the channels back to verify. Only the values your
-                  profile defines change — everything else is written back as it
-                  was read.
+                  , and reads the channels back to verify.{" "}
+                  {caps?.programs_settings
+                    ? "Only the values your profile defines change — everything else is written back as it was read."
+                    : "Everything else on the radio is left as it is."}
                   {caps?.programs_settings === false && caps?.write_settings && (
                     <>
                       {" "}
@@ -713,7 +766,7 @@ export function ProgramRadioDialog({
             )}
 
             {media && (
-              <div className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-5 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
+              <div className="flex items-start gap-2 border-b border-sky-200 bg-sky-50 px-5 py-2.5 text-xs text-sky-800 dark:border-sky-900/50 dark:bg-sky-950/40 dark:text-sky-300">
                 <MemoryStick size={15} className="mt-px shrink-0" />
                 <span>
                   {cards?.length === 1 ? (
@@ -726,75 +779,25 @@ export function ProgramRadioDialog({
                   ) : (
                     <strong>{media.before} </strong>
                   )}
-                  {media.preserves}
+                  {profileMode
+                    ? "Only the settings this profile sets are changed; the memories already in the file stay as they are."
+                    : media.preserves}
                 </span>
               </div>
             )}
 
-            {/* Payload picker — the AnyTone dialog's cards, for any radio whose
-                driver writes settings, or a caller-ID database, on its own. */}
-            {(canWriteProfile || canWriteUserDb) && (
-              <div
-                className={`grid gap-2 px-5 pt-4 ${canWriteProfile && canWriteUserDb ? "grid-cols-3" : "grid-cols-2"}`}
-              >
-                {(
-                  [
-                    {
-                      id: "channels",
-                      icon: ListChecks,
-                      label: "Channel set",
-                      detail: caps?.programs_settings
-                        ? "This codeplug's channels, with the profile's settings — full replace."
-                        : "This codeplug's channels — full replace; the radio's settings are left alone.",
-                      show: true,
-                    },
-                    {
-                      id: "userdb",
-                      icon: Users,
-                      label: "User DB",
-                      detail: "Caller-ID database from your DMR Contacts library — channels untouched.",
-                      show: canWriteUserDb,
-                    },
-                    {
-                      id: "profile",
-                      icon: Settings2,
-                      label: "Profile",
-                      detail: "Radio menu settings from the profile — channels untouched.",
-                      show: canWriteProfile,
-                    },
-                  ] as const
-                )
-                  .filter((p) => p.show)
-                  .map((p) => {
-                    const Icon = p.icon;
-                    const selected = payload === p.id;
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        disabled={busy !== null}
-                        onClick={() => {
-                          setPayload(p.id);
-                          setConfirming(false);
-                        }}
-                        title={p.detail}
-                        className={
-                          selected
-                            ? "rounded-md border-2 border-sky-500 bg-sky-50 p-3 text-left dark:border-sky-400 dark:bg-sky-950/40"
-                            : "rounded-md border border-slate-200 p-3 text-left hover:border-sky-300 dark:border-slate-700 dark:hover:border-sky-700"
-                        }
-                      >
-                        <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                          <Icon size={14} className={selected ? "text-sky-600 dark:text-sky-400" : ""} />
-                          {p.label}
-                        </div>
-                        <div className="text-[10px] leading-snug text-slate-500 dark:text-slate-400">
-                          {p.detail}
-                        </div>
-                      </button>
-                    );
-                  })}
-              </div>
+            {/* Payload picker, for any radio whose driver writes settings, or a
+                caller-ID database, on its own. */}
+            {payloads.length > 1 && (
+              <PayloadPicker
+                options={payloads}
+                value={payload}
+                disabled={busy !== null}
+                onChange={(id) => {
+                  setPayload(id);
+                  setConfirming(false);
+                }}
+              />
             )}
 
             {userDbMode && (
@@ -859,8 +862,11 @@ export function ProgramRadioDialog({
             {profileMode && (
               <div className="mx-5 mt-3 rounded-md border border-slate-200 p-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">
                 Writes this profile&rsquo;s saved radio settings (the ones from{" "}
-                <strong>Download from radio</strong> in the profile editor) to the{" "}
-                {modelName}. A setting left blank in the profile is left as the radio
+                <strong>
+                  {canWriteProfileToCard ? "Load from microSD" : "Download from radio"}
+                </strong>{" "}
+                in the profile editor) to the {modelName}
+                {canWriteProfileToCard && "’s card"}. A setting left blank in the profile is left as the radio
                 has it, and the channel set is not touched.
                 {profileId == null && (
                   <strong> This codeplug has no radio profile — attach one first.</strong>
@@ -888,6 +894,11 @@ export function ProgramRadioDialog({
                   Serial port
                 </span>
                 <PortSelect usbPort={null} modelLabel={modelName} choice={choice} />
+                {caps?.connection_hint && (
+                  <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    {caps.connection_hint}
+                  </p>
+                )}
               </div>
             )}
 
@@ -972,7 +983,11 @@ export function ProgramRadioDialog({
                     tone="sky"
                     title={`${receiveOnly.length} channel${receiveOnly.length === 1 ? " is" : "s are"} receive-only on ${modelName}`}
                     rows={receiveOnly}
-                    footer={`The radio hears these but its transmitter does not reach them, so a stock ${modelName} will refuse to key up — they are programmed anyway, and a radio whose transmit range has been opened up will use them exactly as written.`}
+                    footer={
+                      receiveOnly.every((r) => r.reason?.endsWith("does not transmit AM"))
+                        ? `The ${modelName} can listen to these but cannot transmit AM, so they are programmed with no transmit frequency.`
+                        : `The radio hears these but its transmitter does not reach them, so a stock ${modelName} will refuse to key up — they are programmed anyway, and a radio whose transmit range has been opened up will use them exactly as written.`
+                    }
                   />
                 )}
 
@@ -1017,15 +1032,19 @@ export function ProgramRadioDialog({
                 </span>
               </div>
             )}
-            {busy === "restore" && caps?.after_write && (
+            {busy === "restore" && (
               <div className="mx-5 mb-4 flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300">
                 <Spinner className="h-3.5 w-3.5" />
-                <strong>{caps.after_write}</strong>
+                <span>
+                  Writing the backup back to the radio… keep the radio on and the
+                  cable connected.
+                  {caps?.after_write && <strong> {caps.after_write}</strong>}
+                </span>
               </div>
             )}
 
             {/* Status / results */}
-            <div className="px-5 pb-5">
+            <div className="px-5 pb-5 pt-3">
               {error && (
                 <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
                   <XCircle size={14} className="mt-px shrink-0" />
@@ -1050,6 +1069,24 @@ export function ProgramRadioDialog({
                   <div className="pl-6 text-emerald-800 dark:text-emerald-200">
                     {media.after}
                   </div>
+                </div>
+              )}
+
+              {cardSettings && media && (
+                <div className="space-y-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 size={14} className="shrink-0" />
+                    <span>
+                      Wrote {cardSettings.fields_written} setting
+                      {cardSettings.fields_written === 1 ? "" : "s"} into{" "}
+                      <span className="font-mono">{cardSettings.path.split(/[\\/]/).pop()}</span>
+                      ; its memories are unchanged.
+                    </span>
+                  </div>
+                  <div className="pl-6 text-emerald-800 dark:text-emerald-200">{media.after}</div>
+                  {cardSettings.note && (
+                    <div className="pl-6 text-amber-700 dark:text-amber-300">{cardSettings.note}</div>
+                  )}
                 </div>
               )}
 
@@ -1297,7 +1334,7 @@ function ResultBlock({
                     <td className="px-3 py-1 font-mono">{c.rx_mhz.toFixed(4)}</td>
                     {showShift && <td className="px-3 py-1 font-mono">{c.shift || "—"}</td>}
                     <td className="px-3 py-1">{c.tone}</td>
-                    {showMode && <td className="px-3 py-1">{c.mode ?? "—"}</td>}
+                    {showMode && <td className="px-3 py-1">{c.mode || "—"}</td>}
                     <td className="px-3 py-1">{c.power}</td>
                   </tr>
                 ))}

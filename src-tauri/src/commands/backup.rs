@@ -219,6 +219,7 @@ const DATA_FIXUPS: &[(i64, &str)] = &[
     (15, include_str!("../../migrations/0015_remove_vero_vrn76.sql")),
     (22, include_str!("../../migrations/0022_ft5d_settings_vendor_labels.sql")),
     (23, include_str!("../../migrations/0023_tsql_shares_its_tone.sql")),
+    (24, include_str!("../../migrations/0024_tdh3_profile_form_defaults.sql")),
 ];
 
 /// Replace the contents of every user table present in both databases from the

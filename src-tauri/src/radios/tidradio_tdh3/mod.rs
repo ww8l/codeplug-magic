@@ -25,6 +25,7 @@
 //!     and 0x1928. `_memsize` (0x1FEF) counts the ident prefix region.
 
 pub(crate) mod settings;
+mod settings_table;
 
 use std::time::Duration;
 
@@ -44,7 +45,7 @@ const BAUD: u32 = 38400;
 const TIMEOUT: Duration = Duration::from_secs(1);
 
 /// TD-H3 identify magic (`tdh8.py` `TD_H3 = b'PVOJH\x5c\x14'`).
-const MAGIC: &[u8] = &[0x50, 0x56, 0x4F, 0x4A, 0x48, 0x5C, 0x14];
+pub(crate) const MAGIC: &[u8] = &[0x50, 0x56, 0x4F, 0x4A, 0x48, 0x5C, 0x14];
 
 /// `_memsize` for the H3: blocks are read 0x20 at a time from 0 up to this,
 /// so the last block reads slightly past it to a 0x2000 radio span.
@@ -110,6 +111,14 @@ impl RadioDriver for TidradioTdh3 {
 
     fn baud(&self) -> u32 {
         BAUD
+    }
+
+    fn connection_hint(&self) -> Option<&'static str> {
+        Some(
+            "Over the radio's own USB-C port, use a USB-A to USB-C cable; a C-to-C \
+             cable never shows up here. If a read or write says \u{201c}no response\u{201d} right \
+             after Identify, switch the radio off and on first.",
+        )
     }
 
     fn identify(&self, port: &str) -> Result<RadioIdentity, String> {
@@ -178,6 +187,11 @@ impl ImageRestorer for TidradioTdh3 {
         Ok(())
     }
 
+    /// A TD-H8 3rd Gen backup has this radio's length and ident; its name does not.
+    fn check_restore_file_name(&self, file_name: &str) -> Result<(), String> {
+        crate::radios::tidradio_tdh8::check_prefix("tdh3", "tidradio_tdh3", "TD-H3", file_name)
+    }
+
     /// Put the image back exactly as `download` took it.
     ///
     /// This is `upload_image`: the same handshake-then-`upload` session the
@@ -191,8 +205,55 @@ impl ImageRestorer for TidradioTdh3 {
     /// channels (50 bytes), the restore put them back byte-identical, and both
     /// reappeared on the radio's own screen.
     fn restore_image(&self, port: &str, image: &[u8]) -> Result<(), String> {
-        self.upload_image(port, image)
+        let mut p = open_port(port)?;
+        restore(&mut *p, image)
     }
+}
+
+/// The TX power calibration TIDRADIO's tuning app edits (image offsets). Set on
+/// every TD-H3 image seen, 0xFF on every TD-H3 Plus.
+const POWER_TUNE: std::ops::Range<usize> = 0x1F58..0x1F78;
+
+pub(crate) fn power_tune_blank(image: &[u8]) -> bool {
+    image[POWER_TUNE].iter().all(|&b| b == 0xFF)
+}
+
+/// The TD-H3 and the TD-H3 Plus answer each other's handshake with the same
+/// ident, and a backup of one put on the other replaces its power calibration.
+/// Only the TD-H3 has one, so a backup and a radio that disagree about having it
+/// are refused. Reads two blocks: the caller re-identifies before it writes.
+pub(crate) fn check_calibration(p: &mut dyn SerialPort, image: &[u8]) -> Result<(), String> {
+    let mut tune = Vec::new();
+    for addr in [0x1F40u16, 0x1F60] {
+        tune.extend(read_block(p, addr, BLOCK as u8)?);
+    }
+    let start = POWER_TUNE.start - 8 - 0x1F40;
+    let radio_blank = tune[start..start + POWER_TUNE.len()].iter().all(|&b| b == 0xFF);
+    match (power_tune_blank(image), radio_blank) {
+        (false, true) => Err(
+            "this backup holds a TD-H3's power calibration and the connected radio has none, \
+             as a TD-H3 Plus does not. A TD-H3 backup must not go onto a Plus. Nothing was \
+             written."
+                .into(),
+        ),
+        (true, false) => Err(
+            "the connected radio holds a TD-H3's power calibration and this backup has none, as \
+             a TD-H3 Plus's does not. Restoring it would erase the radio's calibration. Nothing \
+             was written."
+                .into(),
+        ),
+        _ => Ok(()),
+    }
+}
+
+/// The restore session. The second handshake is the one every program makes
+/// between its read and its write.
+fn restore(p: &mut dyn SerialPort, image: &[u8]) -> Result<(), String> {
+    do_ident(p)?;
+    check_calibration(p, image)?;
+    std::thread::sleep(Duration::from_secs(1));
+    reident(p)?;
+    upload(p, image)
 }
 
 impl ImageReader for TidradioTdh3 {
@@ -290,6 +351,13 @@ impl ImageProgrammer for TidradioTdh3 {
 
         // 2. Patch channels/names + used/scan bitmaps into the downloaded image.
         let channels_written = req.channels.len();
+        let warnings = if power_tune_blank(&image) {
+            vec!["This radio looks like a TD-H3 Plus, which has its own model in CodePlug Magic. \
+                  Programmed as a TD-H3, its AM channels are stored as FM."
+                .to_string()]
+        } else {
+            Vec::new()
+        };
         patch_image(&mut image, req.channels);
 
         // 3. Re-identify (the radio settles after a full read) and upload the
@@ -342,7 +410,7 @@ impl ImageProgrammer for TidradioTdh3 {
             expected_path: None,
             windows_written: Vec::new(),
             skipped: Vec::new(),
-            warnings: Vec::new(),
+            warnings,
         })
     }
 }
@@ -1251,5 +1319,64 @@ mod tests {
         assert_eq!(slug_label("Weekend Trip!"), "weekend-trip");
         assert_eq!(slug_label("  TD-H3 / Home  "), "td-h3-home");
         assert_eq!(slug_label("!!!"), "");
+    }
+}
+
+#[cfg(test)]
+mod hw_ladder;
+
+#[cfg(test)]
+mod restore_tests {
+    use super::*;
+    use crate::radios::fake_port::FakePort;
+    use crate::radios::tidradio_tdh3plus::VARIANT as PLUS;
+    use crate::radios::tidradio_tdh8::{fake_tests::FakeTdh8, IDENT_OPEN};
+
+    fn run(radio_tune: u8, image_tune: u8) -> (Result<(), String>, FakeTdh8) {
+        // The fake speaks to any model with this magic and ident: both radios.
+        let mut r = FakeTdh8::new(&PLUS, IDENT_OPEN);
+        r.mem[0x1F50..0x1F70].fill(radio_tune);
+        let mut p = FakePort::new(r);
+        let mut image = vec![0u8; BACKUP_LEN];
+        image[..8].copy_from_slice(b"P31183\xff\xff");
+        image[POWER_TUNE].fill(image_tune);
+        let res = restore(&mut p, &image);
+        (res, p.radio)
+    }
+
+    #[test]
+    fn a_td_h3_backup_is_not_written_to_a_plus() {
+        let (res, radio) = run(0xFF, 0x32);
+        assert!(res.unwrap_err().contains("TD-H3 Plus"));
+        assert!(radio.writes.is_empty());
+    }
+
+    /// A Plus backed up under the TD-H3 model is a `tdh3-` file of the right length.
+    #[test]
+    fn a_backup_without_calibration_is_not_written_to_a_td_h3() {
+        let (res, radio) = run(0x32, 0xFF);
+        assert!(res.unwrap_err().contains("erase the radio's calibration"));
+        assert!(radio.writes.is_empty());
+    }
+
+    #[test]
+    fn another_models_backup_is_refused_by_name() {
+        let check = |n: &str| crate::radios::tidradio_tdh3::TidradioTdh3.check_restore_file_name(n);
+        for ok in ["tdh3-20260625-105740.img", "tdh3-prewrite-x.img", "tidradio_tdh3-1.img", "mine.img"] {
+            assert!(check(ok).is_ok(), "{ok}");
+        }
+        for no in ["tdh3plus-1.img", "tidradio_tdh3plus-1.img", "tdh8g3-1.img"] {
+            assert!(check(no).is_err(), "{no}");
+        }
+    }
+
+    #[test]
+    fn a_restore_writes_the_whole_range() {
+        for (radio_tune, image_tune) in [(0x32, 0x28), (0xFF, 0xFF)] {
+            let (res, radio) = run(radio_tune, image_tune);
+            res.unwrap();
+            assert_eq!(radio.writes, (0..0x2000).step_by(0x20).collect::<Vec<u16>>());
+            assert_eq!(radio.ends, 1);
+        }
     }
 }

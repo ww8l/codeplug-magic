@@ -18,6 +18,10 @@ use serialport::SerialPort;
 use crate::error::MapErrString;
 use crate::radios::driver::{SettingsCapture, SettingsReader, SettingsWriteReport, SettingsWriter};
 
+use crate::radios::tidradio_tdh8::settings::{put, read_value, rejected_settings, with_rejected};
+use crate::radios::tidradio_tdh8::settings_table::{Field, Kind};
+
+use super::settings_table::FIELDS_TDH3;
 use super::{do_ident, download, open_port, reident, upload, TidradioTdh3};
 
 const SETTINGS_BASE: usize = 0x0CA0;
@@ -67,10 +71,14 @@ impl SettingsWriter for TidradioTdh3 {
         // 1. Download + back up the current radio contents.
         let ident = do_ident(&mut *p)?;
         let mut image = download(&mut *p, &ident)?;
+        refuse_a_plus(&image)?;
         std::fs::write(&backup_path, &image)
             .map_err(|e| format!("could not write backup {}: {e}", backup_path.display()))?;
 
         // 2. Patch the profile's settings bits into the downloaded image.
+        let rejected = rejected_settings(schema_json, settings, |one| {
+            apply_profile_settings(&mut image.clone(), schema_json, one)
+        })?;
         let fields_written = apply_profile_settings(&mut image, schema_json, &settings_json)?;
 
         // 3. Re-identify and upload the whole main range, then leave clone mode.
@@ -93,7 +101,7 @@ impl SettingsWriter for TidradioTdh3 {
         Ok(SettingsWriteReport {
             fields_written,
             verified: Some(verified),
-            note,
+            note: with_rejected(note, &rejected),
             backup_path: backup_path.to_string_lossy().to_string(),
             // Clone radios rewrite the whole main range and verify in-session,
             // so there is no per-window list and no `.expected.bin` to diff.
@@ -101,6 +109,20 @@ impl SettingsWriter for TidradioTdh3 {
             windows_written: Vec::new(),
         })
     }
+}
+
+/// A TD-H3 Plus answers as a TD-H3, and some settings bytes mean something else
+/// on it (the side keys, the language), so its settings go through its own model.
+fn refuse_a_plus(image: &[u8]) -> Result<(), String> {
+    if super::power_tune_blank(image) {
+        return Err(
+            "this radio looks like a TD-H3 Plus: it has no TD-H3 power calibration. Some TD-H3 \
+             settings mean something else on a Plus. Use a profile for the TD-H3 Plus model. \
+             Nothing was written."
+                .into(),
+        );
+    }
+    Ok(())
 }
 
 /// The radio-global "options" Codeplug Magic exposes for editing — the common-settings
@@ -283,7 +305,7 @@ pub(crate) fn verify_settings_after_write(
 
     let expected = decode_settings(intended);
     let actual = decode_settings(&readback);
-    if expected == actual {
+    if expected == actual && extras_match(intended, &readback) {
         Ok((true, None, actual))
     } else {
         Ok((
@@ -354,6 +376,20 @@ fn tdh3_loc(key: &str) -> Option<SLoc> {
     })
 }
 
+/// The fields `tdh3_loc` does not carry: generated, and measured from CHIRP
+/// rather than seen on a radio.
+fn extra_field(key: &str) -> Option<&'static Field> {
+    FIELDS_TDH3.iter().find(|f| f.key == key)
+}
+
+/// Whether the generated fields hold the same values in two images.
+fn extras_match(a: &[u8], b: &[u8]) -> bool {
+    FIELDS_TDH3.iter().all(|f| match f.kind {
+        Kind::Choice { mask, .. } => a[f.at] & mask == b[f.at] & mask,
+        _ => a[f.at..f.at + f.len] == b[f.at..f.at + f.len],
+    })
+}
+
 /// Build a `key -> option labels` map from the model schema, so a stored select
 /// label (e.g. "15s", "Name", "Icon") can be turned back into its byte index.
 fn schema_options(schema_json: &str) -> Result<HashMap<String, Vec<String>>, String> {
@@ -408,7 +444,15 @@ pub fn apply_profile_settings(
 
     let mut applied = 0usize;
     for (key, value) in obj {
-        let Some(loc) = tdh3_loc(key) else { continue };
+        let Some(loc) = tdh3_loc(key) else {
+            if let Some(f) = extra_field(key) {
+                let none = Vec::new();
+                if put(image, f, options.get(key).unwrap_or(&none), value) {
+                    applied += 1;
+                }
+            }
+            continue;
+        };
         let ok = match loc {
             SLoc::Byte(n) => match resolve_index(key, value, &options) {
                 Some(v) if SETTINGS_BASE + n < image.len() => {
@@ -470,9 +514,24 @@ pub fn decode_profile_settings(image: &[u8], schema_json: &str) -> Result<Value,
         let Some(key) = field.get("key").and_then(Value::as_str) else {
             continue;
         };
-        let Some(loc) = tdh3_loc(key) else { continue };
+        let Some(loc) = tdh3_loc(key) else {
+            if let Some(f) = extra_field(key) {
+                let options: Vec<String> = field
+                    .get("options")
+                    .and_then(Value::as_array)
+                    .map(|o| o.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+                    .unwrap_or_default();
+                let value = read_value(image, f, &options);
+                if !value.is_null() {
+                    map.insert(key.to_string(), value);
+                }
+            }
+            continue;
+        };
         let ftype = field.get("type").and_then(Value::as_str).unwrap_or("text");
         let value = match loc {
+            // 0xFF is a byte the radio never set, not the dimmest level.
+            SLoc::BrightnessByte(n) if image[SETTINGS_BASE + n] > 4 => continue,
             SLoc::Msg(i) => Value::String(decode_msg(image, i)),
             ref other => {
                 let n = read_index(image, other);
@@ -529,6 +588,92 @@ mod tests {
             power_on_msg2: "TIM".into(),
             power_on_msg3: "73".into(),
         }
+    }
+
+    fn td_h3_schema() -> String {
+        crate::seed::test_model("TD-H3").non_channel_settings_schema.unwrap()
+    }
+
+    /// 56 of the form's 80 fields once did nothing. None may again.
+    #[test]
+    fn every_form_field_is_written_and_every_option_has_a_value() {
+        let schema: Value = serde_json::from_str(&td_h3_schema()).unwrap();
+        for f in schema.as_array().unwrap().iter().filter(|f| f["type"] != "section") {
+            let key = f["key"].as_str().unwrap();
+            let Some(x) = extra_field(key) else {
+                assert!(tdh3_loc(key).is_some(), "{key} is on the form and never written");
+                continue;
+            };
+            assert!(tdh3_loc(key).is_none(), "{key} has two encoders");
+            if let Kind::Choice { values, .. } = x.kind {
+                let n = f["options"].as_array().map_or(2, Vec::len);
+                assert_eq!(n, values.len(), "{key}");
+            }
+        }
+        for f in FIELDS_TDH3 {
+            assert!(schema.as_array().unwrap().iter().any(|s| s["key"] == f.key), "{} is on no form", f.key);
+        }
+    }
+
+    #[test]
+    fn a_plus_is_refused_a_td_h3s_settings() {
+        let mut image = vec![0u8; 0x2008];
+        assert!(refuse_a_plus(&image).is_ok());
+        image[0x1F58..0x1F78].fill(0xFF);
+        assert!(refuse_a_plus(&image).unwrap_err().contains("TD-H3 Plus model"));
+    }
+
+    #[test]
+    fn a_code_the_radio_cannot_hold_is_named() {
+        let schema = td_h3_schema();
+        let image = vec![0u8; 0x2008];
+        let settings = serde_json::json!({"group1": "12-34", "group2": "12#", "squelch": "3", "nosuch": 1});
+        let r = rejected_settings(&schema, &settings, |one| {
+            apply_profile_settings(&mut image.clone(), &schema, one)
+        })
+        .unwrap();
+        assert_eq!(r, ["DTMF Group 1 (\"12-34\" cannot be stored on this radio)"]);
+    }
+
+    /// CHIRP's own TD-H3 image holds the code 123 as `01 02 03 FF.. 03`.
+    #[test]
+    fn a_dtmf_code_carries_its_length() {
+        let schema = td_h3_schema();
+        let mut image = vec![0u8; 0x2008];
+        assert_eq!(apply_profile_settings(&mut image, &schema, r#"{"group1": "123"}"#).unwrap(), 1);
+        let mut want = [0xFFu8; 16];
+        want[..3].copy_from_slice(&[1, 2, 3]);
+        want[15] = 3;
+        assert_eq!(image[0x1838..0x1848], want);
+        let back = decode_profile_settings(&image, &schema).unwrap();
+        assert_eq!((back["group1"].as_str(), back["group2"].as_str()), (Some("123"), Some("")));
+        // Blank leaves the radio's code alone.
+        assert_eq!(apply_profile_settings(&mut image, &schema, r#"{"group1": ""}"#).unwrap(), 0);
+        assert_eq!(image[0x1838..0x1848], want);
+    }
+
+    /// `TDH3_BACKUPS`: folders of real backups, `:`-separated (not in CI).
+    #[test]
+    fn real_backups_reencode_unchanged() {
+        let Ok(dirs) = std::env::var("TDH3_BACKUPS") else { return };
+        let schema = td_h3_schema();
+        let mut n = 0;
+        for e in dirs.split(':').flat_map(|d| std::fs::read_dir(d).unwrap().flatten()) {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if !name.contains("tdh3") || !name.ends_with(".img") {
+                continue;
+            }
+            let image = std::fs::read(e.path()).unwrap();
+            let s = decode_profile_settings(&image, &schema).unwrap();
+            let mut again = image.clone();
+            apply_profile_settings(&mut again, &schema, &s.to_string()).unwrap();
+            let d: Vec<_> = (0..image.len()).filter(|&i| image[i] != again[i]).map(|i| format!("{i:04X}")).collect();
+            assert!(d.is_empty(), "{name}: {d:?}");
+            assert!(!crate::radios::tidradio_tdh3::power_tune_blank(&image), "{name}");
+            n += 1;
+        }
+        println!("{n} real backups unchanged");
+        assert!(n > 0);
     }
 
     #[test]
@@ -610,8 +755,8 @@ mod tests {
         }"#;
         let mut image = vec![0xFFu8; 0x2008];
         let applied = apply_profile_settings(&mut image, schema, settings).unwrap();
-        // 10 known keys applied; the deferred key-assignment (ssidekey1) skipped.
-        assert_eq!(applied, 10);
+        assert_eq!(applied, 11);
+        assert_eq!(image[0x0C99], 1); // PF1 short press, from the generated table
 
         let d = decode_settings(&image);
         assert_eq!(d.squelch, 7);
@@ -659,7 +804,7 @@ mod tests {
         assert_eq!(decoded["btnvoice"], serde_json::json!(true));
         assert_eq!(decoded["tx220"], serde_json::json!(true));
         assert_eq!(decoded["poweron_msg.msg1"], serde_json::json!("WW8L"));
-        // The deferred key-assignment is not emitted (we don't locate it).
+        // Never set: 0xFF is none of the key's values, so it is left out.
         assert!(decoded.get("ssidekey1").is_none());
     }
 
@@ -667,11 +812,11 @@ mod tests {
     fn profile_apply_skips_unknown_keys_and_preserves_neighbors() {
         // An unsupported key must be skipped, and applying one bitfield must not
         // disturb the reserved bits sharing its byte.
-        let schema = r#"[{"key":"dbrx","type":"boolean"},{"key":"dtmfst","type":"boolean"}]"#;
+        let schema = r#"[{"key":"dbrx","type":"boolean"},{"key":"nosuch","type":"boolean"}]"#;
         let mut image = vec![0xFFu8; 0x2008];
         let applied =
-            apply_profile_settings(&mut image, schema, r#"{"dbrx":false,"dtmfst":true}"#).unwrap();
-        assert_eq!(applied, 1); // only dbrx is mapped; dtmfst is deferred/skipped
+            apply_profile_settings(&mut image, schema, r#"{"dbrx":false,"nosuch":true}"#).unwrap();
+        assert_eq!(applied, 1);
         // byte 11: dbrx is bit 2 → cleared; the other bits stay 1 → 0xFB.
         assert_eq!(image[SETTINGS_BASE + 11], 0xFB);
     }

@@ -6,9 +6,6 @@ import {
   XCircle,
   ShieldCheck,
   AlertTriangle,
-  ListChecks,
-  Users,
-  Settings2,
   Undo2,
 } from "lucide-react";
 import { confirm as confirmDialog } from "@tauri-apps/plugin-dialog";
@@ -25,14 +22,13 @@ import type {
 } from "../../lib/types";
 import { FooterClose, Modal } from "../overlays";
 import { DmrUserPicker, useDmrUserPick } from "./DmrUserPicker";
+import { PayloadPicker, type Payload, type PayloadOption } from "./PayloadPicker";
 import { Button, Spinner, Select } from "../ui";
 import {
   driverKeyOf,
   useDriverCapabilities,
   type ProgramDialogProps,
 } from "../../lib/radioProgramming";
-
-type Payload = "channels" | "userdb" | "profile";
 
 type Busy = null | "program" | "verify" | "restore";
 
@@ -221,7 +217,7 @@ export function AnytoneProgramDialog({
 
   /// Restore is a FULL write that commits and reboots the radio, and it was the
   /// only radio-write button in the app with no gate at all — Program, the
-  /// generic dialog, the TD-H3 dialog and the UV-5R restore each have one.
+  /// generic dialog and the UV-5R restore each have one.
   ///
   /// A native confirm rather than this dialog's confirm step: Restore is
   /// reached in a hurry, after something already went wrong, and a checkbox
@@ -250,37 +246,28 @@ export function AnytoneProgramDialog({
     });
   };
 
-  const allPayloads: {
-    id: Payload;
-    icon: typeof ListChecks;
-    label: string;
-    detail: string;
-    disabled: boolean;
-  }[] = [
+  const payloads: PayloadOption[] = [
     {
       id: "channels",
-      icon: ListChecks,
       label: "Channel set",
       detail: "Channels, zones, scan lists, and talkgroups — full replace.",
-      disabled: false,
     },
-    {
+  ];
+  if (caps?.write_callsign_db) {
+    payloads.push({
       id: "userdb",
-      icon: Users,
       label: "Call-sign DB",
       detail:
         "DMR caller-ID database from your DMR Contacts library — prioritized, capacity-capped. Includes your talkgroups, which name them on the TX screen.",
-      disabled: !caps?.write_callsign_db,
-    },
-    {
+    });
+  }
+  if (caps?.write_settings) {
+    payloads.push({
       id: "profile",
-      icon: Settings2,
       label: "Profile",
       detail: "Radio menu settings + DMR ID from the profile — read-modify-write, channels untouched.",
-      disabled: !caps?.write_settings,
-    },
-  ];
-  const payloads = allPayloads.filter((p) => !p.disabled);
+    });
+  }
 
   return (
     <Modal
@@ -289,11 +276,11 @@ export function AnytoneProgramDialog({
       title={`Program Radio — ${codeplugName}`}
       width="max-w-2xl"
       footer={
-        // ⚠ Pinned, and the SAME two-stage confirm the generic and TD-H3
-        // dialogs use. This used to be an "I understand..." checkbox that gated
+        // ⚠ Pinned, and the SAME two-stage confirm the generic
+        // dialog uses. This used to be an "I understand..." checkbox that gated
         // the write button — a different gesture for the same decision, on the
         // one radio in the app that can overwrite three different things. Tim
-        // asked for one pattern across all three dialogs, and one pattern is
+        // asked for one pattern across every dialog, and one pattern is
         // also one thing to get right: the confirm reads ABOVE the button that
         // raised it, so it cannot be scrolled away from.
         <>
@@ -394,36 +381,15 @@ export function AnytoneProgramDialog({
         </div>
 
         {/* Payload picker */}
-        <div className="grid grid-cols-3 gap-2 px-5 pt-4">
-          {payloads.map((p) => {
-            const Icon = p.icon;
-            const selected = payload === p.id;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                disabled={p.disabled}
-                onClick={() => setPayload(p.id)}
-                title={p.detail}
-                className={
-                  p.disabled
-                    ? "rounded-md border border-slate-200 bg-slate-50 p-3 text-left opacity-50 dark:border-slate-700 dark:bg-slate-800/40"
-                    : selected
-                      ? "rounded-md border-2 border-sky-500 bg-sky-50 p-3 text-left dark:border-sky-400 dark:bg-sky-950/40"
-                      : "rounded-md border border-slate-200 p-3 text-left hover:border-sky-300 dark:border-slate-700 dark:hover:border-sky-700"
-                }
-              >
-                <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  <Icon size={14} className={selected && !p.disabled ? "text-sky-600 dark:text-sky-400" : ""} />
-                  {p.label}
-                </div>
-                <div className="text-[10px] leading-snug text-slate-500 dark:text-slate-400">
-                  {p.detail}
-                </div>
-              </button>
-            );
-          })}
-        </div>
+        <PayloadPicker
+          options={payloads}
+          value={payload}
+          disabled={busy !== null}
+          onChange={(id) => {
+            setPayload(id);
+            setConfirming(false);
+          }}
+        />
 
         {/* Port picker */}
         <div className="flex items-end gap-2 px-5 py-4">

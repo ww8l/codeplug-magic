@@ -177,7 +177,7 @@
   <p><strong class="ui">Zones/Groups</strong> holds your channel lists. Select channels on the Channels page and click <strong class="ui">Add to channel list</strong>, or open a list and use <strong class="ui">Add Channels</strong>. Drag rows to set the order. The order here is the order on the radio.</p>
   <figure>
     <img src="img/zones-groups.png" alt="Zones/Groups page">
-    <figcaption>A channel list mixes modes freely. Each radio takes the channels it can use when you program it.</figcaption>
+    <figcaption>A channel list mixes modes freely. Each radio takes the channels it can use when you program it. “3 TG” beside a DMR channel is how many talkgroups it carries.</figcaption>
   </figure>
 </section>
 
@@ -221,7 +221,7 @@
 
   <ol class="steps">
     <li>Open <strong class="ui">Radio Profiles</strong> in the sidebar and click <strong class="ui">New Profile</strong>.</li>
-    <li>Find your radio in the list. Type in <strong class="ui">Search radio models…</strong> to narrow it. Each model shows its bands and modes.</li>
+    <li>Find your radio in the list. Type in <strong class="ui">Search radio models…</strong> to narrow it. Each model shows its bands and modes; some are marked <i>Experimental</i> (Chapter 9).</li>
     <li>Give it a <strong class="ui">Profile name</strong> that says which radio it is, for example “Truck mobile (AT-D578UV)”, then click <strong class="ui">Create Profile</strong>.</li>
   </ol>
 
@@ -234,7 +234,7 @@
   <p>The profile editor's <strong class="ui">Settings</strong> tab holds that radio's menu settings, grouped the way the radio groups them. The quickest way to fill it is to read the radio itself:</p>
   <ul>
     <li><b>Cable radios:</b> connect the radio, choose its port, and click <strong class="ui">Download from radio</strong>.</li>
-    <li><b>microSD radios</b> (FT5D and its FT-1D / FT2D / FT3D siblings, FTM-300DR, ID-52, TH-D75): save the radio's backup to its card from the radio's own menu. Put the card in the computer and click <strong class="ui">Load from microSD</strong>.</li>
+    <li><b>microSD radios</b> (listed in Chapter 9): save the radio's backup to its card from the radio's own menu. Put the card in the computer and click <strong class="ui">Load from microSD</strong>.</li>
   </ul>
   <p>Change what you like and click <strong class="ui">Save</strong>. The <strong class="ui">Capabilities</strong> tab shows what the model supports: memory count, name length, zones or banks, and bands.</p>
 
@@ -288,7 +288,7 @@
   <ol class="steps">
     <li>Open the codeplug. In the <strong class="ui">Radio Profile</strong> card, choose the radio you're about to program. It saves immediately and you'll see <em>Radio profile updated</em>.</li>
     <li>Glance at the summary under the dropdown: the radio's bands, its modes, and <em>memory channels · max name</em> length.</li>
-    <li>Click <strong class="ui">Program Radio</strong> (or <strong class="ui">Export</strong> for a file). Before anything is written, the dialog shows exactly what this radio will get: how many channels, which are receive-only, which are skipped and why.</li>
+    <li>Click <strong class="ui">Program Radio</strong> (or <strong class="ui">Export</strong> for a file). Before anything is written, the dialog shows exactly what this radio will get: how many channels, which are receive-only, which are skipped and why. The boxes at the top choose what to send: <strong class="ui">Channel set</strong> for the codeplug, or <strong class="ui">Profile</strong> for the radio's menu settings alone.</li>
     <li>Program it. Then pick the next radio in the dropdown and repeat.</li>
   </ol>
 
@@ -383,7 +383,8 @@
     <thead><tr><th style="width:23%">Radio</th><th style="width:20%">Modes</th><th style="width:24%">Connection</th><th>Notes</th></tr></thead>
     <tbody>
       <tr><td><b>Baofeng UV-5R</b></td><td>Analog</td><td>USB programming cable</td><td>128 memories, flat. Channels and settings.</td></tr>
-      <tr><td><b>TIDRADIO TD-H3</b></td><td>Analog</td><td>USB programming cable</td><td>200 memories. Its Program dialog adds a Radio Options tab.</td></tr>
+      <tr><td><b>TIDRADIO TD-H3</b></td><td>Analog</td><td>USB programming cable</td><td>199 memories; settings.</td></tr>
+      <tr><td><b>TIDRADIO TD-H3 Plus</b></td><td>Analog</td><td>USB-C cable</td><td>199 memories; settings. Its own model, not a TD-H3.</td></tr>
       <tr><td><b>AnyTone AT-D890UV</b></td><td>DMR + analog</td><td>USB</td><td>Channels, zones, scan lists, talkgroups, settings, call-sign database.</td></tr>
       <tr><td><b>AnyTone AT-D578UV</b></td><td>DMR + analog</td><td>USB</td><td>4000 channels in 250 zones; settings incl. APRS; call-sign database.</td></tr>
       <tr><td><b>AnyTone AT-D868UV</b></td><td>DMR + analog</td><td>USB</td><td>4000 channels in 250 zones; settings incl. DMR APRS; call-sign database.</td></tr>
@@ -426,7 +427,7 @@
   <p>On the radio, save its backup to the card from its SD menu. Put the card in the computer and open Program Radio: the app finds the card, patches the file the radio wrote, and keeps the untouched original beside it. Put the card back and load it from the radio's menu. The dialog shows the exact menu steps for your model.</p>
   <div class="callout plain">
     <b class="label">Note</b>
-    A microSD file carries the radio's settings as well as its channels, so on these radios the codeplug and the profile travel together in one write.
+    A microSD file carries the radio's settings as well as its channels, so on these radios the codeplug and the profile travel together in one write. To send only the settings, choose <strong class="ui">Profile</strong> at the top of the Program Radio dialog; the memories in the file are left alone.
   </div>
 </section>
 

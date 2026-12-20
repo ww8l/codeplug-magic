@@ -136,6 +136,19 @@ pub(crate) trait RadioDriver: Send + Sync {
         false
     }
 
+    /// What the operator has to know about plugging this radio in, shown under
+    /// the Program dialog's port picker. Only for what the port list cannot say
+    /// for itself — a cable that looks right and never appears in it.
+    fn connection_hint(&self) -> Option<&'static str> {
+        None
+    }
+
+    /// The radio receives AM and cannot transmit it, so an AM channel is written
+    /// receive-only wherever it is. `export::channel_fit` says so beforehand.
+    fn am_receive_only(&self) -> bool {
+        false
+    }
+
     /// The analog modes this driver's encoder writes as themselves, in the
     /// channel library's vocabulary (upper case). `export::channel_fit` excludes
     /// any other analog mode for the radio, with a reason.
@@ -820,6 +833,8 @@ pub struct DriverCapabilities {
     pub after_write: Option<&'static str>,
     /// [`RadioDriver::usb_direct`]: no port picker; the radio is found by id.
     pub usb_direct: bool,
+    /// [`RadioDriver::connection_hint`].
+    pub connection_hint: Option<&'static str>,
     /// [`ImageProgrammer::clears_unused_slots`]; true for a radio with no image
     /// programmer, whose program paths clear on their own terms.
     pub clears_unused_slots: bool,
@@ -860,6 +875,7 @@ impl DriverCapabilities {
                 .as_image_programmer()
                 .and_then(ImageProgrammer::after_write_instruction),
             usb_direct: driver.usb_direct(),
+            connection_hint: driver.connection_hint(),
             clears_unused_slots: driver
                 .as_image_programmer()
                 .is_none_or(ImageProgrammer::clears_unused_slots),

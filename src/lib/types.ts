@@ -209,6 +209,8 @@ export interface DriverCapabilities {
   /// The radio IS the USB device (the MD-380): no serial-port picker, and the
   /// driver finds it by its USB id.
   usb_direct: boolean;
+  /// What to know about plugging this radio in, shown under the port picker.
+  connection_hint: string | null;
   /// Whether a program empties the memories the codeplug does not fill. False
   /// for the FT-891, whose CAT cannot erase a memory.
   clears_unused_slots: boolean;
@@ -634,20 +636,6 @@ export interface CodeplugProgramReport {
   channels: DecodedChannelSample[];
   skipped: AnytoneSkippedChannel[];
   warnings: string[];
-}
-
-// ---- direct radio programming (TIDRADIO TD-H3) ----
-// Mirror of the Rust `tdh3.rs` structs. Identify + download are generic since
-// 3.6c (`RadioIdent` / `DownloadResult`); what's left here is TD-H3-specific.
-export interface Tdh3DecodedChannel {
-  index: number;
-  name: string;
-  rx_mhz: number;
-  // TX shift as the radio applies it: "" (simplex), "−0.600"/"+5.000", or "RX-only".
-  shift: string;
-  tone: string;
-  power: string;
-  mode: string;
 }
 
 // ---- direct radio programming (AnyTone AT-D890UV, Stage 1: read-only) ----

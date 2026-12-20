@@ -204,7 +204,7 @@ pub struct RadioModel {
     /// NULL for export-only models with no serial driver.
     pub driver_key: Option<String>,
     /// Which frontend "Program radio" dialog to render: "generic" (default),
-    /// "tdh3", "anytone", or NULL for no live-programming UI.
+    /// "anytone", or NULL for no live-programming UI.
     pub programming_ui: Option<String>,
     pub non_channel_settings_schema: Option<String>,
 }
