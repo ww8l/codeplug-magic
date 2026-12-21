@@ -131,6 +131,7 @@ fn label_for(key: &str) -> String {
         "ft817" | "yaesu_ft817" => "Yaesu FT-817",
         "ft817nd" | "yaesu_ft817nd" => "Yaesu FT-817ND",
         "ft818nd" | "yaesu_ft818nd" => "Yaesu FT-818ND",
+        "ft60" | "yaesu_ft60" => "Yaesu FT-60",
         other => return other.to_string(),
     }
     .to_string()

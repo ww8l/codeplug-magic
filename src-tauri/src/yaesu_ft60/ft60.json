@@ -1,0 +1,528 @@
+[
+ {
+  "key": "section-repeater",
+  "label": "Repeater",
+  "type": "section",
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "ars",
+  "label": "Automatic Repeater Shift (menu 4)",
+  "type": "boolean"
+ },
+ {
+  "key": "section-ctcss-dcs-dtmf",
+  "label": "CTCSS / DCS / DTMF",
+  "type": "section",
+  "group": "DTMF & Signaling"
+ },
+ {
+  "key": "bell",
+  "label": "Bell (menu 7)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "1T",
+   "3T",
+   "5T",
+   "8T",
+   "CONT"
+  ]
+ },
+ {
+  "key": "dcs_nr",
+  "label": "DCS Inversion (menu 14)",
+  "type": "select",
+  "options": [
+   "T/RX N",
+   "RX R",
+   "TX R",
+   "T/RX R"
+  ]
+ },
+ {
+  "key": "dt_dly",
+  "label": "DTMF Delay (menu 15)",
+  "type": "select",
+  "options": [
+   "50 ms",
+   "100 ms",
+   "250 ms",
+   "450 ms",
+   "750 ms",
+   "1000 ms"
+  ]
+ },
+ {
+  "key": "dt_spd",
+  "label": "DTMF Speed (menu 16)",
+  "type": "select",
+  "options": [
+   "50 ms",
+   "100 ms"
+  ]
+ },
+ {
+  "key": "dtmf_0",
+  "label": "DTMF Memory d1 (menu 17)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_1",
+  "label": "DTMF Memory d2 (menu 17)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_2",
+  "label": "DTMF Memory d3 (menu 17)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_3",
+  "label": "DTMF Memory d4 (menu 17)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_4",
+  "label": "DTMF Memory d5 (menu 17)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_5",
+  "label": "DTMF Memory d6 (menu 17)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_6",
+  "label": "DTMF Memory d7 (menu 17)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_7",
+  "label": "DTMF Memory d8 (menu 17)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_8",
+  "label": "DTMF Memory d9 (menu 17)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "section-arts",
+  "label": "ARTS",
+  "type": "section",
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "ar_bep",
+  "label": "ARTS Beep (menu 2)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "INRANG",
+   "ALWAYS"
+  ],
+  "group": "Sounds"
+ },
+ {
+  "key": "ar_int",
+  "label": "ARTS Polling Interval (menu 3)",
+  "type": "select",
+  "options": [
+   "25 sec",
+   "15 sec"
+  ]
+ },
+ {
+  "key": "section-scan",
+  "label": "Scan",
+  "type": "section",
+  "group": "Scan"
+ },
+ {
+  "key": "resume",
+  "label": "Scan Resume (menu 35)",
+  "type": "select",
+  "options": [
+   "TIME",
+   "HOLD",
+   "BUSY"
+  ]
+ },
+ {
+  "key": "pri_rvt",
+  "label": "Priority Revert (menu 39)",
+  "type": "boolean"
+ },
+ {
+  "key": "scn_md",
+  "label": "Memory Scan Mode (menu 43)",
+  "type": "select",
+  "options": [
+   "MEM",
+   "ONLY"
+  ]
+ },
+ {
+  "key": "scn_lmp",
+  "label": "Scan Lamp (menu 44)",
+  "type": "boolean"
+ },
+ {
+  "key": "wx_alt",
+  "label": "Weather Alert Scan (menu 56)",
+  "type": "boolean"
+ },
+ {
+  "key": "mbs0",
+  "label": "Bank 1 in Bank Link Scan",
+  "type": "boolean"
+ },
+ {
+  "key": "mbs1",
+  "label": "Bank 2 in Bank Link Scan",
+  "type": "boolean"
+ },
+ {
+  "key": "mbs2",
+  "label": "Bank 3 in Bank Link Scan",
+  "type": "boolean"
+ },
+ {
+  "key": "mbs3",
+  "label": "Bank 4 in Bank Link Scan",
+  "type": "boolean"
+ },
+ {
+  "key": "mbs4",
+  "label": "Bank 5 in Bank Link Scan",
+  "type": "boolean"
+ },
+ {
+  "key": "mbs5",
+  "label": "Bank 6 in Bank Link Scan",
+  "type": "boolean"
+ },
+ {
+  "key": "mbs6",
+  "label": "Bank 7 in Bank Link Scan",
+  "type": "boolean"
+ },
+ {
+  "key": "mbs7",
+  "label": "Bank 8 in Bank Link Scan",
+  "type": "boolean"
+ },
+ {
+  "key": "mbs8",
+  "label": "Bank 9 in Bank Link Scan",
+  "type": "boolean"
+ },
+ {
+  "key": "mbs9",
+  "label": "Bank 10 in Bank Link Scan",
+  "type": "boolean"
+ },
+ {
+  "key": "section-power-saver",
+  "label": "Power Saver",
+  "type": "section",
+  "group": "General"
+ },
+ {
+  "key": "rxsave",
+  "label": "Receive Battery Saver (menu 41)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "200 ms",
+   "300 ms",
+   "500 ms",
+   "1 s",
+   "2 s"
+  ]
+ },
+ {
+  "key": "txsave",
+  "label": "Transmit Battery Saver (menu 53)",
+  "type": "boolean"
+ },
+ {
+  "key": "section-wires",
+  "label": "WIRES",
+  "type": "section",
+  "group": "DTMF & Signaling"
+ },
+ {
+  "key": "inet",
+  "label": "Internet Link (menu 21)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "COD",
+   "MEM"
+  ]
+ },
+ {
+  "key": "int_cd",
+  "label": "WIRES Access Code (menu 22)",
+  "type": "select",
+  "options": [
+   "CODE 0",
+   "CODE 1",
+   "CODE 2",
+   "CODE 3",
+   "CODE 4",
+   "CODE 5",
+   "CODE 6",
+   "CODE 7",
+   "CODE 8",
+   "CODE 9",
+   "CODE A",
+   "CODE B",
+   "CODE C",
+   "CODE D",
+   "CODE E",
+   "CODE F"
+  ]
+ },
+ {
+  "key": "int_mr",
+  "label": "Non-WIRES Access Memory (menu 23)",
+  "type": "select",
+  "options": [
+   "d1",
+   "d2",
+   "d3",
+   "d4",
+   "d5",
+   "d6",
+   "d7",
+   "d8",
+   "d9"
+  ]
+ },
+ {
+  "key": "pag_abk",
+  "label": "Paging Answer Back (menu 30)",
+  "type": "boolean"
+ },
+ {
+  "key": "section-switch-knob",
+  "label": "Switch / Knob",
+  "type": "section",
+  "group": "Keys"
+ },
+ {
+  "key": "beep",
+  "label": "Beep (menu 6)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "KEY",
+   "KEY+SC"
+  ],
+  "group": "Sounds"
+ },
+ {
+  "key": "lamp",
+  "label": "Lamp (menu 24)",
+  "type": "select",
+  "options": [
+   "KEY",
+   "5SEC",
+   "TOGGLE"
+  ],
+  "group": "Display"
+ },
+ {
+  "key": "lock",
+  "label": "Lock (menu 25)",
+  "type": "select",
+  "options": [
+   "LK KEY",
+   "LKDIAL",
+   "LK K+D",
+   "LK PTT",
+   "LK P+K",
+   "LK P+D",
+   "LK ALL"
+  ]
+ },
+ {
+  "key": "mt_cl",
+  "label": "MONI Switch (menu 26)",
+  "type": "select",
+  "options": [
+   "MONI",
+   "T-CALL"
+  ]
+ },
+ {
+  "key": "rev_hm",
+  "label": "[HM/RV] Key (menu 36)",
+  "type": "select",
+  "options": [
+   "REV",
+   "HOME"
+  ]
+ },
+ {
+  "key": "section-miscellaneous",
+  "label": "Miscellaneous",
+  "type": "section",
+  "group": "General"
+ },
+ {
+  "key": "apo",
+  "label": "Auto Power Off (menu 1)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "0.5 h",
+   "1.0 h",
+   "1.5 h",
+   "2.0 h",
+   "2.5 h",
+   "3.0 h",
+   "3.5 h",
+   "4.0 h",
+   "4.5 h",
+   "5.0 h",
+   "5.5 h",
+   "6.0 h",
+   "6.5 h",
+   "7.0 h",
+   "7.5 h",
+   "8.0 h",
+   "8.5 h",
+   "9.0 h",
+   "9.5 h",
+   "10.0 h",
+   "10.5 h",
+   "11.0 h",
+   "11.5 h",
+   "12.0 h"
+  ]
+ },
+ {
+  "key": "bsy_led",
+  "label": "Busy LED (menu 8)",
+  "type": "select",
+  "options": [
+   "ON",
+   "OFF"
+  ],
+  "group": "Display"
+ },
+ {
+  "key": "edg_bep",
+  "label": "Band Edge Beep (menu 19)",
+  "type": "boolean",
+  "group": "Sounds"
+ },
+ {
+  "key": "rf_sql",
+  "label": "RF Squelch (menu 37)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "S-1",
+   "S-2",
+   "S-3",
+   "S-4",
+   "S-5",
+   "S-6",
+   "S-7",
+   "S-FULL"
+  ],
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "ssrch",
+  "label": "Smart Search (menu 42)",
+  "type": "select",
+  "options": [
+   "SINGLE",
+   "CONT"
+  ],
+  "group": "Scan"
+ },
+ {
+  "key": "tot",
+  "label": "Time-Out Timer (menu 51)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "1 min",
+   "2 min",
+   "3 min",
+   "4 min",
+   "5 min",
+   "6 min",
+   "7 min",
+   "8 min",
+   "9 min",
+   "10 min",
+   "11 min",
+   "12 min",
+   "13 min",
+   "14 min",
+   "15 min",
+   "16 min",
+   "17 min",
+   "18 min",
+   "19 min",
+   "20 min",
+   "21 min",
+   "22 min",
+   "23 min",
+   "24 min",
+   "25 min",
+   "26 min",
+   "27 min",
+   "28 min",
+   "29 min",
+   "30 min"
+  ],
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "tx_led",
+  "label": "TX LED (menu 52)",
+  "type": "select",
+  "options": [
+   "ON",
+   "OFF"
+  ],
+  "group": "Display"
+ },
+ {
+  "key": "vfo_bnd",
+  "label": "VFO Band Edge (menu 54)",
+  "type": "select",
+  "options": [
+   "BAND",
+   "ALL"
+  ],
+  "group": "Memory & VFO"
+ }
+]
