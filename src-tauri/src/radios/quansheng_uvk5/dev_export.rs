@@ -192,6 +192,7 @@ async fn ladder_program() {
         channels: &slots,
         settings: None,
         banks: &[],
+        zones: &[],
         backup_dir: &dir,
         label: "ladder3",
     };
@@ -285,6 +286,7 @@ async fn ladder_band_probe() {
         channels: &slots,
         settings: None,
         banks: &[],
+        zones: &[],
         backup_dir: &dir,
         label: "ladder4",
     };

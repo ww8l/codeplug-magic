@@ -184,6 +184,13 @@ pub(crate) trait RadioDriver: Send + Sync {
         None
     }
 
+    /// How many characters of a zone's name the radio stores, on a radio whose
+    /// zones are fixed blocks of memories. `None`: it knows them by number only,
+    /// and the Program window has to say which list is which.
+    fn fixed_zone_name_len(&self) -> Option<usize> {
+        None
+    }
+
     // --- Capability accessors -------------------------------------------------
     // Default `None`; a driver overrides the ones it supports. The derived
     // `DriverCapabilities` (below) reads these, so a capability is advertised to
@@ -360,6 +367,11 @@ pub(crate) struct ImageProgramRequest<'a> {
     /// memories read it (the ID-5100); a radio whose groups are positional, or
     /// that has none, ignores it.
     pub banks: &'a [crate::commands::export::SlotBank],
+    /// Which channel list was laid into which fixed zone, on a radio whose zones
+    /// are blocks of memories (`export::resolve_codeplug_zone_slots`). Read only
+    /// by one that can also store the zone's NAME (the Radtel RT-910 and
+    /// RT-920, the Bajeton BJ7800); empty everywhere else.
+    pub zones: &'a [crate::commands::export::ProgrammedZone],
     /// Where the mandatory pre-write backup goes; the driver names the file.
     pub backup_dir: &'a Path,
     /// Codeplug name, slugged into that filename so several codeplugs for one

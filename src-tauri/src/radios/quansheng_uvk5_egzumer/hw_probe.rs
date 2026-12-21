@@ -295,6 +295,7 @@ fn program(model: &RadioModel, slots: &[SlotChannel], label: &str) {
         channels: slots,
         settings: None,
         banks: &[],
+        zones: &[],
         backup_dir: &dir,
         label,
     };

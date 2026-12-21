@@ -515,12 +515,14 @@ export interface ExportPreviewRow {
 }
 
 /// One zone on a radio whose zones are fixed blocks of memories (the BT-9000:
-/// 10 blocks of 99, the last one 69 long). The radio stores no zone names, so this map is the only
-/// place the operator can learn which list landed in which zone.
+/// 10 blocks of 99, the last one 69 long). Most such radios store no zone names, so this map is
+/// the only place the operator can learn which list landed in which zone.
 export interface PreviewZone {
   /// 1-based, as the radio's own zone selector shows it.
   number: number;
   list_name: string;
+  /// The name as the radio will hold it; null when it stores none.
+  stored_name: string | null;
   channels: number;
 }
 
@@ -538,6 +540,9 @@ export interface ExportPreview {
   /// ⚠ Not the same as `zones.length > 0`: a fixed-zone radio whose every
   /// channel list was refused also has no zones.
   fixed_zones: boolean;
+  /// How many characters of a zone's name the radio stores; null when it knows
+  /// its zones by number only.
+  fixed_zone_name_len: number | null;
   /// The zone map, for fixed-zone radios; empty for every other model.
   /// ⚠ A channel in two of the codeplug's lists lands in BOTH zones and is
   /// programmed twice, so these summed can exceed `included_count`.

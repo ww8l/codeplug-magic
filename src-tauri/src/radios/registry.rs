@@ -23,7 +23,7 @@ use crate::models::RadioModel;
 /// Every driver compiled into the app. Order is not significant — lookups are
 /// by `key()`, which is unique. (A static array rather than a slice literal:
 /// references to statics aren't const-promotable inside a returned temporary.)
-static DRIVERS: [&dyn RadioDriver; 73] = [
+static DRIVERS: [&dyn RadioDriver; 80] = [
     &super::baofeng_uv5r::DRIVER,
     &super::baofeng_uv82::DRIVER,
     &super::baofeng_uv82hp::DRIVER,
@@ -63,6 +63,13 @@ static DRIVERS: [&dyn RadioDriver; 73] = [
     &super::tidradio_tdh8g3::DRIVER,
     &super::tidradio_tdh8g3ham::DRIVER,
     &super::radtel_rt730::DRIVER,
+    &super::radtel_rt900::DRIVER,
+    &super::radtel_rt900bt::DRIVER,
+    &super::radtel_rt910::DRIVER,
+    &super::radtel_rt910bt::DRIVER,
+    &super::radtel_rt920::DRIVER,
+    &super::radioddity_gs10b::DRIVER,
+    &super::bajeton_bj7800::DRIVER,
     &super::btech_uv5x3::DRIVER,
     &super::mtc_uv5r3::DRIVER,
     &super::baofeng_uv6r::DRIVER,
@@ -385,6 +392,13 @@ mod tests {
                     | "tidradio_tdh8g3"
                     | "tidradio_tdh8g3ham"
                     | "radtel_rt730"
+                    | "radtel_rt900"
+                    | "radtel_rt900bt"
+                    | "radtel_rt910"
+                    | "radtel_rt910bt"
+                    | "radtel_rt920"
+                    | "radioddity_gs10b"
+                    | "bajeton_bj7800"
                     | "btech_uv5x3"
                     | "mtc_uv5r3"
                     | "baofeng_uv6r"

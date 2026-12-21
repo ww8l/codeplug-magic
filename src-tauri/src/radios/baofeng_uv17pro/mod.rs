@@ -530,7 +530,7 @@ pub(crate) fn restore_image_for<'a>(
     Ok(std::borrow::Cow::Borrowed(&file[..IMAGE_LEN]))
 }
 
-fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
+pub(crate) fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle)
 }
 
@@ -575,7 +575,16 @@ pub(crate) fn backup_filename(
     label: &str,
     stamp: &impl std::fmt::Display,
 ) -> String {
-    let prefix = v.file_prefix;
+    backup_name(v.file_prefix, kind, label, stamp)
+}
+
+/// `prefix-kind-label-stamp.img`, the label slugged and optional.
+pub(crate) fn backup_name(
+    prefix: &str,
+    kind: &str,
+    label: &str,
+    stamp: &impl std::fmt::Display,
+) -> String {
     let mut slug = String::new();
     let mut prev_dash = false;
     for ch in label.chars() {
@@ -610,14 +619,14 @@ pub(crate) fn open_port(port: &str) -> Result<Box<dyn SerialPort>, String> {
         .map_err(|e| format!("could not open {port}: {e}"))
 }
 
-fn read_exact(p: &mut dyn SerialPort, n: usize) -> Result<Vec<u8>, String> {
+pub(crate) fn read_exact(p: &mut dyn SerialPort, n: usize) -> Result<Vec<u8>, String> {
     let mut buf = vec![0u8; n];
     std::io::Read::read_exact(p, &mut buf)
         .map_err(|e| format!("timed out reading {n} bytes from the radio: {e}"))?;
     Ok(buf)
 }
 
-fn write_all(p: &mut dyn SerialPort, data: &[u8]) -> Result<(), String> {
+pub(crate) fn write_all(p: &mut dyn SerialPort, data: &[u8]) -> Result<(), String> {
     std::io::Write::write_all(p, data).map_err(|e| format!("serial write failed: {e}"))
 }
 
@@ -987,7 +996,7 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02X}")).collect()
 }
 
-fn printable(bytes: &[u8]) -> String {
+pub(crate) fn printable(bytes: &[u8]) -> String {
     bytes
         .iter()
         .map(|&b| if (0x20..0x7F).contains(&b) { b as char } else { '.' })

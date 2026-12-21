@@ -105,7 +105,9 @@ Field kinds: list index, bit field, boolean, VFO frequency
 (`0-9 A-D * #`, padded `FF`) and text.
 
 A blank text field, or an option the table does not know, leaves the radio's
-bytes alone.
+bytes alone. So does text still reading as the form showed it: the factory
+DTMF names are Chinese ("成员1", GB2312) and the form shows only the "1".
+Until 2026-12-21 writing such a profile back replaced the name with that "1".
 
 | Schema | Models | Fields |
 |---|---|---|

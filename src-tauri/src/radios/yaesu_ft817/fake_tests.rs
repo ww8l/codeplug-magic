@@ -358,7 +358,7 @@ fn request<'a>(
     settings: Option<(&'a Value, &'a str)>,
     dir: &'a Path,
 ) -> ImageProgramRequest<'a> {
-    ImageProgramRequest { model, channels, settings, banks: &[], backup_dir: dir, label: "Test Plug" }
+    ImageProgramRequest { model, channels, settings, banks: &[], zones: &[], backup_dir: dir, label: "Test Plug" }
 }
 
 #[test]
