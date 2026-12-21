@@ -109,12 +109,12 @@ fn field(key: &str) -> Option<&'static Field> {
 }
 
 /// The schema's fields that are not section headers, with their options.
-struct SchemaField {
-    key: String,
-    options: Vec<String>,
+pub(crate) struct SchemaField {
+    pub key: String,
+    pub options: Vec<String>,
 }
 
-fn parse_schema(schema_json: &str) -> Result<Vec<SchemaField>, String> {
+pub(crate) fn parse_schema(schema_json: &str) -> Result<Vec<SchemaField>, String> {
     let schema: Value =
         serde_json::from_str(schema_json).map_err(|e| format!("invalid settings schema: {e}"))?;
     let arr = schema.as_array().ok_or("settings schema is not a list")?;
@@ -172,17 +172,17 @@ fn read_value(image: &[u8], f: &Field, options: &[String]) -> Value {
 }
 
 /// Bytes holding one decimal digit each, as a number; `None` if one is not.
-fn digits(raw: &[u8]) -> Option<u64> {
+pub(crate) fn digits(raw: &[u8]) -> Option<u64> {
     raw.iter().try_fold(0u64, |n, &d| (d <= 9).then(|| n * 10 + u64::from(d)))
 }
 
 /// CHIRP's `format_freq`: MHz with six decimals.
-fn format_hz(hz: u64) -> String {
+pub(crate) fn format_hz(hz: u64) -> String {
     format!("{}.{:06}", hz / 1_000_000, hz % 1_000_000)
 }
 
 /// CHIRP's `parse_freq`: "146.52" or "146.520000" to Hz.
-fn parse_hz(s: &str) -> Option<u64> {
+pub(crate) fn parse_hz(s: &str) -> Option<u64> {
     let s = s.trim().trim_end_matches(" MHz");
     if s.is_empty() {
         return None;
@@ -222,6 +222,15 @@ pub(crate) fn apply_profile_settings_for(
 
 fn put(v: &Variant, image: &mut [u8], f: &Field, options: &[String], value: &Value) -> bool {
     let at = f.at;
+    // Text the operator did not change keeps the radio's bytes: the form cannot
+    // show all of them (the factory DTMF names start with Chinese characters),
+    // and re-encoding what it shows would drop the rest.
+    if matches!(f.kind, Kind::Dtmf | Kind::Text)
+        && value.as_str().is_some_and(|s| !s.trim().is_empty())
+        && read_value(image, f, options) == *value
+    {
+        return true;
+    }
     let index = || value.as_str().and_then(|s| options.iter().position(|o| o == s));
     match f.kind {
         Kind::Index => match index() {
@@ -294,7 +303,7 @@ fn put(v: &Variant, image: &mut [u8], f: &Field, options: &[String], value: &Val
 
 /// `n` as one decimal digit per byte, most significant first. `false` (and
 /// nothing written) if it does not fit.
-fn put_digits(cells: &mut [u8], mut n: u64) -> bool {
+pub(crate) fn put_digits(cells: &mut [u8], mut n: u64) -> bool {
     let mut out = vec![0u8; cells.len()];
     for d in out.iter_mut().rev() {
         *d = (n % 10) as u8;
@@ -363,19 +372,39 @@ mod tests {
         assert_eq!(image, before);
     }
 
+    /// CHIRP's radio images hold "member 1" in GB2312, which the form shows as "1".
     #[test]
-    fn decode_then_encode_is_a_no_op_on_a_real_image() {
-        // The GPS image CHIRP ships, if this checkout has it alongside.
+    fn a_name_the_form_cannot_show_whole_survives_until_it_is_edited() {
+        let schema = crate::seed::uv17pro_family_schema(UV17PRO.key);
+        let mut image = vec![0u8; super::super::IMAGE_LEN];
+        let factory = b"\xB3\xC9\xD4\xB1\x31\xFF\xFF\xFF\xFF\xFF";
+        image[0x80A5..0x80AF].copy_from_slice(factory);
+        let shown = decode_settings_from_image(&image, schema).unwrap();
+        assert_eq!(shown["pttid/0.name"], "1");
+        let before = image.clone();
+        apply_profile_settings_for(&UV17PRO, &mut image, schema, &shown.to_string()).unwrap();
+        assert!(image == before, "an untouched profile changed the radio");
+        let edited = r#"{"pttid/0.name": "Home"}"#;
+        apply_profile_settings_for(&UV17PRO, &mut image, schema, edited).unwrap();
+        assert_eq!(&image[0x80A5..0x80AF], b"Home\xFF\xFF\xFF\xFF\xFF\xFF");
+    }
+
+    /// On every radio-written image CHIRP has for the family, if this machine has
+    /// a CHIRP checkout (`CHIRP_SRC`).
+    #[test]
+    fn decode_then_encode_is_a_no_op_on_real_images() {
         let Ok(chirp) = std::env::var("CHIRP_SRC") else { return };
-        let path = std::path::Path::new(&chirp).join("tests/images/Baofeng_UV-17ProGPS.img");
-        let Ok(file) = std::fs::read(path) else { return };
-        let image = file[..super::super::IMAGE_LEN].to_vec();
-        for v in family() {
-            let schema = crate::seed::uv17pro_family_schema(v.key);
-            let decoded = decode_settings_from_image(&image, schema).unwrap();
-            let mut again = image.clone();
-            apply_profile_settings_for(v, &mut again, schema, &decoded.to_string()).unwrap();
-            assert!(again == image, "{}: re-encoding its own settings changed the image", v.key);
+        for name in ["UV-17Pro", "UV-17ProGPS", "5RM", "UV-5RM_Plus", "UV-28Plus"] {
+            let path = format!("{chirp}/tests/images/Baofeng_{name}.img");
+            let Ok(file) = std::fs::read(path) else { continue };
+            let image = file[..super::super::IMAGE_LEN].to_vec();
+            for v in family() {
+                let schema = crate::seed::uv17pro_family_schema(v.key);
+                let decoded = decode_settings_from_image(&image, schema).unwrap();
+                let mut again = image.clone();
+                apply_profile_settings_for(v, &mut again, schema, &decoded.to_string()).unwrap();
+                assert!(again == image, "{} on {name}: re-encoding changed the image", v.key);
+            }
         }
     }
 }
