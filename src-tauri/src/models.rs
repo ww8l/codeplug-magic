@@ -465,13 +465,15 @@ pub struct ExportPreviewRow {
 }
 
 /// One zone in the preview's zone map, for a radio whose zones are fixed blocks
-/// of memories. The radio stores no zone names, so this map is the only place
-/// the operator can learn that zone 2 is their GMRS list.
+/// of memories. Most such radios store no zone names, so this map is the only
+/// place the operator can learn that zone 2 is their GMRS list.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PreviewZone {
     /// 1-based zone number, as the radio's own zone selector shows it.
     pub number: usize,
     pub list_name: String,
+    /// The name as the radio will hold it; `None` when it stores none.
+    pub stored_name: Option<String>,
     pub channels: usize,
 }
 
@@ -497,6 +499,9 @@ pub struct ExportPreview {
     /// the dialog fall back to a channel count for a write that would have
     /// placed nothing and blanked the radio.
     pub fixed_zones: bool,
+    /// How many characters of a zone's name this radio stores, or `None` when it
+    /// knows its zones by number only.
+    pub fixed_zone_name_len: Option<usize>,
     /// The zone map, for radios that lay their memories out as fixed zone
     /// blocks. Empty for everything else — including zone radios whose zones
     /// are named records the driver writes (the AnyTone), because there the

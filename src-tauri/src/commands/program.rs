@@ -1377,9 +1377,9 @@ pub async fn program_radio(
                             zoned.warnings.join("\n")
                         ));
                     }
-                    (zoned.slots, zoned.zones.len(), zoned.warnings)
+                    (zoned.slots, zoned.zones, zoned.warnings)
                 }
-                None => (slots_wanted, 0, Vec::new()),
+                None => (slots_wanted, Vec::new(), Vec::new()),
             };
 
         // The radio profile's settings + the model's schema. Used by the
@@ -1425,6 +1425,7 @@ pub async fn program_radio(
             _ => None,
         };
 
+        let zone_count = zones.len();
         let op_app = app.clone();
         let mut report = tauri::async_runtime::spawn_blocking(move || {
             // One radio operation per port: this guard lives for the whole
@@ -1434,6 +1435,7 @@ pub async fn program_radio(
                 model: &model,
                 channels: &slots,
                 banks: &banks,
+                zones: &zones,
                 settings: settings.as_ref().map(|(v, s)| (v, s.as_str())),
                 backup_dir: &backup_dir,
                 label: &label,
@@ -1450,7 +1452,7 @@ pub async fn program_radio(
         // The zone layout is the command layer's, not the driver's: on these
         // radios a zone is a range of slots, so the driver only ever saw
         // channels at the positions this function chose for them.
-        report.zones_written = zones;
+        report.zones_written = zone_count;
         report.warnings.append(&mut layout_warnings);
         report
     } else {

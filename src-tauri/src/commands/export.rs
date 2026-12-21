@@ -776,6 +776,40 @@ pub(crate) struct ProgrammedZone {
     pub channels: usize,
 }
 
+/// What a radio that stores zone names holds for each of `zones`, in `len`
+/// characters. A name that is cut, or that another zone already has, keeps a
+/// number at the end: a list split over two zones, or "Denver Metro North" and
+/// "Denver Metro South", would otherwise read the same on the radio.
+pub(crate) fn stored_zone_names(zones: &[ProgrammedZone], len: usize) -> Vec<String> {
+    let mut used: HashSet<String> = HashSet::new();
+    zones
+        .iter()
+        .map(|z| {
+            // "List (2 of 3)" is the layout's own way of writing part 2.
+            let split = z.list_name.rsplit_once(" (").and_then(|(name, tail)| {
+                let (part, of) = tail.strip_suffix(')')?.split_once(" of ")?;
+                of.parse::<usize>().ok()?;
+                Some((name, part.parse::<usize>().ok()?))
+            });
+            let (base, mut part) = split.map_or((z.list_name.as_str(), None), |(n, p)| (n, Some(p)));
+            let base: String = base
+                .trim()
+                .chars()
+                .map(|c| if c.is_ascii_graphic() { c } else { ' ' })
+                .collect();
+            loop {
+                let tail = part.map(|p| format!(" {p}")).unwrap_or_default();
+                let head: String = base.chars().take(len.saturating_sub(tail.len())).collect();
+                let name = format!("{}{tail}", head.trim_end());
+                if used.insert(name.to_lowercase()) {
+                    return name;
+                }
+                part = Some(part.map_or(2, |p| p + 1));
+            }
+        })
+        .collect()
+}
+
 /// A codeplug laid out into a fixed-zone radio's memory.
 pub(crate) struct ZonedCodeplug {
     /// Slot-resolved channels. NOT dense from 0: each list starts at its zone
@@ -1108,16 +1142,26 @@ pub async fn export_preview(
     // here rather than derived in the UI: which list lands in which zone is
     // decided by `resolve_codeplug_zone_slots`, and a preview that works it out
     // a second way is a preview that can disagree with the write.
+    let fixed_zone_name_len = crate::radios::registry::driver_for_model(&model)
+        .and_then(|d| d.fixed_zone_name_len());
     let (fixed_zones, zones, zone_notes, refused) = match fixed_zone_layout(&model) {
         Some(layout) => {
             let (_model, zoned) =
                 resolve_codeplug_zone_slots(&state.pool, codeplug_id, layout).await?;
+            let stored: Vec<Option<String>> = match fixed_zone_name_len {
+                Some(len) => {
+                    stored_zone_names(&zoned.zones, len).into_iter().map(Some).collect()
+                }
+                None => vec![None; zoned.zones.len()],
+            };
             let zones: Vec<PreviewZone> = zoned
                 .zones
                 .into_iter()
-                .map(|z| PreviewZone {
+                .zip(stored)
+                .map(|(z, stored_name)| PreviewZone {
                     number: z.number,
                     list_name: z.list_name,
+                    stored_name,
                     channels: z.channels,
                 })
                 .collect();
@@ -1155,6 +1199,7 @@ pub async fn export_preview(
         receive_only_count: receive_only,
         rows,
         fixed_zones,
+        fixed_zone_name_len,
         zones,
         zone_notes,
     })
@@ -1653,6 +1698,26 @@ pub(crate) fn tx_frequency(c: &Channel) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stored_zone_names_fit_and_never_repeat() {
+        let z = |n: usize, name: &str| ProgrammedZone { number: n, list_name: name.into(), channels: 1 };
+        let zones = [
+            z(1, "Denver Metro Analog (1 of 2)"),
+            z(2, "Denver Metro Analog (2 of 2)"),
+            z(3, "Denver Metro North"),
+            z(4, "Denver Metro South"),
+            z(5, "Home"),
+            z(6, "HOME"),
+            z(7, "Trips (old)"),
+        ];
+        let names = stored_zone_names(&zones, 12);
+        assert_eq!(
+            names,
+            ["Denver Met 1", "Denver Met 2", "Denver Metro", "Denver Met 3", "Home", "HOME 2", "Trips (old)"]
+        );
+        assert!(names.iter().all(|n| n.len() <= 12));
+    }
     use crate::radios::anytone_atd890uv::export::{render_anytone_channels, render_anytone_talkgroups};
 
     /// Channel lists become ordered groups (one per list, in assignment order),

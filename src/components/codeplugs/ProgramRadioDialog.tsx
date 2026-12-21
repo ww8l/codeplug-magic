@@ -942,8 +942,8 @@ export function ProgramRadioDialog({
                   )}
                 </div>
 
-                {/* The zone map. Not decoration: these radios store no zone
-                    names, so after the write the radio can only tell the
+                {/* The zone map. Not decoration: most of these radios store no
+                    zone names, so after the write the radio can only tell the
                     operator "zone 2" — this is the only place that says zone 2
                     is their GMRS list. */}
                 {zones.length > 0 && (
@@ -962,6 +962,12 @@ export function ProgramRadioDialog({
                               Zone {z.number}
                             </span>{" "}
                             {z.list_name}
+                            {z.stored_name && z.stored_name !== z.list_name && (
+                              <span className="text-slate-500 dark:text-slate-400">
+                                {" "}
+                                · stored as “{z.stored_name}”
+                              </span>
+                            )}
                           </span>
                           <span className="shrink-0 text-slate-500 dark:text-slate-400">
                             {z.channels} channel{z.channels === 1 ? "" : "s"}
@@ -970,8 +976,9 @@ export function ProgramRadioDialog({
                       ))}
                     </ul>
                     <p className="border-t border-slate-200 px-3 py-1.5 text-[10px] text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                      {modelName} names no zones of its own — it shows them by
-                      number, in this order.
+                      {preview?.fixed_zone_name_len
+                        ? `${modelName} stores these names, up to ${preview.fixed_zone_name_len} characters. Older firmware shows only the zone number.`
+                        : `${modelName} names no zones of its own — it shows them by number, in this order.`}
                     </p>
                   </div>
                 )}
