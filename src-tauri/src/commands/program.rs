@@ -171,14 +171,19 @@ pub struct RadioIdent {
 /// `identify_radio` / `identify_tdh3` / `identify_anytone` trio. `driver_key`
 /// comes from `radio_models.driver_key`; the port alone carries no model hint,
 /// so the caller must say which radio it expects.
+///
+/// The operator sink is installed for radios with no handshake of their own
+/// (the FT-60), whose identify is a clone read the operator starts from the
+/// radio's panel; every other driver never calls it.
 #[tauri::command]
-pub async fn identify_radio(driver_key: String, port: String) -> Result<RadioIdent, String> {
+pub async fn identify_radio(app: AppHandle, driver_key: String, port: String) -> Result<RadioIdent, String> {
     let driver = driver(&driver_key)?;
+    let op_app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         // One radio operation per port: this guard lives for the whole blocking
         // session and releases on the way out, panic included. (#67)
         let _port_guard = crate::radios::port_lock::claim(&port)?;
-        let ident = driver.identify(&port)?;
+        let ident = crate::radios::operator::with_sink(operator_sink(&op_app), || driver.identify(&port))?;
         Ok(RadioIdent {
             matched_magic: ident.matched,
             ident_hex: ident.ident_hex,
