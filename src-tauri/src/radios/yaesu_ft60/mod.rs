@@ -97,6 +97,11 @@ impl RadioDriver for YaesuFt60 {
         memory::encode_freq((rx_mhz * 1e6).round() as u64).err()
     }
 
+    /// Whatever the encoder would refuse.
+    fn unstorable_channel(&self, c: &crate::models::Channel) -> Option<String> {
+        memory::encode_channel(c, None).err()
+    }
+
     fn as_image_programmer(&self) -> Option<&dyn ImageProgrammer> {
         Some(self)
     }

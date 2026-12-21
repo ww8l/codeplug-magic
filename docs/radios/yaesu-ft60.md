@@ -46,7 +46,10 @@ echo back after every send and stops on a missing or wrong one; so does the
 app. FT-60 Commander expects it too: its write log shows `41 48 30 31 37 24 0A
 00 06`, the echo of its header and then the radio's ACK. Beyond CHIRP: the
 header must carry `AH017` before anything is acknowledged, the checksum is
-checked on every read and before every write, and a write recomputes it.
+checked on every read and before every write, and a write recomputes it. Bytes
+before the model code are skipped, since the app is already listening while the
+operator switches the radio on. RTS and DTR are held high, as CHIRP does, because
+some cables are powered from them.
 
 Identify is a read too — the FT-60 says nothing until its [PTT] sends —
 so the Program dialog shows the same step for it. A program is three trips to the front panel in one session: [PTT] for the
@@ -72,7 +75,8 @@ move it.
   only). A cross mode whose two halves are the same tone or code is the
   radio's TSQL or DCS and is written so. A cross mode the radio lacks keeps its TX half (Tone→Tone with two
   tones becomes Tone; DCS→DCS with two codes becomes DCS→). TSQL with two
-  different tones, or DCS with two different codes, is refused. DCS
+  different tones, or DCS with two different codes, is left out of the codeplug
+  with that reason. DCS
   polarity is the radio's global DCS.N/R menu, so a channel's own polarity is
   not written.
 - **Names:** the radio's 64-cell character set; lower case is upper-cased and

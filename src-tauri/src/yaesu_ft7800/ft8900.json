@@ -1,0 +1,532 @@
+[
+ {
+  "key": "section-general",
+  "label": "General",
+  "type": "section",
+  "group": "General"
+ },
+ {
+  "key": "apo",
+  "label": "Auto Power Off (menu 1)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "0.5 h",
+   "1.0 h",
+   "1.5 h",
+   "2.0 h",
+   "2.5 h",
+   "3.0 h",
+   "3.5 h",
+   "4.0 h",
+   "4.5 h",
+   "5.0 h",
+   "5.5 h",
+   "6.0 h",
+   "6.5 h",
+   "7.0 h",
+   "7.5 h",
+   "8.0 h",
+   "8.5 h",
+   "9.0 h",
+   "9.5 h",
+   "10.0 h",
+   "10.5 h",
+   "11.0 h",
+   "11.5 h",
+   "12.0 h"
+  ]
+ },
+ {
+  "key": "tot",
+  "label": "Time-Out Timer (menu 41)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "1 min",
+   "2 min",
+   "3 min",
+   "4 min",
+   "5 min",
+   "6 min",
+   "7 min",
+   "8 min",
+   "9 min",
+   "10 min",
+   "11 min",
+   "12 min",
+   "13 min",
+   "14 min",
+   "15 min",
+   "16 min",
+   "17 min",
+   "18 min",
+   "19 min",
+   "20 min",
+   "21 min",
+   "22 min",
+   "23 min",
+   "24 min",
+   "25 min",
+   "26 min",
+   "27 min",
+   "28 min",
+   "29 min",
+   "30 min"
+  ],
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "dimmer",
+  "label": "Display Brightness (menu 9)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "DIM 1",
+   "DIM 2",
+   "DIM 3"
+  ],
+  "group": "Display"
+ },
+ {
+  "key": "mic",
+  "label": "Microphone Type (menu 23)",
+  "type": "select",
+  "options": [
+   "MH-42",
+   "MH-48"
+  ],
+  "group": "Keys"
+ },
+ {
+  "key": "spcont_l",
+  "label": "Left External Speaker (menu 38)",
+  "type": "select",
+  "options": [
+   "INT.EXT",
+   "INT",
+   "EXT",
+   "OFF"
+  ],
+  "group": "Sounds"
+ },
+ {
+  "key": "spcont_r",
+  "label": "Right External Speaker (menu 38)",
+  "type": "select",
+  "options": [
+   "INT.EXT",
+   "INT",
+   "EXT",
+   "OFF"
+  ],
+  "group": "Sounds"
+ },
+ {
+  "key": "section-transmit-receive",
+  "label": "Transmit & Receive",
+  "type": "section",
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "rf_sql_l",
+  "label": "Left RF Squelch (menu 32)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "S-2",
+   "S-5",
+   "S-9",
+   "S-FULL"
+  ]
+ },
+ {
+  "key": "rf_sql_r",
+  "label": "Right RF Squelch (menu 32)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "S-2",
+   "S-5",
+   "S-9",
+   "S-FULL"
+  ]
+ },
+ {
+  "key": "hyper",
+  "label": "Hyper Memory Writing (menu 16)",
+  "type": "select",
+  "options": [
+   "MANUAL",
+   "AUTO"
+  ],
+  "group": "Memory & VFO"
+ },
+ {
+  "key": "section-arts",
+  "label": "ARTS",
+  "type": "section",
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "arts",
+  "label": "ARTS Beep (menu 3)",
+  "type": "select",
+  "options": [
+   "IN RANGE",
+   "ALWAYS"
+  ],
+  "group": "Sounds"
+ },
+ {
+  "key": "cwid_on",
+  "label": "CW Identifier (menu 7)",
+  "type": "boolean"
+ },
+ {
+  "key": "cwid",
+  "label": "CW Identifier Text (menu 8)",
+  "type": "text",
+  "max_length": 6,
+  "placeholder": "Your call sign"
+ },
+ {
+  "key": "section-scan",
+  "label": "Scan",
+  "type": "section",
+  "group": "Scan"
+ },
+ {
+  "key": "resume",
+  "label": "Scan Resume (menu 34)",
+  "type": "select",
+  "options": [
+   "TIME",
+   "BUSY"
+  ]
+ },
+ {
+  "key": "section-sounds",
+  "label": "Sounds",
+  "type": "section",
+  "group": "Sounds"
+ },
+ {
+  "key": "beep",
+  "label": "Beep (menu 5)",
+  "type": "boolean"
+ },
+ {
+  "key": "mute",
+  "label": "Audio Mute (menu 24)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "TX",
+   "RX",
+   "TX/RX"
+  ]
+ },
+ {
+  "key": "section-keys",
+  "label": "Keys",
+  "type": "section",
+  "group": "Keys"
+ },
+ {
+  "key": "key_mod",
+  "label": "Right Band Keys (menu 20)",
+  "type": "select",
+  "options": [
+   "KEY 1",
+   "KEY 2"
+  ]
+ },
+ {
+  "key": "lock",
+  "label": "Key Lock (menu 21)",
+  "type": "boolean"
+ },
+ {
+  "key": "lockt",
+  "label": "PTT Lock (menu 22)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "BAND R",
+   "BAND L",
+   "BOTH"
+  ]
+ },
+ {
+  "key": "prg_p1",
+  "label": "Microphone Key P1 / ACC (menu 28)",
+  "type": "select",
+  "options": [
+   "RPTR",
+   "PRI",
+   "LOW",
+   "TONE",
+   "MHz",
+   "REV",
+   "HOME",
+   "BAND",
+   "VFO/MR",
+   "SCAN",
+   "SQL OFF",
+   "T-CALL"
+  ]
+ },
+ {
+  "key": "prg_p2",
+  "label": "Microphone Key P2 / P (menu 29)",
+  "type": "select",
+  "options": [
+   "RPTR",
+   "PRI",
+   "LOW",
+   "TONE",
+   "MHz",
+   "REV",
+   "HOME",
+   "BAND",
+   "VFO/MR",
+   "SCAN",
+   "SQL OFF",
+   "T-CALL"
+  ]
+ },
+ {
+  "key": "prg_p3",
+  "label": "Microphone Key P3 / P1 (menu 30)",
+  "type": "select",
+  "options": [
+   "RPTR",
+   "PRI",
+   "LOW",
+   "TONE",
+   "MHz",
+   "REV",
+   "HOME",
+   "BAND",
+   "VFO/MR",
+   "SCAN",
+   "SQL OFF",
+   "T-CALL"
+  ]
+ },
+ {
+  "key": "prg_p4",
+  "label": "Microphone Key P4 / P2 (menu 31)",
+  "type": "select",
+  "options": [
+   "RPTR",
+   "PRI",
+   "LOW",
+   "TONE",
+   "MHz",
+   "REV",
+   "HOME",
+   "BAND",
+   "VFO/MR",
+   "SCAN",
+   "SQL OFF",
+   "T-CALL"
+  ]
+ },
+ {
+  "key": "section-dtmf",
+  "label": "DTMF",
+  "type": "section",
+  "group": "DTMF & Signaling"
+ },
+ {
+  "key": "dt_dly",
+  "label": "DTMF Delay (menu 13)",
+  "type": "select",
+  "options": [
+   "50 ms",
+   "250 ms",
+   "450 ms",
+   "750 ms",
+   "1000 ms"
+  ]
+ },
+ {
+  "key": "dt_spd",
+  "label": "DTMF Speed (menu 14)",
+  "type": "select",
+  "options": [
+   "50 ms",
+   "75 ms",
+   "100 ms"
+  ]
+ },
+ {
+  "key": "inet",
+  "label": "Internet Link (menu 17)",
+  "type": "select",
+  "options": [
+   "INT.COD",
+   "INT.MEM"
+  ]
+ },
+ {
+  "key": "int_cd",
+  "label": "WiRES Access Code (menu 18)",
+  "type": "select",
+  "options": [
+   "CODE 0",
+   "CODE 1",
+   "CODE 2",
+   "CODE 3",
+   "CODE 4",
+   "CODE 5",
+   "CODE 6",
+   "CODE 7",
+   "CODE 8",
+   "CODE 9",
+   "CODE A",
+   "CODE B",
+   "CODE C",
+   "CODE D",
+   "CODE E",
+   "CODE F"
+  ]
+ },
+ {
+  "key": "int_mr",
+  "label": "Internet Link DTMF Memory (menu 19)",
+  "type": "select",
+  "options": [
+   "d1",
+   "d2",
+   "d3",
+   "d4",
+   "d5",
+   "d6",
+   "d7",
+   "d8",
+   "d9",
+   "d10",
+   "d11",
+   "d12",
+   "d13",
+   "d14",
+   "d15",
+   "d16"
+  ]
+ },
+ {
+  "key": "dtmf_0",
+  "label": "DTMF Memory d1 (menu 15)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_1",
+  "label": "DTMF Memory d2 (menu 15)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_2",
+  "label": "DTMF Memory d3 (menu 15)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_3",
+  "label": "DTMF Memory d4 (menu 15)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_4",
+  "label": "DTMF Memory d5 (menu 15)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_5",
+  "label": "DTMF Memory d6 (menu 15)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_6",
+  "label": "DTMF Memory d7 (menu 15)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_7",
+  "label": "DTMF Memory d8 (menu 15)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_8",
+  "label": "DTMF Memory d9 (menu 15)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_9",
+  "label": "DTMF Memory d10 (menu 15)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_10",
+  "label": "DTMF Memory d11 (menu 15)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_11",
+  "label": "DTMF Memory d12 (menu 15)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_12",
+  "label": "DTMF Memory d13 (menu 15)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_13",
+  "label": "DTMF Memory d14 (menu 15)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_14",
+  "label": "DTMF Memory d15 (menu 15)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_15",
+  "label": "DTMF Memory d16 (menu 15)",
+  "type": "text",
+  "max_length": 16,
+  "placeholder": "0-9, A-D, * and #"
+ }
+]

@@ -175,6 +175,15 @@ pub(crate) trait RadioDriver: Send + Sync {
         None
     }
 
+    /// Why this radio's memory cannot hold the channel for a reason other than
+    /// its mode or receive frequency — a tone pairing it lacks, a transmit
+    /// frequency off its steps. Asked before anything is programmed, so the one
+    /// channel is left out with the reason instead of the whole codeplug being
+    /// refused.
+    fn unstorable_channel(&self, _c: &crate::models::Channel) -> Option<String> {
+        None
+    }
+
     // --- Capability accessors -------------------------------------------------
     // Default `None`; a driver overrides the ones it supports. The derived
     // `DriverCapabilities` (below) reads these, so a capability is advertised to

@@ -494,12 +494,12 @@ fn encode_tone(c: &Channel, m: &mut [u8; ENTRY_LEN]) -> Result<(), String> {
             ("DTCS", _) => (TMODE_DTCS_ENC, None, Some(need_dcs(c.dcs_code.as_deref())?)),
             ("Tone", _) => (TMODE_TONE, Some(need_tone(c.ctcss_uplink)?), None),
             ("", _) => (TMODE_OFF, None, None),
-            (other, _) => return Err(format!("cross mode {other:?} has no FT-60 form")),
+            (other, _) => return Err(format!("cross mode {other:?} has no form on this radio")),
         }
     } else if mode.eq_ignore_ascii_case("off") || mode.eq_ignore_ascii_case("none") || mode.is_empty() {
         (TMODE_OFF, None, None)
     } else {
-        return Err(format!("tone mode {mode} has no FT-60 form"));
+        return Err(format!("tone mode {mode} has no form on this radio"));
     };
     set_tmode(m, tmode);
     if let Some(t) = tone {
