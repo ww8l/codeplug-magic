@@ -59,6 +59,8 @@ pub(crate) struct MockRadio {
     pub die_at: Option<usize>,
     /// Bytes the host sent while no key was pressed.
     pub ignored: usize,
+    /// What the line carries before the header.
+    noise: Vec<u8>,
     /// The cable echoes (it does, on every cable CHIRP works with).
     pub echo: bool,
 }
@@ -74,12 +76,14 @@ impl MockRadio {
             refuse_block: None,
             die_at: None,
             ignored: 0,
+            noise: Vec::new(),
             echo: true,
         }
     }
 
     fn press_ptt(&mut self) {
         self.presses.push("PTT");
+        self.inbox.extend(self.noise.iter().copied());
         self.inbox.extend(self.mem[..HEADER_LEN].iter().copied());
         self.mode = Mode::Sending { next: 1, at: HEADER_LEN };
     }
@@ -511,4 +515,14 @@ fn restore_files_are_judged_by_shape_model_code_and_checksum() {
     assert!(d.check_restore_image(&file[..1000]).unwrap_err().contains("not an FT-60"));
     assert!(!d.hardware_verified());
     assert!(d.as_image_programmer().unwrap().carries_profile_settings());
+}
+
+/// Switching the radio on can put a stray byte on the line the app is already
+/// listening to; even one that looks like the header's first letter.
+#[test]
+fn stray_bytes_before_the_header_are_skipped() {
+    let mem = img("chirp-ft60.img");
+    let mut r = rig(mem.clone());
+    r.radio.lock().unwrap().noise = vec![0x00, 0xFF, b'A', b'A', b'H'];
+    assert!(r.session().read("Backup").unwrap() == mem);
 }

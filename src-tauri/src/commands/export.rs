@@ -559,6 +559,11 @@ pub(crate) fn channel_fit(channel: &Channel, model: &RadioModel) -> ChannelFit {
             channel.rx_freq, model.display_name
         ));
     }
+    if let Some(why) =
+        crate::radios::registry::driver_for_model(model).and_then(|d| d.unstorable_channel(channel))
+    {
+        return ChannelFit::Excluded(format!("The {} cannot store it: {why}", model.display_name));
+    }
 
     // Transmit: both ends of the channel have to land in a band the radio can
     // key up on — a repeater channel is no use if the input is out of band.

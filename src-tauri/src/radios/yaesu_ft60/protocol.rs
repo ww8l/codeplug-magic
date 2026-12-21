@@ -63,8 +63,11 @@ pub(crate) fn open_port(port: &str) -> Result<Box<dyn SerialPort>, String> {
         .timeout(Duration::from_millis(200))
         .open()
         .map_err(|e| format!("could not open {port}: {e}"))?;
-    let _ = p.write_request_to_send(false);
-    let _ = p.write_data_terminal_ready(false);
+    // Both high, as CHIRP holds them for these radios (`WANTS_RTS`,
+    // `WANTS_DTR`): some clone cables take their power from these lines and
+    // are dead without it.
+    let _ = p.write_request_to_send(true);
+    let _ = p.write_data_terminal_ready(true);
     Ok(p)
 }
 
@@ -81,6 +84,35 @@ fn read_n(p: &mut dyn SerialPort, n: usize, patience: Duration) -> Result<Vec<u8
         }
     }
     Ok(buf)
+}
+
+/// The 8-byte clone header, starting at `code`. The app is already listening
+/// while the operator switches the radio on, so a stray byte on the line before
+/// the header is skipped, not taken for its start. Gives back the last bytes
+/// that came (none, if nothing did) when `code` never arrives: after `first`,
+/// or once a header's worth has come and the line has been silent for `quiet`.
+pub(crate) fn read_header(
+    p: &mut dyn SerialPort,
+    code: &[u8],
+    first: Duration,
+    quiet: Duration,
+) -> Result<Vec<u8>, String> {
+    let (start, mut last) = (Instant::now(), Instant::now());
+    let mut buf: Vec<u8> = Vec::new();
+    loop {
+        if buf.ends_with(code) {
+            let mut header = code.to_vec();
+            header.extend(read_n(p, HEADER_LEN - code.len(), quiet)?);
+            return Ok(header);
+        }
+        if start.elapsed() >= first || (buf.len() >= HEADER_LEN && last.elapsed() >= quiet) {
+            return Ok(buf.split_off(buf.len().saturating_sub(HEADER_LEN)));
+        }
+        for b in read_n(p, 1, Duration::from_millis(1))? {
+            buf.push(b);
+            last = Instant::now();
+        }
+    }
 }
 
 /// Send, and read the cable's echo of it back (CHIRP `_send`).
@@ -118,7 +150,11 @@ pub(crate) fn read_clone(
 ) -> Result<Vec<u8>, String> {
     let mut image = Vec::with_capacity(IMAGE_LEN);
     for (n, (_, len)) in pieces().enumerate() {
-        let got = read_n(p, len, if n == 0 { patience.first } else { patience.block })?;
+        let got = if n == 0 {
+            read_header(p, MODEL_CODE, patience.first, patience.block)?
+        } else {
+            read_n(p, len, patience.block)?
+        };
         if n == 0 {
             if got.is_empty() {
                 return Err(format!(

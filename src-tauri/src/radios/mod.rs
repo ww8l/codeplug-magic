@@ -109,6 +109,7 @@ pub(crate) mod yaesu_ft3d;
 pub(crate) mod yaesu_ft5d;
 pub(crate) mod usb_ports;
 pub(crate) mod yaesu_ft60;
+pub(crate) mod yaesu_ft7800;
 pub(crate) mod yaesu_ft817;
 pub(crate) mod yaesu_ft857d;
 pub(crate) mod yaesu_ft891;
