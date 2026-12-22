@@ -84,6 +84,8 @@ including programming several different radios from the same codeplug.
 | **Icom ID-51 Plus** | ✓ | D-STAR + Analog | 2 m / 70 cm TX, 108–174 / 380–479 MHz RX | microSD — patches the radio's own `.icf` file | 500 memories in 26 named banks; memories and 241 menu settings including the D-PRS (APRS) position setup restore in one operation. Also the 50th Anniversary edition; not the original ID-51 or the Plus2 |
 | **Icom ID-52** | ✓ | D-STAR + Analog | VHF / UHF TX, 108–174 / 225–479 MHz RX | microSD — patches the radio's own `.icf` file | 1000 memories in 100 groups; memories and menu settings restore in one operation |
 | **Icom ID-5100** | ✓ | D-STAR + Analog | 2 m / 70 cm TX, 118–174 / 375–550 MHz RX | Data cable — read, write, settings | 1000 memories in 26 named banks, programmed by Icom's clone protocol over the cable; 292 menu settings including My Call Sign, TX messages and the D-PRS (APRS) position, object, item and weather setup, written in the same upload as the memories |
+| **Icom IC-2730A** | Experimental (CHIRP-based) | Analog FM/AM | 2 m / 70 cm TX, 118–174 / 375–550 MHz RX | Clone cable to the SP2 jack — read, write, settings | 1000 memories with 6-character names; each channel list becomes one of the 10 banks A–J (a channel in two lists goes in the first one's bank); FM, FM-N, AM and 8.33 kHz airband, shifts, Tone/TSQL/DTCS and the radio's four cross modes. 105 settings from the FUNC, CI-V, DISP, SOUNDS, SCAN and Bluetooth menus, every mic and headset key, both bands' bank links and the 16 DTMF memories. LCD contrast is offered 1–5, which every display accepts; the program-scan edges are left to the radio. Checked against Icom's CS-2730, which read the app's images as written. See [docs/radios/icom-ic2730.md](docs/radios/icom-ic2730.md) |
+| **Icom IC-2730E** | Experimental (CHIRP-based) | Analog FM/AM | 2 m / 70 cm TX (144–146 / 430–440 MHz), 118–174 / 375–550 MHz RX | Clone cable to the SP2 jack — read, write, settings | The European IC-2730: the IC-2730A's memories and settings. It answers the clone at 19200 baud and ends it differently, so it is its own model; the app tells you if the radio on the cable is the other one |
 | **Kenwood TH-D72** | ✓ | APRS + Analog | 2 m / 70 cm TX, 118–174 / 320–524 MHz RX | Direct USB — read, write, settings | 1000 memories; 113 menu settings over the radio's own `MU` command |
 | **Kenwood TH-D75** | ✓ | D-STAR + APRS + Analog | VHF / 1.25 m / UHF TX, 0.1–524 MHz RX | microSD — patches the radio's own `.d75` file | 1000 memories in 30 groups; memories and menu settings, including the APRS setup |
 | **Kenwood TM-D710** | ✓ | APRS + Analog | 2 m / 70 cm TX, 118–524 MHz RX | Serial cable — read, write, settings | 1000 memories; 95 settings across **two transports** — 35 over the radio's `MU` command and 60 more, including the APRS position, status texts and station icon, out of the settings image `MU` cannot reach. Programmed live, one memory at a time over the COM port on the rear of the **operation panel** (not the main unit), so there is no image file and a backup is a transcript of the radio's own lines |
@@ -124,6 +126,9 @@ settings and showed the app's memories as written; where they and CHIRP disagree
 For the Radtel RT-900 family, Radtel's own RT-900, RT-910 and RT-920 programmers read and re-encoded the app's
 channels, and Radtel's published firmware source set how the radio is written; settings where Radtel and
 CHIRP disagree on the address are left out. No Bajeton programmer could be found for the BJ7800.
+For the Icom IC-2730A and IC-2730E, Icom's own CS-2730 read the app's images back as written and was used to
+measure the settings CHIRP lacks; where it and CHIRP store a memory or a key differently (6.25 kHz and airband
+memories, the T-CALL key), the app follows Icom.
 Save a backup from the radio before writing to one.
 If you own one, an issue saying what works and what doesn't is what moves it to ✓. See
 [docs/radios/baofeng-uv5r-family.md](docs/radios/baofeng-uv5r-family.md) and
@@ -136,12 +141,13 @@ for the TIDRADIO TD-H8 family and the Radtel RT-730,
 [docs/radios/yaesu-ft817-family.md](docs/radios/yaesu-ft817-family.md) for the Yaesu FT-817,
 FT-817ND and FT-818ND, [docs/radios/yaesu-ft60.md](docs/radios/yaesu-ft60.md) for the Yaesu FT-60,
 [docs/radios/yaesu-ft7800-family.md](docs/radios/yaesu-ft7800-family.md) for the FT-7800, FT-7900, FT-8800 and FT-8900,
+[docs/radios/icom-ic2730.md](docs/radios/icom-ic2730.md) for the Icom IC-2730A and IC-2730E,
 and [docs/radios/kenwood-tmd710g-tmv71.md](docs/radios/kenwood-tmd710g-tmv71.md)
 for the Kenwood TM-D710G and TM-V71.
 
 Direct USB and cable programming reads the radio's current image, applies your changes, backs up
 the original, writes, and can verify the result byte-for-byte. On the Baofeng UV-5R and UV-17Pro
-families, the TD-H8 family, the FT-817 family, the FT-60 and the FT-7800 family a backup can also be put back whole, and that includes a `.img` saved by CHIRP, which is accepted only for
+families, the TD-H8 family, the FT-817 family, the FT-60, the FT-7800 family and the IC-2730 a backup can also be put back whole, and that includes a `.img` saved by CHIRP, which is accepted only for
 the model CHIRP's own metadata in the file names. The Kenwood TM-D710, TM-D710G and TM-V71 and the Yaesu
 FT-891 have no image to clone here: they are programmed live, one memory at a time, and each memory is
 read back after it is written. The ID-5100 clones its whole
@@ -201,7 +207,7 @@ bench. If you own one of these and want to help measure or test it, say so on it
   Radioddity GS-10B and the Bajeton BJ7800; as Experimental models the BTECH UV-5X3,
   MTC UV-5R-3 and Baofeng UV-6R; as Experimental models the Yaesu FT-817, FT-817ND, FT-818ND, FT-60, FT-7800, FT-7900, FT-8800 and FT-8900;
   AnyTone D890UV, D578UV and D868UV, Binteradio BT-9000, Icom ID-5100, Kenwood TH-D72 and TM-D710,
-  as Experimental models the Kenwood TM-D710G and TM-V71,
+  as Experimental models the Icom IC-2730A and IC-2730E and the Kenwood TM-D710G and TM-V71,
   Quansheng UV-K5 (stock and egzumer), TYT MD-380, Yaesu FT-857D / FT-897 and FT-891) with backup, write, and
   read-back verify.
 - **microSD programming** for radios that take a card instead of a cable (Yaesu FT5D, FT-1D, FT2D, FT3D, FTM-300DR,
@@ -303,7 +309,7 @@ MTC UV-5R-3 clone session, memory map and settings (from `uv5x3.py` and `baofeng
 (from `uv6r.py` and `baofeng_common.py`); the Yaesu FT-817, FT-817ND and FT-818ND clone session, memory map and settings (from `ft817.py` and
 `ft818.py`); the Radtel RT-900 family's memory and settings map (from `radtel_rt900.py`); the Yaesu FT-60 clone session, memory, bank and settings map (from `ft60.py`); the Yaesu FT-7800, FT-7900, FT-8800 and FT-8900 clone session and memory map (from `ft7800.py`); the FT5D settings map and the
 FT-1D, FT2D and FT3D memory and settings maps (from `ft1d.py` and `ft2d.py`); the Icom `.icf` container format and the Icom clone protocol (from `icf.py`); the
-ID-5100 memory, bank and bitmap layout (from `id5100.py`); the ID-51 Plus memory, bank and
+ID-5100 memory, bank and bitmap layout (from `id5100.py`); the IC-2730A and IC-2730E clone session, memory, bank and settings map (from `ic2730.py`); the ID-51 Plus memory, bank and
 bitmap layout (from `id51plus.py`); and the TH-D75 channel memory layout (from `thd74.py`).
 
 **[qdmr](https://github.com/hmatuschek/qdmr)** — GPLv3, © Hannes Matuschek DM3MAT; compatible.

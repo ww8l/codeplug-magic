@@ -23,7 +23,7 @@ use crate::models::RadioModel;
 /// Every driver compiled into the app. Order is not significant — lookups are
 /// by `key()`, which is unique. (A static array rather than a slice literal:
 /// references to statics aren't const-promotable inside a returned temporary.)
-static DRIVERS: [&dyn RadioDriver; 80] = [
+static DRIVERS: [&dyn RadioDriver; 82] = [
     &super::baofeng_uv5r::DRIVER,
     &super::baofeng_uv82::DRIVER,
     &super::baofeng_uv82hp::DRIVER,
@@ -81,6 +81,8 @@ static DRIVERS: [&dyn RadioDriver; 80] = [
     &super::yaesu_ft7800::DRIVER_FT7900,
     &super::yaesu_ft7800::DRIVER_FT8800,
     &super::yaesu_ft7800::DRIVER_FT8900,
+    &super::icom_ic2730::DRIVER_A,
+    &super::icom_ic2730::DRIVER_E,
     &super::anytone_atd890uv::DRIVER,
     &super::anytone_atd578uv::DRIVER,
     &super::anytone_atd868uv::DRIVER,
@@ -167,6 +169,8 @@ mod tests {
             "yaesu_ft7900",
             "yaesu_ft8800",
             "yaesu_ft8900",
+            "icom_ic2730a",
+            "icom_ic2730e",
             "anytone_atd890uv",
             "anytone_atd578uv",
             "anytone_atd868uv",
@@ -410,6 +414,8 @@ mod tests {
                     | "yaesu_ft7900"
                     | "yaesu_ft8800"
                     | "yaesu_ft8900"
+                    | "icom_ic2730a"
+                    | "icom_ic2730e"
                     | "kenwood_thd72"
                     | "binteradio_bt9000"
                     | "icom_id5100"
