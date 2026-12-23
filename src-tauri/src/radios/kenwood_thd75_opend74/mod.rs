@@ -20,16 +20,22 @@
 //! target (`P2510`, `NX202`) works too, which is how NXDN and P25 are reached:
 //! the channel library has no talkgroup for either.
 //!
+//! The codeplug goes out over the radio's own USB port (`usb.rs`) or into a
+//! `.d75` on its microSD card; both run the same encoder.
+//!
 //! What cannot be said in 8 characters is left out and reported, never rounded to
 //! a different call.
 
 use crate::commands::export::{expanded_names, ExpandedChannel};
 use crate::models::{Channel, RadioModel};
 use crate::radios::driver::{
-    CardSettingsWriter, CodeplugExporter, ExportRequest, RadioDriver, RadioIdentity,
+    CardSettingsWriter, CodeplugExporter, CodeplugProgrammer, ExportRequest, ImageReader,
+    ImageRestorer, RadioDriver, RadioIdentity,
 };
 use crate::radios::kenwood_thd75::{self as stock, memory};
 use crate::util::pack_dstar_call;
+
+pub(crate) mod usb;
 
 pub(crate) struct KenwoodThd75OpenD74;
 
@@ -62,11 +68,18 @@ impl RadioDriver for KenwoodThd75OpenD74 {
     }
 
     fn baud(&self) -> u32 {
-        stock::DRIVER.baud()
+        9600
     }
 
     fn identify(&self, port: &str) -> Result<RadioIdentity, String> {
-        stock::DRIVER.identify(port)
+        usb::connect(port).map(|(_, ident)| ident)
+    }
+
+    fn connection_hint(&self) -> Option<&'static str> {
+        Some(
+            "Use the radio's own USB-C port, with menu 980 (USB Function) set to COM. Leave the \
+             cable in until the write has been verified.",
+        )
     }
 
     fn unstorable_channel(&self, channel: &Channel) -> Option<String> {
@@ -75,6 +88,18 @@ impl RadioDriver for KenwoodThd75OpenD74 {
             .as_deref()
             .is_some_and(|m| m.eq_ignore_ascii_case("YSF-VW"))
             .then(|| "OpenD74 only has Fusion's narrow voice mode (DN), not full-rate VW".into())
+    }
+
+    fn as_image_reader(&self) -> Option<&dyn ImageReader> {
+        Some(self)
+    }
+
+    fn as_image_restorer(&self) -> Option<&dyn ImageRestorer> {
+        Some(self)
+    }
+
+    fn as_codeplug_programmer(&self) -> Option<&dyn CodeplugProgrammer> {
+        Some(self)
     }
 
     fn as_codeplug_exporter(&self) -> Option<&dyn CodeplugExporter> {
@@ -287,15 +312,15 @@ fn translate(
 
 /// Write the codeplug into `body`; the notes are what the operator should hear.
 fn write(
-    file: &mut stock::d75::D75File,
+    body: &mut [u8],
     req: &ExportRequest,
 ) -> Result<(usize, Vec<String>), String> {
     let (channels, notes) = translate(req.channels, req.model)?;
     let refs: Vec<&ExpandedChannel> = channels.iter().map(|(e, _)| e).collect();
-    let written = memory::write_codeplug(file, &refs, req.groups, req.model)?;
+    let written = memory::write_memories(body, &refs, req.groups, req.model)?;
     for (slot, (_, target)) in channels.iter().enumerate() {
         if *target {
-            memory::set_plain_dv(file.body_mut(), slot);
+            memory::set_plain_dv(body, slot);
         }
     }
     Ok((written, notes))
@@ -321,7 +346,7 @@ impl CodeplugExporter for KenwoodThd75OpenD74 {
     fn export_noting(&self, path: &str, req: &ExportRequest) -> Result<(usize, Vec<String>), String> {
         let mut notes = Vec::new();
         let written = memory::patch_d75(path, |file| {
-            let (written, n) = write(file, req)?;
+            let (written, n) = write(file.body_mut(), req)?;
             notes = n;
             memory::apply_profile(file, req)?;
             Ok(written)

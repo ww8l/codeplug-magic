@@ -252,7 +252,7 @@ const MEDIA_WRITES: Record<string, MediaWrite> = {
     filterName: "TH-D75 config file",
     extensions: ["d75"],
     before:
-      "On the radio, save its configuration to the card: Menu → Configuration → SD Card → Save Setting. Then put the card in this computer — or connect the radio over USB-C and switch it to SD card mode — and pick that file from KENWOOD/TH-D75/SETTINGS/DATA/ below.",
+      "The quick way is the USB cable: pick the port below and program the radio directly. To use its microSD card instead, save the radio’s configuration to the card first: Menu → Configuration → SD Card → Save Setting. Then put the card in this computer — or connect the radio over USB-C and switch it to SD card mode — and pick that file from KENWOOD/TH-D75/SETTINGS/DATA/ below.",
     after:
       "Put the card back in the radio and load it: Menu → Configuration → SD Card → Load Setting → pick the newest file. Then check that menu 993 still shows your DMR ID, and use DMR and Fusion memories on band B, or with a single band on screen: in dual display OpenD74 keeps band A to analog and D-STAR.",
     found:

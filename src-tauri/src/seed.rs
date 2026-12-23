@@ -3098,7 +3098,7 @@ fn models() -> Vec<ModelSeed> {
             banks_supported: true,
             max_name_length: 16,
             export_format: "kenwood_thd75_opend74_sd",
-            connection_type: "microSD or USB-C (SD card mode)",
+            connection_type: "USB-C or microSD",
             non_channel_settings_schema: THD75_SETTINGS_SCHEMA,
         },
         // --------------------------------------------------------

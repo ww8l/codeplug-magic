@@ -66,7 +66,7 @@ fn write_all(rows: &[ExpandedChannel]) -> (Vec<u8>, Vec<String>) {
         memory_group: &[],
     };
     let mut f = file();
-    let (_, notes) = write(&mut f, &req).expect("write");
+    let (_, notes) = write(f.body_mut(), &req).expect("write");
     (f.body().to_vec(), notes)
 }
 

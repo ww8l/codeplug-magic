@@ -427,10 +427,11 @@ mod tests {
                 d.key()
             );
             // Every image programmer downloads; the MD-380 downloads its image
-            // for a backup but is programmed from the codeplug, not as one.
+            // for a backup but is programmed from the codeplug, not as one, and
+            // so does the OpenD74 TH-D75.
             assert_eq!(
                 d.as_image_reader().is_some(),
-                expect_image || d.key() == "tyt_md380",
+                expect_image || matches!(d.key(), "tyt_md380" | "kenwood_thd75_opend74"),
                 "{} image-download capability",
                 d.key()
             );
