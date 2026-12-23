@@ -76,6 +76,7 @@ pub(crate) mod icom_id52;
 pub(crate) mod icom_id5100;
 pub(crate) mod kenwood_thd72;
 pub(crate) mod kenwood_thd75;
+pub(crate) mod kenwood_thd75_opend74;
 pub(crate) mod kenwood_tmd710;
 pub(crate) mod kenwood_tmd710g;
 pub(crate) mod kenwood_tmv71;

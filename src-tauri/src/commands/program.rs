@@ -556,7 +556,7 @@ pub async fn find_memory_cards(format: String) -> Vec<MemoryCard> {
         "yaesu_ft5d_sd" => ft5d_cards(),
         "icom_id51_icf" => id51_cards(),
         "icom_id52_icf" => id52_cards(),
-        "kenwood_thd75_sd" => thd75_cards(),
+        "kenwood_thd75_sd" | "kenwood_thd75_opend74_sd" => thd75_cards(),
         "yaesu_ftm300_sd" => ftm300_cards(),
         "yaesu_ftm400_sd" => ftm400_cards(),
         "yaesu_ftm510_sd" => ftm510_cards(),

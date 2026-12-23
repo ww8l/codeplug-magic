@@ -23,7 +23,7 @@ use crate::models::RadioModel;
 /// Every driver compiled into the app. Order is not significant — lookups are
 /// by `key()`, which is unique. (A static array rather than a slice literal:
 /// references to statics aren't const-promotable inside a returned temporary.)
-static DRIVERS: [&dyn RadioDriver; 80] = [
+static DRIVERS: [&dyn RadioDriver; 81] = [
     &super::baofeng_uv5r::DRIVER,
     &super::baofeng_uv82::DRIVER,
     &super::baofeng_uv82hp::DRIVER,
@@ -91,6 +91,7 @@ static DRIVERS: [&dyn RadioDriver; 80] = [
     &super::icom_id51::DRIVER,
     &super::icom_id52::DRIVER,
     &super::kenwood_thd75::DRIVER,
+    &super::kenwood_thd75_opend74::DRIVER,
     &super::kenwood_thd72::DRIVER,
     &super::kenwood_tmd710::DRIVER,
     &super::kenwood_tmd710g::DRIVER,
@@ -177,6 +178,7 @@ mod tests {
             "icom_id51",
             "icom_id52",
             "kenwood_thd75",
+            "kenwood_thd75_opend74",
             "kenwood_thd72",
             "kenwood_tmd710",
             "kenwood_tmd710g",
@@ -217,7 +219,7 @@ mod tests {
                 // The FT5D's settings ride in its microSD backup, the ID-52's in
                 // its `.icf` and the TH-D75's in its `.d75`, none of which goes
                 // through these traits.
-                "yaesu_ft5d" | "icom_id52" | "kenwood_thd75" => (false, false),
+                "yaesu_ft5d" | "icom_id52" | "kenwood_thd75" | "kenwood_thd75_opend74" => (false, false),
                 // FTM-300 (#48): the fourth card radio, same reason.
                 "yaesu_ftm300" => (false, false),
                 // FT-1D / FT2D / FT3D (#168): the FT5D's siblings, same card path.

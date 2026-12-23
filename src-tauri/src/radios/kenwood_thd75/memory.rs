@@ -375,6 +375,15 @@ fn encode_record(ec: &ExpandedChannel) -> [u8; REC_LEN] {
     r
 }
 
+/// Make memory `slot` plain **DV** where [`mode_of`] chose DR for having a shift.
+/// For OpenD74's modes, which it has been run with on a DV memory with a shift;
+/// DR also brings the radio's repeater routing, which means nothing to them.
+pub(crate) fn set_plain_dv(body: &mut [u8], slot: usize) {
+    let rec = record_at(slot);
+    body[rec + 9] = MODE_DV << 4;
+    body[rec + 14] = TAIL_ANALOG;
+}
+
 /// Mode and the narrow flag. D-STAR splits two ways on this radio: a memory with
 /// a repeater to work through is **DR**, the mode the radio's own screens name,
 /// and a simplex one is plain DV — which is exactly how Tim's radio stored his
@@ -392,7 +401,7 @@ fn mode_of(ec: &ExpandedChannel) -> (u8, bool) {
     }
 }
 
-fn is_dv(ec: &ExpandedChannel) -> bool {
+pub(crate) fn is_dv(ec: &ExpandedChannel) -> bool {
     ec.channel.dstar_capable
         || ec.channel.mode.as_deref().is_some_and(|m| {
             m.eq_ignore_ascii_case("dstar")
@@ -612,6 +621,20 @@ fn assign_groups(
     Ok((placements, group_names))
 }
 
+/// Settings ride in the same file as the memories, so a codeplug export is also a
+/// settings write — the same arrangement as the ID-52's `.icf`. Nothing happens
+/// if the profile has none.
+pub(crate) fn apply_profile(file: &mut D75File, req: &ExportRequest) -> Result<(), String> {
+    if let Some(json) = req.profile_settings {
+        let parsed: serde_json::Value = serde_json::from_str(json)
+            .map_err(|e| format!("This profile's settings are not valid JSON: {e}"))?;
+        if let Some(map) = parsed.as_object() {
+            super::settings::apply_settings(file.body_mut(), map);
+        }
+    }
+    Ok(())
+}
+
 impl CodeplugExporter for KenwoodThd75 {
     fn export_format(&self) -> &'static str {
         "kenwood_thd75_sd"
@@ -632,16 +655,7 @@ impl CodeplugExporter for KenwoodThd75 {
     fn export(&self, path: &str, req: &ExportRequest) -> Result<usize, String> {
         patch_d75(path, |file| {
             let written = write_codeplug(file, req.channels, req.groups, req.model)?;
-            // Settings ride in the same file as the memories, so a codeplug
-            // export is also a settings write — the same arrangement as the
-            // ID-52's `.icf`. Nothing happens if the profile has none.
-            if let Some(json) = req.profile_settings {
-                let parsed: serde_json::Value = serde_json::from_str(json)
-                    .map_err(|e| format!("This profile's settings are not valid JSON: {e}"))?;
-                if let Some(map) = parsed.as_object() {
-                    super::settings::apply_settings(file.body_mut(), map);
-                }
-            }
+            apply_profile(file, req)?;
             Ok(written)
         })
     }
@@ -757,7 +771,7 @@ fn next_config_file(dir: &std::path::Path) -> std::path::PathBuf {
 /// newest config the radio saved in `path`'s folder is the template, and the
 /// result is always a NEW file at `path` — the radio's own saves are never
 /// modified.
-fn patch_d75(
+pub(crate) fn patch_d75(
     path: &str,
     patch: impl FnOnce(&mut D75File) -> Result<usize, String>,
 ) -> Result<usize, String> {
