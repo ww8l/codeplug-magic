@@ -6013,6 +6013,7 @@ dependencies = [
  "keyring",
  "md-5",
  "nusb",
+ "png",
  "reqwest",
  "serde",
  "serde_json",

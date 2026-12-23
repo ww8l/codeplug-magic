@@ -449,6 +449,9 @@ export const api = {
   // ---- direct radio programming (UV-5R) ----
   restoreImage: (driverKey: string, port: string, path: string) =>
     invoke<RestoreResult>("restore_image", { driverKey, port, path }),
+  /** Checks the picture, backs the radio up, writes it. Resolves to the backup's path. */
+  writeStartupPicture: (driverKey: string, port: string, path: string) =>
+    invoke<string>("write_startup_picture", { driverKey, port, path }),
   backupsDir: () => invoke<string>("backups_dir"),
   /** Continue (true) or Cancel (false) on the step a radio session is waiting
    *  on — the FT-857D/897's "press RCV on the radio, then Continue". */
