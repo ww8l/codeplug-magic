@@ -219,7 +219,10 @@ mod tests {
                 // The FT5D's settings ride in its microSD backup, the ID-52's in
                 // its `.icf` and the TH-D75's in its `.d75`, none of which goes
                 // through these traits.
-                "yaesu_ft5d" | "icom_id52" | "kenwood_thd75" | "kenwood_thd75_opend74" => (false, false),
+                "yaesu_ft5d" | "icom_id52" | "kenwood_thd75" => (false, false),
+                // The TH-D75 on OpenD74: out of and into the clone image, and only the
+                // changed blocks in front of the memories are written.
+                "kenwood_thd75_opend74" => (true, true),
                 // FTM-300 (#48): the fourth card radio, same reason.
                 "yaesu_ftm300" => (false, false),
                 // FT-1D / FT2D / FT3D (#168): the FT5D's siblings, same card path.

@@ -179,12 +179,12 @@ export function ProgramRadioDialog({
               dirty: false,
               nothingSet: savedSettingsEmpty(p.non_channel_settings),
             },
-            canWriteProfileToCard ? "card" : "radio",
+            canWriteProfileOverCable ? "radio" : "card",
           ),
         ),
       )
       .catch(() => setProfileBlocked(null));
-  }, [profileMode, profileId, canWriteProfileToCard]);
+  }, [profileMode, profileId, canWriteProfileOverCable]);
   const [ident, setIdent] = useState<RadioIdent | null>(null);
   const [download, setDownload] = useState<DownloadResult | null>(null);
   const [program, setProgram] = useState<CodeplugProgramReport | null>(null);
@@ -863,10 +863,10 @@ export function ProgramRadioDialog({
               <div className="mx-5 mt-3 rounded-md border border-slate-200 p-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">
                 Writes this profile&rsquo;s saved radio settings (the ones from{" "}
                 <strong>
-                  {canWriteProfileToCard ? "Load from microSD" : "Download from radio"}
+                  {canWriteProfileOverCable ? "Download from radio" : "Load from microSD"}
                 </strong>{" "}
                 in the profile editor) to the {modelName}
-                {canWriteProfileToCard && "’s card"}. A setting left blank in the profile is left as the radio
+                {canWriteProfileToCard && (canWriteProfileOverCable ? " or its card" : "’s card")}. A setting left blank in the profile is left as the radio
                 has it, and the channel set is not touched.
                 {profileId == null && (
                   <strong> This codeplug has no radio profile — attach one first.</strong>

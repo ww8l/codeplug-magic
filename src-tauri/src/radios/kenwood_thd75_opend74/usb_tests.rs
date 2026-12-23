@@ -7,25 +7,25 @@ use crate::radios::kenwood_thd75_opend74::DRIVER;
 
 /// Speaks `usb.rs`'s own idea of the protocol, so it proves the order of things
 /// and what happens when one goes wrong, not the frames; a radio did those.
-struct FakeD75 {
-    image: Vec<u8>,
+pub(in super::super) struct FakeD75 {
+    pub image: Vec<u8>,
     id: &'static str,
     /// Goes into program mode without saying so.
     mute_entry: bool,
     /// Answers the first `ID` with a late `?`.
     late: bool,
     program: bool,
-    ended: bool,
-    writes: Vec<usize>,
+    pub ended: bool,
+    pub writes: Vec<usize>,
     /// A block's frame arrived in pieces.
     split: bool,
-    refuse: Option<usize>,
+    pub refuse: Option<usize>,
     /// Acknowledges this block and does not store it.
-    forget: Option<usize>,
+    pub forget: Option<usize>,
 }
 
 impl FakeD75 {
-    fn port(image: Vec<u8>) -> FakePort<Self> {
+    pub fn port(image: Vec<u8>) -> FakePort<Self> {
         FakePort::new(Self {
             image,
             id: "ID TH-D75",
@@ -102,7 +102,7 @@ impl FakeRadio for FakeD75 {
 
 /// A radio's image: every byte distinct enough that a stray write shows, flags
 /// well-formed, two memories in use.
-fn image() -> Vec<u8> {
+pub(in super::super) fn image() -> Vec<u8> {
     let mut v: Vec<u8> = (0..IMAGE_LEN).map(|i| (i.wrapping_mul(31) ^ 0xA5) as u8).collect();
     for k in 0..1200 {
         v[0x2000 + k * 4..][..4].copy_from_slice(&[if k < 2 { 0 } else { 0xFF }, 0, 0, 0xFF]);

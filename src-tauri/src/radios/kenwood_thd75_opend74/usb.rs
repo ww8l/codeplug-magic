@@ -31,11 +31,11 @@ use crate::radios::kenwood_thd75::{d75::RADIO_BODY_LEN, memory};
 
 use super::KenwoodThd75OpenD74;
 
-const BLOCK_LEN: usize = 256;
+pub(super) const BLOCK_LEN: usize = 256;
 /// The whole clone image; past [`RADIO_BODY_LEN`] it is not in a `.d75` save.
 pub(super) const IMAGE_LEN: usize = 0x7A300;
 /// Flags, records and names: all that programming a codeplug may change.
-const MEMORY_BLOCKS: std::ops::Range<usize> = 0x20..0x150;
+pub(super) const MEMORY_BLOCKS: std::ops::Range<usize> = 0x20..0x150;
 /// What a restore puts back: what the radio's own Load Setting does. The rest
 /// (the repeater list, the startup picture) nothing here has ever written.
 const BODY_BLOCKS: std::ops::Range<usize> = 0..RADIO_BODY_LEN / BLOCK_LEN;
@@ -51,7 +51,7 @@ const ACK: u8 = 0x06;
 /// OpenD74's DMR ID, `{id, !id}` little-endian, in a gap of the settings page.
 const DMR_ID_AT: usize = 0x10F0;
 
-const RESTORE_HOW: &str = "Put it back with \"Restore backup…\" in this dialog.";
+pub(super) const RESTORE_HOW: &str = "Put it back with \"Restore backup…\" in this dialog.";
 
 // ============================================================
 // Protocol
@@ -177,7 +177,7 @@ fn write_block(p: &mut dyn SerialPort, block: usize, data: &[u8]) -> Result<(), 
 
 /// Identify, run `body` in program mode, and leave it whatever happened: a radio
 /// left in program mode sits on that screen until it is switched off.
-fn session<T>(
+pub(super) fn session<T>(
     p: &mut dyn SerialPort,
     body: impl FnOnce(&mut dyn SerialPort, RadioIdentity) -> Result<T, String>,
 ) -> Result<T, String> {
@@ -217,7 +217,7 @@ fn session<T>(
     Ok(value)
 }
 
-fn read_image(p: &mut dyn SerialPort) -> Result<Vec<u8>, String> {
+pub(super) fn read_image(p: &mut dyn SerialPort) -> Result<Vec<u8>, String> {
     let mut image = Vec::with_capacity(IMAGE_LEN);
     for block in 0..IMAGE_LEN / BLOCK_LEN {
         let data = read_block(p, block).map_err(|e| format!("reading block {block:#x}: {e}"))?;
@@ -233,7 +233,7 @@ fn block_of(image: &[u8], block: usize) -> &[u8] {
 /// Write every block of `image` that differs from `base`, then read those back.
 /// Returns the blocks written and the ones that did not come back as sent.
 /// Refuses before the first byte if anything outside `allowed` would change.
-fn write_changes(
+pub(super) fn write_changes(
     p: &mut dyn SerialPort,
     base: &[u8],
     image: &[u8],
@@ -482,4 +482,4 @@ impl ImageRestorer for KenwoodThd75OpenD74 {
 
 #[cfg(test)]
 #[path = "usb_tests.rs"]
-mod tests;
+pub(super) mod tests;

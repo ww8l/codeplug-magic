@@ -30,11 +30,12 @@ use crate::commands::export::{expanded_names, ExpandedChannel};
 use crate::models::{Channel, RadioModel};
 use crate::radios::driver::{
     CardSettingsWriter, CodeplugExporter, CodeplugProgrammer, ExportRequest, ImageReader,
-    ImageRestorer, RadioDriver, RadioIdentity,
+    ImageRestorer, RadioDriver, RadioIdentity, SettingsReader, SettingsWriter,
 };
 use crate::radios::kenwood_thd75::{self as stock, memory};
 use crate::util::pack_dstar_call;
 
+mod settings;
 pub(crate) mod usb;
 
 pub(crate) struct KenwoodThd75OpenD74;
@@ -95,6 +96,14 @@ impl RadioDriver for KenwoodThd75OpenD74 {
     }
 
     fn as_image_restorer(&self) -> Option<&dyn ImageRestorer> {
+        Some(self)
+    }
+
+    fn as_settings_reader(&self) -> Option<&dyn SettingsReader> {
+        Some(self)
+    }
+
+    fn as_settings_writer(&self) -> Option<&dyn SettingsWriter> {
         Some(self)
     }
 
