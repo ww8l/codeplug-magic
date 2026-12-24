@@ -222,7 +222,7 @@ fn a_second_program_of_the_same_codeplug_writes_nothing() {
 
 #[test]
 fn a_refused_block_stops_names_the_backup_and_leaves_program_mode() {
-    let mut p = FakeD75::port(image());
+    let mut p = FakeD75::port(with_id(image()));
     p.radio.refuse = Some(0x40);
     let f = Files::new("refused");
     let e = f.run(&mut p, &rows()).expect_err("must fail");
@@ -266,13 +266,42 @@ fn a_radio_that_enters_program_mode_silently_is_taken_out_again() {
     assert!(p.radio.ended && !p.radio.program && p.radio.writes.is_empty());
 }
 
+/// Stock firmware gives the same `ID` and `FV`, and would take a DMR memory for a
+/// D-STAR call.
 #[test]
-fn a_missing_dmr_id_is_mentioned_only_when_there_is_dmr() {
+fn without_a_dmr_id_only_stock_channels_are_written() {
     let f = Files::new("noid");
-    let r = f.run(&mut FakeD75::port(image()), &rows()).unwrap();
-    assert!(r.warnings.iter().any(|w| w.contains("993")), "{:?}", r.warnings);
+    let mut typed = row("P25 Parrot", "DSTAR", 438.8, None);
+    typed.channel.dstar_ur_call = Some("P2510".into());
+    let m = RadioModel { dstar_capable: true, ysf_capable: true, ..model() };
+    for special in [rows().remove(1), typed, row("Fusion", "YSF", 438.8, None)] {
+        let rows = [row("Simplex", "FM", 146.52, None), special];
+        let payload = CodeplugPayload {
+            model: &m,
+            groups: &[],
+            channels: &rows,
+            scan_lists: &[],
+            scan_list_overrides: &[],
+            contact_users: &[],
+        };
+        let mut p = FakeD75::port(image());
+        let e = program_on(&mut p, &payload, &f.backup(), &f.0.join("e.img"))
+            .expect_err("must be refused");
+        assert!(e.contains("993"), "{e}");
+        assert!(p.radio.writes.is_empty() && p.radio.ended);
+    }
     let r = f.run(&mut FakeD75::port(image()), &rows()[..1]).unwrap();
-    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    assert_eq!((r.verified, r.channels_written), (Some(true), 1));
+}
+
+#[test]
+fn a_codeplug_of_calls_that_do_not_fit_leaves_the_radio_alone() {
+    let mut p = FakeD75::port(with_id(image()));
+    let mut ec = row("Too Long", "DMR", 438.8, Some(310_000));
+    ec.timeslot = Some(1);
+    let e = Files::new("nofit").run(&mut p, &[ec]).expect_err("must be refused");
+    assert!(e.contains("not touched"), "{e}");
+    assert!(p.radio.writes.is_empty() && !p.radio.program && !p.radio.ended);
 }
 
 #[test]

@@ -30,12 +30,14 @@ use crate::commands::export::{expanded_names, ExpandedChannel};
 use crate::models::{Channel, RadioModel};
 use crate::radios::driver::{
     CardSettingsWriter, CodeplugExporter, CodeplugProgrammer, ExportRequest, ImageReader,
-    ImageRestorer, RadioDriver, RadioIdentity, StartupPictureWriter,
+    ImageRestorer, RadioDriver, RadioIdentity, SettingsReader, SettingsWriter,
+    StartupPictureWriter,
 };
 use crate::radios::kenwood_thd75::{self as stock, memory};
 use crate::util::pack_dstar_call;
 
 mod picture;
+mod settings;
 pub(crate) mod usb;
 
 pub(crate) struct KenwoodThd75OpenD74;
@@ -91,11 +93,23 @@ impl RadioDriver for KenwoodThd75OpenD74 {
             .then(|| "OpenD74 only has Fusion's narrow voice mode (DN), not full-rate VW".into())
     }
 
+    fn unstorable_memory(&self, ec: &ExpandedChannel) -> Option<String> {
+        target_ur(ec).err()
+    }
+
     fn as_image_reader(&self) -> Option<&dyn ImageReader> {
         Some(self)
     }
 
     fn as_image_restorer(&self) -> Option<&dyn ImageRestorer> {
+        Some(self)
+    }
+
+    fn as_settings_reader(&self) -> Option<&dyn SettingsReader> {
+        Some(self)
+    }
+
+    fn as_settings_writer(&self) -> Option<&dyn SettingsWriter> {
         Some(self)
     }
 
@@ -204,6 +218,75 @@ fn with_cc(name: &str, cc: i64) -> String {
     }
 }
 
+/// The UR call a DMR or Fusion memory gets, `None` for a channel the stock writer
+/// already has a word for, or why the radio cannot hold it.
+fn target_ur(ec: &ExpandedChannel) -> Result<Option<String>, String> {
+    let c = &ec.channel;
+    match c.mode.as_deref().unwrap_or("FM").to_uppercase().as_str() {
+        "DMR" => {
+            let tg = ec.tg_number.ok_or("a DMR channel needs a talkgroup")?;
+            let private = ec
+                .tg_call_type
+                .as_deref()
+                .is_some_and(|t| t.to_ascii_lowercase().starts_with("private"));
+            if let Some(cc) = c.dmr_color_code.filter(|cc| !(0..=15).contains(cc)) {
+                return Err(format!("there is no color code {cc}"));
+            }
+            dmr_ur(tg, private, ec.timeslot.unwrap_or(2)).map(Some)
+        }
+        "YSF" => Ok(Some("YSF".to_string())),
+        _ => {
+            // Typed by hand, so it can be too long; the stock writer cuts it,
+            // and `NXPC41280` cut to eight is a call to unit 4128.
+            let typed = c.dstar_ur_call.as_deref().unwrap_or_default().trim();
+            if memory::is_dv(ec) && typed.len() > UR_LEN && is_target(&pack_dstar_call(typed)) {
+                return Err(format!("{typed} does not fit the radio's {UR_LEN}-character UR call"));
+            }
+            Ok(None)
+        }
+    }
+}
+
+/// Whether this memory only means something to OpenD74. Stock firmware would take
+/// it for a D-STAR call to a station named `TG91`.
+fn needs_opend74(ec: &ExpandedChannel) -> bool {
+    match target_ur(ec) {
+        Ok(Some(_)) => true,
+        Ok(None) => {
+            let typed = ec.channel.dstar_ur_call.as_deref().unwrap_or_default();
+            memory::is_dv(ec) && is_target(&pack_dstar_call(typed))
+        }
+        Err(_) => false,
+    }
+}
+
+/// Put the color codes into the DMR names, and keep every name different from the
+/// rest while doing it. The stock writer marks two equal names by cutting into
+/// their ends, which is where the color code is, so none may reach it equal.
+/// `room` is what a name has without its tag.
+fn tag_names(names: &mut [String], dmr: &[Option<i64>], room: &[usize]) {
+    let mut taken: std::collections::HashSet<String> =
+        names.iter().zip(dmr).filter(|(_, cc)| cc.is_none()).map(|(n, _)| n.clone()).collect();
+    for ((name, cc), room) in names.iter_mut().zip(dmr).zip(room) {
+        let Some(cc) = *cc else { continue };
+        let mut tagged = with_cc(name, cc);
+        // The default code has no room set aside, yet `with_cc` puts `CC1 ` in front
+        // of a name that holds another code, which would push the mark off the end.
+        let room = if cc == DEFAULT_CC { room - "CC1 ".len() } else { *room };
+        // At most one try per name already taken, so this ends.
+        for n in 2.. {
+            if !taken.contains(&tagged) {
+                break;
+            }
+            let mark = format!(" {n}");
+            let base: String = name.chars().take(room - mark.len()).collect();
+            tagged = with_cc(&format!("{}{mark}", base.trim_end()), cc);
+        }
+        taken.insert(tagged.clone());
+        *name = tagged;
+    }
+}
+
 /// A channel as the stock writer should see it, and whether it is one of
 /// OpenD74's modes.
 type Memory = (ExpandedChannel, bool);
@@ -219,40 +302,11 @@ fn translate(
     for &ec in channels {
         let c = &ec.channel;
         let label = c.name_long.as_deref().or(c.name_short.as_deref()).unwrap_or("unnamed channel");
-        let ur = match c.mode.as_deref().unwrap_or("FM").to_uppercase().as_str() {
-            "DMR" => {
-                let Some(tg) = ec.tg_number else {
-                    notes.push(format!("{label} (a DMR channel needs a talkgroup)"));
-                    continue;
-                };
-                let private = ec
-                    .tg_call_type
-                    .as_deref()
-                    .is_some_and(|t| t.to_ascii_lowercase().starts_with("private"));
-                if let Some(cc) = c.dmr_color_code.filter(|cc| !(0..=15).contains(cc)) {
-                    notes.push(format!("{label} (there is no color code {cc})"));
-                    continue;
-                }
-                match dmr_ur(tg, private, ec.timeslot.unwrap_or(2)) {
-                    Ok(ur) => Some(ur),
-                    Err(why) => {
-                        notes.push(format!("{label} ({why})"));
-                        continue;
-                    }
-                }
-            }
-            "YSF" => Some("YSF".to_string()),
-            _ => {
-                // Typed by hand, so it can be too long; the stock writer cuts it,
-                // and `NXPC41280` cut to eight is a call to unit 4128.
-                let typed = c.dstar_ur_call.as_deref().unwrap_or_default().trim();
-                if memory::is_dv(ec) && typed.len() > UR_LEN && is_target(&pack_dstar_call(typed)) {
-                    notes.push(format!(
-                        "{label} ({typed} does not fit the radio's {UR_LEN}-character UR call)"
-                    ));
-                    continue;
-                }
-                None
+        let ur = match target_ur(ec) {
+            Ok(ur) => ur,
+            Err(why) => {
+                notes.push(format!("{label} ({why})"));
+                continue;
             }
         };
         kept.push((ec, ur));
@@ -275,14 +329,20 @@ fn translate(
         }
     }
 
+    let dmr: Vec<Option<i64>> = kept
+        .iter()
+        .map(|(ec, _)| is_dmr(ec).then(|| ec.channel.dmr_color_code.unwrap_or(DEFAULT_CC)))
+        .collect();
+    let rooms: Vec<usize> = kept.iter().map(|(ec, _)| room(ec)).collect();
+    tag_names(&mut names, &dmr, &rooms);
+
     let mut out = Vec::with_capacity(kept.len());
-    for ((ec, ur), mut name) in kept.into_iter().zip(names) {
+    for ((ec, ur), name) in kept.into_iter().zip(names) {
         let mut e = ec.clone();
         let mut target = false;
         if let Some(ur) = ur {
             if is_dmr(ec) {
                 let cc = ec.channel.dmr_color_code.unwrap_or(DEFAULT_CC);
-                name = with_cc(&name, cc);
                 if name_cc(&name).unwrap_or(DEFAULT_CC) != cc {
                     return Err(format!("Could not fit color code {cc} into the name {name:?}."));
                 }
@@ -321,6 +381,18 @@ fn write(
     req: &ExportRequest,
 ) -> Result<(usize, Vec<String>), String> {
     let (channels, notes) = translate(req.channels, req.model)?;
+    // The write below empties every memory it is not given, so nothing to write
+    // would empty the radio.
+    if channels.is_empty() {
+        return Err(if notes.is_empty() {
+            "Nothing in this codeplug can go to this radio, so nothing was written.".into()
+        } else {
+            format!(
+                "Nothing in this codeplug can go to this radio, so nothing was written: {}.",
+                notes.join("; ")
+            )
+        });
+    }
     let refs: Vec<&ExpandedChannel> = channels.iter().map(|(e, _)| e).collect();
     let written = memory::write_memories(body, &refs, req.groups, req.model)?;
     for (slot, (_, target)) in channels.iter().enumerate() {

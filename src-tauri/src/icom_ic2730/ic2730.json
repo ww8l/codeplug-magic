@@ -1,0 +1,1050 @@
+[
+ {
+  "key": "section-function",
+  "label": "Function",
+  "type": "section",
+  "group": "General"
+ },
+ {
+  "key": "sqltyp",
+  "label": "Squelch Type (FUNC > SQLTYP)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "S SQL",
+   "ATT"
+  ],
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "sql_dl",
+  "label": "Squelch Delay (FUNC > SQL-DL)",
+  "type": "select",
+  "options": [
+   "SHORT",
+   "LONG"
+  ],
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "fan",
+  "label": "Cooling Fan (FUNC > FAN)",
+  "type": "select",
+  "options": [
+   "SLOW",
+   "MID",
+   "FAST",
+   "AUTO"
+  ]
+ },
+ {
+  "key": "dial_s",
+  "label": "Dial Speed-Up (FUNC > DIAL S)",
+  "type": "boolean"
+ },
+ {
+  "key": "autorp",
+  "label": "Auto Repeater (FUNC > AUTORP; USA version)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "DUP",
+   "DUP.TON"
+  ],
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "apo",
+  "label": "Auto Power OFF (FUNC > AP OFF)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "30 min",
+   "60 min",
+   "90 min",
+   "120 min"
+  ]
+ },
+ {
+  "key": "ot_ptt",
+  "label": "One-Touch PTT, remote mic (FUNC > PTT: HOLD)",
+  "type": "boolean",
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "rpt_hang",
+  "label": "Repeater Mode Hang Up Time",
+  "type": "boolean",
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "ptt_lk",
+  "label": "PTT Lock (FUNC > PTT LK)",
+  "type": "boolean",
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "lk_out",
+  "label": "Busy Lockout (FUNC > LK OUT)",
+  "type": "boolean",
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "tot",
+  "label": "Time-Out Timer (FUNC > TOT)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "1 min",
+   "3 min",
+   "5 min",
+   "10 min",
+   "15 min",
+   "30 min"
+  ],
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "active",
+  "label": "Active Band (FUNC > ACTIVE)",
+  "type": "select",
+  "options": [
+   "SINGLE",
+   "ALL",
+   "HAM"
+  ],
+  "group": "Memory & VFO"
+ },
+ {
+  "key": "mic_g",
+  "label": "Microphone Gain (FUNC > MIC G)",
+  "type": "select",
+  "options": [
+   "1",
+   "2",
+   "3",
+   "4"
+  ],
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "if_exc",
+  "label": "IF Exchange (FUNC > IF-EXC)",
+  "type": "boolean",
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "tburst",
+  "label": "1750 Hz Tone Burst (DUP.T > TBURST)",
+  "type": "boolean",
+  "group": "DTMF & Signaling"
+ },
+ {
+  "key": "vhf_power",
+  "label": "VHF Output Power",
+  "type": "select",
+  "options": [
+   "LOW",
+   "MID",
+   "HIGH"
+  ],
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "uhf_power",
+  "label": "UHF Output Power",
+  "type": "select",
+  "options": [
+   "LOW",
+   "MID",
+   "HIGH"
+  ],
+  "group": "Transmit & Receive"
+ },
+ {
+  "key": "section-ci-v",
+  "label": "CI-V",
+  "type": "section",
+  "group": "Connections"
+ },
+ {
+  "key": "civadr",
+  "label": "CI-V Address (FUNC > CI-V > CIVADR)",
+  "type": "text",
+  "max_length": 2,
+  "placeholder": "01-DF (hex)"
+ },
+ {
+  "key": "civbau",
+  "label": "CI-V Baud Rate (FUNC > CI-V > CIVBAU)",
+  "type": "select",
+  "options": [
+   "1200",
+   "2400",
+   "4800",
+   "9600",
+   "19200",
+   "AUTO"
+  ]
+ },
+ {
+  "key": "civtrn",
+  "label": "CI-V Transceive (FUNC > CI-V > CIVTRN)",
+  "type": "boolean"
+ },
+ {
+  "key": "section-display",
+  "label": "Display",
+  "type": "section",
+  "group": "Display"
+ },
+ {
+  "key": "light",
+  "label": "Backlight (DISP > LIGHT)",
+  "type": "select",
+  "options": [
+   "1",
+   "2",
+   "3",
+   "4"
+  ]
+ },
+ {
+  "key": "at_dim",
+  "label": "Auto Dimmer (DISP > AT-DIM)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "AT-OFF",
+   "AT-1",
+   "AT-2",
+   "AT-3"
+  ]
+ },
+ {
+  "key": "dim_tm",
+  "label": "Auto Dimmer Time (DISP > DIM TM)",
+  "type": "select",
+  "options": [
+   "5 sec",
+   "10 sec"
+  ]
+ },
+ {
+  "key": "cont",
+  "label": "LCD Contrast (DISP > CONT; 1-5 on every display)",
+  "type": "select",
+  "options": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5"
+  ]
+ },
+ {
+  "key": "opn_msg",
+  "label": "Opening Message (DISP > OPN.MSG)",
+  "type": "boolean"
+ },
+ {
+  "key": "name",
+  "label": "Memory Name Display (DISP > NAME)",
+  "type": "boolean"
+ },
+ {
+  "key": "air",
+  "label": "Airband Display (DISP > AIR)",
+  "type": "select",
+  "options": [
+   "CH ID",
+   "FREQ"
+  ]
+ },
+ {
+  "key": "section-sounds",
+  "label": "Sounds",
+  "type": "section",
+  "group": "Sounds"
+ },
+ {
+  "key": "beeplv",
+  "label": "Beep Level (SOUNDS > BEEPLV)",
+  "type": "select",
+  "options": [
+   "0",
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9"
+  ]
+ },
+ {
+  "key": "key_b",
+  "label": "Key-Touch Beep (SOUNDS > KEY B)",
+  "type": "boolean"
+ },
+ {
+  "key": "home_b",
+  "label": "Home CH Beep (SOUNDS > HOME B)",
+  "type": "boolean"
+ },
+ {
+  "key": "edge_b",
+  "label": "Band Edge Beep (SOUNDS > EDGE B)",
+  "type": "boolean"
+ },
+ {
+  "key": "stop_b",
+  "label": "Scan Stop Beep (SOUNDS > STOP B)",
+  "type": "boolean"
+ },
+ {
+  "key": "submut",
+  "label": "Sub Band Mute (SOUNDS > SUBMUT)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "MUTE",
+   "BEEP",
+   "MUT.BP"
+  ]
+ },
+ {
+  "key": "section-scan",
+  "label": "Scan",
+  "type": "section",
+  "group": "Scan"
+ },
+ {
+  "key": "pause_l",
+  "label": "Left Band Scan Pause (SCAN > PAUSE)",
+  "type": "select",
+  "options": [
+   "2 sec",
+   "4 sec",
+   "6 sec",
+   "8 sec",
+   "10 sec",
+   "12 sec",
+   "14 sec",
+   "16 sec",
+   "18 sec",
+   "20 sec",
+   "HOLD"
+  ]
+ },
+ {
+  "key": "resume_l",
+  "label": "Left Band Scan Resume (SCAN > RESUME)",
+  "type": "select",
+  "options": [
+   "0 sec",
+   "1 sec",
+   "2 sec",
+   "3 sec",
+   "4 sec",
+   "5 sec",
+   "HOLD"
+  ]
+ },
+ {
+  "key": "temp_l",
+  "label": "Left Band Temporary Skip Time (SCAN > TEMP)",
+  "type": "select",
+  "options": [
+   "5 min",
+   "10 min",
+   "15 min"
+  ]
+ },
+ {
+  "key": "p_skip_l",
+  "label": "Left Band Program Skip (SCAN > P-SKIP)",
+  "type": "boolean"
+ },
+ {
+  "key": "wx_alt_l",
+  "label": "Left Band Weather Alert (SCAN > WX-ALT)",
+  "type": "boolean"
+ },
+ {
+  "key": "wx_ch_l",
+  "label": "Left Band Weather Channel",
+  "type": "select",
+  "options": [
+   "WX01",
+   "WX02",
+   "WX03",
+   "WX04",
+   "WX05",
+   "WX06",
+   "WX07",
+   "WX08",
+   "WX09",
+   "WX10"
+  ]
+ },
+ {
+  "key": "b_link_l_A",
+  "label": "Left Band Bank Link: Bank A (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "b_link_l_B",
+  "label": "Left Band Bank Link: Bank B (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "b_link_l_C",
+  "label": "Left Band Bank Link: Bank C (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "b_link_l_D",
+  "label": "Left Band Bank Link: Bank D (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "b_link_l_E",
+  "label": "Left Band Bank Link: Bank E (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "b_link_l_F",
+  "label": "Left Band Bank Link: Bank F (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "b_link_l_G",
+  "label": "Left Band Bank Link: Bank G (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "b_link_l_H",
+  "label": "Left Band Bank Link: Bank H (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "b_link_l_I",
+  "label": "Left Band Bank Link: Bank I (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "b_link_l_J",
+  "label": "Left Band Bank Link: Bank J (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "pause_r",
+  "label": "Right Band Scan Pause (SCAN > PAUSE)",
+  "type": "select",
+  "options": [
+   "2 sec",
+   "4 sec",
+   "6 sec",
+   "8 sec",
+   "10 sec",
+   "12 sec",
+   "14 sec",
+   "16 sec",
+   "18 sec",
+   "20 sec",
+   "HOLD"
+  ]
+ },
+ {
+  "key": "resume_r",
+  "label": "Right Band Scan Resume (SCAN > RESUME)",
+  "type": "select",
+  "options": [
+   "0 sec",
+   "1 sec",
+   "2 sec",
+   "3 sec",
+   "4 sec",
+   "5 sec",
+   "HOLD"
+  ]
+ },
+ {
+  "key": "temp_r",
+  "label": "Right Band Temporary Skip Time (SCAN > TEMP)",
+  "type": "select",
+  "options": [
+   "5 min",
+   "10 min",
+   "15 min"
+  ]
+ },
+ {
+  "key": "p_skip_r",
+  "label": "Right Band Program Skip (SCAN > P-SKIP)",
+  "type": "boolean"
+ },
+ {
+  "key": "wx_alt_r",
+  "label": "Right Band Weather Alert (SCAN > WX-ALT)",
+  "type": "boolean"
+ },
+ {
+  "key": "wx_ch_r",
+  "label": "Right Band Weather Channel",
+  "type": "select",
+  "options": [
+   "WX01",
+   "WX02",
+   "WX03",
+   "WX04",
+   "WX05",
+   "WX06",
+   "WX07",
+   "WX08",
+   "WX09",
+   "WX10"
+  ]
+ },
+ {
+  "key": "b_link_r_A",
+  "label": "Right Band Bank Link: Bank A (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "b_link_r_B",
+  "label": "Right Band Bank Link: Bank B (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "b_link_r_C",
+  "label": "Right Band Bank Link: Bank C (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "b_link_r_D",
+  "label": "Right Band Bank Link: Bank D (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "b_link_r_E",
+  "label": "Right Band Bank Link: Bank E (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "b_link_r_F",
+  "label": "Right Band Bank Link: Bank F (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "b_link_r_G",
+  "label": "Right Band Bank Link: Bank G (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "b_link_r_H",
+  "label": "Right Band Bank Link: Bank H (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "b_link_r_I",
+  "label": "Right Band Bank Link: Bank I (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "b_link_r_J",
+  "label": "Right Band Bank Link: Bank J (SCAN > B-LINK)",
+  "type": "boolean"
+ },
+ {
+  "key": "section-microphone-keys",
+  "label": "Microphone Keys",
+  "type": "section",
+  "group": "Keys"
+ },
+ {
+  "key": "rmtmic_rx_f1",
+  "label": "F-1 Key, receiving (FUNC > RMTMIC > RX > F-1)",
+  "type": "select",
+  "options": [
+   "\u2014",
+   "Monitor",
+   "MR (000 CH)",
+   "MR (001 CH)",
+   "BAND/BANK",
+   "SCAN",
+   "Temporary Skip",
+   "MODE",
+   "LOW",
+   "DUP",
+   "PRIO",
+   "TONE",
+   "MW",
+   "MUTE",
+   "DTMF DIRECT TX",
+   "T-CALL"
+  ]
+ },
+ {
+  "key": "rmtmic_rx_f2",
+  "label": "F-2 Key, receiving (FUNC > RMTMIC > RX > F-2)",
+  "type": "select",
+  "options": [
+   "\u2014",
+   "Monitor",
+   "MR (000 CH)",
+   "MR (001 CH)",
+   "BAND/BANK",
+   "SCAN",
+   "Temporary Skip",
+   "MODE",
+   "LOW",
+   "DUP",
+   "PRIO",
+   "TONE",
+   "MW",
+   "MUTE",
+   "DTMF DIRECT TX",
+   "T-CALL"
+  ]
+ },
+ {
+  "key": "udmic_rx_up",
+  "label": "Up Key, receiving (FUNC > UDMIC > RX > UP)",
+  "type": "select",
+  "options": [
+   "\u2014",
+   "UP",
+   "DOWN",
+   "VOL UP",
+   "VOL DOWN",
+   "SQL UP",
+   "SQL DOWN",
+   "Monitor",
+   "CALL",
+   "MR (000 CH)",
+   "MR (001 CH)",
+   "VFO/MR",
+   "HOME CH",
+   "BAND/BANK",
+   "SCAN",
+   "Temporary Skip",
+   "MAIN",
+   "MODE",
+   "LOW",
+   "DUP",
+   "PRIO",
+   "TONE",
+   "MW",
+   "MUTE",
+   "T-CALL"
+  ]
+ },
+ {
+  "key": "udmic_rx_dn",
+  "label": "Down Key, receiving (FUNC > UDMIC > RX > DN)",
+  "type": "select",
+  "options": [
+   "\u2014",
+   "UP",
+   "DOWN",
+   "VOL UP",
+   "VOL DOWN",
+   "SQL UP",
+   "SQL DOWN",
+   "Monitor",
+   "CALL",
+   "MR (000 CH)",
+   "MR (001 CH)",
+   "VFO/MR",
+   "HOME CH",
+   "BAND/BANK",
+   "SCAN",
+   "Temporary Skip",
+   "MAIN",
+   "MODE",
+   "LOW",
+   "DUP",
+   "PRIO",
+   "TONE",
+   "MW",
+   "MUTE",
+   "T-CALL"
+  ]
+ },
+ {
+  "key": "udmic_tx_up",
+  "label": "Up Key, transmitting (FUNC > UDMIC > TX > UP)",
+  "type": "select",
+  "options": [
+   "\u2014",
+   "LOW",
+   "T-CALL"
+  ]
+ },
+ {
+  "key": "udmic_tx_dn",
+  "label": "Down Key, transmitting (FUNC > UDMIC > TX > DN)",
+  "type": "select",
+  "options": [
+   "\u2014",
+   "LOW",
+   "T-CALL"
+  ]
+ },
+ {
+  "key": "rmtmic_tx_f1",
+  "label": "F-1 Key, transmitting (FUNC > RMTMIC > TX > F-1)",
+  "type": "select",
+  "options": [
+   "\u2014",
+   "LOW",
+   "T-CALL"
+  ]
+ },
+ {
+  "key": "rmtmic_tx_f2",
+  "label": "F-2 Key, transmitting (FUNC > RMTMIC > TX > F-2)",
+  "type": "select",
+  "options": [
+   "\u2014",
+   "LOW",
+   "T-CALL"
+  ]
+ },
+ {
+  "key": "section-bluetooth",
+  "label": "Bluetooth",
+  "type": "section",
+  "group": "Bluetooth"
+ },
+ {
+  "key": "bt",
+  "label": "Bluetooth (BT SET > BT)",
+  "type": "boolean"
+ },
+ {
+  "key": "at_con",
+  "label": "Auto Connect (BT SET > AT CON)",
+  "type": "boolean"
+ },
+ {
+  "key": "af_out",
+  "label": "Headset AF Output (HS SET > AF OUT)",
+  "type": "select",
+  "options": [
+   "HS",
+   "HS+SP"
+  ]
+ },
+ {
+  "key": "hsfunc",
+  "label": "Headset Function (HS SET > HSFUNC)",
+  "type": "select",
+  "options": [
+   "NORMAL",
+   "MIC",
+   "P-AMAN",
+   "P-ACON"
+  ]
+ },
+ {
+  "key": "vox",
+  "label": "VOX (HS SET > VOX > VOX)",
+  "type": "boolean"
+ },
+ {
+  "key": "vox_lv",
+  "label": "VOX Level (HS SET > VOX > VOX LV)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9",
+   "10"
+  ]
+ },
+ {
+  "key": "vox_dly",
+  "label": "VOX Delay (HS SET > VOX > VOX.DLY)",
+  "type": "select",
+  "options": [
+   "0.5 sec",
+   "1.0 sec",
+   "1.5 sec",
+   "2.0 sec",
+   "2.5 sec",
+   "3.0 sec"
+  ]
+ },
+ {
+  "key": "vox_tot",
+  "label": "VOX Time-Out Timer (HS SET > VOX > VOX.TOT)",
+  "type": "select",
+  "options": [
+   "OFF",
+   "1 min",
+   "2 min",
+   "3 min",
+   "4 min",
+   "5 min",
+   "10 min",
+   "15 min"
+  ]
+ },
+ {
+  "key": "posave",
+  "label": "Icom Headset Power Save (ICOMHS > PoSAVE)",
+  "type": "boolean"
+ },
+ {
+  "key": "hs_ptt",
+  "label": "Icom Headset One-Touch PTT (ICOMHS > PTT: HOLD)",
+  "type": "boolean"
+ },
+ {
+  "key": "ptt_b",
+  "label": "Icom Headset PTT Beep (ICOMHS > PTT B)",
+  "type": "boolean"
+ },
+ {
+  "key": "cust_b",
+  "label": "Icom Headset Custom Key Beep (ICOMHS > CUST B)",
+  "type": "boolean"
+ },
+ {
+  "key": "cust_play",
+  "label": "Icom Headset Custom Key PLAY (ICOMHS > CUST K)",
+  "type": "select",
+  "options": [
+   "\u2014",
+   "UP",
+   "DOWN",
+   "VOL UP",
+   "VOL DOWN",
+   "SQL UP",
+   "SQL DOWN",
+   "Monitor",
+   "CALL",
+   "MR (000 CH)",
+   "MR (001 CH)",
+   "VFO/MR",
+   "HOME CH",
+   "BAND/BANK",
+   "SCAN",
+   "Temporary Skip",
+   "MAIN",
+   "MODE",
+   "LOW",
+   "DUP",
+   "PRIO",
+   "TONE",
+   "MW",
+   "MUTE",
+   "T-CALL"
+  ]
+ },
+ {
+  "key": "cust_fwd",
+  "label": "Icom Headset Custom Key FWD (ICOMHS > CUST K)",
+  "type": "select",
+  "options": [
+   "\u2014",
+   "UP",
+   "DOWN",
+   "VOL UP",
+   "VOL DOWN",
+   "SQL UP",
+   "SQL DOWN",
+   "Monitor",
+   "CALL",
+   "MR (000 CH)",
+   "MR (001 CH)",
+   "VFO/MR",
+   "HOME CH",
+   "BAND/BANK",
+   "SCAN",
+   "Temporary Skip",
+   "MAIN",
+   "MODE",
+   "LOW",
+   "DUP",
+   "PRIO",
+   "TONE",
+   "MW",
+   "MUTE",
+   "T-CALL"
+  ]
+ },
+ {
+  "key": "cust_rwd",
+  "label": "Icom Headset Custom Key RWD (ICOMHS > CUST K)",
+  "type": "select",
+  "options": [
+   "\u2014",
+   "UP",
+   "DOWN",
+   "VOL UP",
+   "VOL DOWN",
+   "SQL UP",
+   "SQL DOWN",
+   "Monitor",
+   "CALL",
+   "MR (000 CH)",
+   "MR (001 CH)",
+   "VFO/MR",
+   "HOME CH",
+   "BAND/BANK",
+   "SCAN",
+   "Temporary Skip",
+   "MAIN",
+   "MODE",
+   "LOW",
+   "DUP",
+   "PRIO",
+   "TONE",
+   "MW",
+   "MUTE",
+   "T-CALL"
+  ]
+ },
+ {
+  "key": "section-dtmf",
+  "label": "DTMF",
+  "type": "section",
+  "group": "DTMF & Signaling"
+ },
+ {
+  "key": "dtmf_speed",
+  "label": "DTMF Speed",
+  "type": "select",
+  "options": [
+   "100 ms",
+   "200 ms",
+   "300 ms",
+   "500 ms"
+  ]
+ },
+ {
+  "key": "dtmf_0",
+  "label": "DTMF Memory d0",
+  "type": "text",
+  "max_length": 24,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_1",
+  "label": "DTMF Memory d1",
+  "type": "text",
+  "max_length": 24,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_2",
+  "label": "DTMF Memory d2",
+  "type": "text",
+  "max_length": 24,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_3",
+  "label": "DTMF Memory d3",
+  "type": "text",
+  "max_length": 24,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_4",
+  "label": "DTMF Memory d4",
+  "type": "text",
+  "max_length": 24,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_5",
+  "label": "DTMF Memory d5",
+  "type": "text",
+  "max_length": 24,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_6",
+  "label": "DTMF Memory d6",
+  "type": "text",
+  "max_length": 24,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_7",
+  "label": "DTMF Memory d7",
+  "type": "text",
+  "max_length": 24,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_8",
+  "label": "DTMF Memory d8",
+  "type": "text",
+  "max_length": 24,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_9",
+  "label": "DTMF Memory d9",
+  "type": "text",
+  "max_length": 24,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_a",
+  "label": "DTMF Memory dA",
+  "type": "text",
+  "max_length": 24,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_b",
+  "label": "DTMF Memory dB",
+  "type": "text",
+  "max_length": 24,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_c",
+  "label": "DTMF Memory dC",
+  "type": "text",
+  "max_length": 24,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_d",
+  "label": "DTMF Memory dD",
+  "type": "text",
+  "max_length": 24,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_e",
+  "label": "DTMF Memory dE",
+  "type": "text",
+  "max_length": 24,
+  "placeholder": "0-9, A-D, * and #"
+ },
+ {
+  "key": "dtmf_f",
+  "label": "DTMF Memory dF",
+  "type": "text",
+  "max_length": 24,
+  "placeholder": "0-9, A-D, * and #"
+ }
+]

@@ -23,7 +23,7 @@ use crate::models::RadioModel;
 /// Every driver compiled into the app. Order is not significant — lookups are
 /// by `key()`, which is unique. (A static array rather than a slice literal:
 /// references to statics aren't const-promotable inside a returned temporary.)
-static DRIVERS: [&dyn RadioDriver; 81] = [
+static DRIVERS: [&dyn RadioDriver; 83] = [
     &super::baofeng_uv5r::DRIVER,
     &super::baofeng_uv82::DRIVER,
     &super::baofeng_uv82hp::DRIVER,
@@ -81,6 +81,8 @@ static DRIVERS: [&dyn RadioDriver; 81] = [
     &super::yaesu_ft7800::DRIVER_FT7900,
     &super::yaesu_ft7800::DRIVER_FT8800,
     &super::yaesu_ft7800::DRIVER_FT8900,
+    &super::icom_ic2730::DRIVER_A,
+    &super::icom_ic2730::DRIVER_E,
     &super::anytone_atd890uv::DRIVER,
     &super::anytone_atd578uv::DRIVER,
     &super::anytone_atd868uv::DRIVER,
@@ -168,6 +170,8 @@ mod tests {
             "yaesu_ft7900",
             "yaesu_ft8800",
             "yaesu_ft8900",
+            "icom_ic2730a",
+            "icom_ic2730e",
             "anytone_atd890uv",
             "anytone_atd578uv",
             "anytone_atd868uv",
@@ -219,7 +223,10 @@ mod tests {
                 // The FT5D's settings ride in its microSD backup, the ID-52's in
                 // its `.icf` and the TH-D75's in its `.d75`, none of which goes
                 // through these traits.
-                "yaesu_ft5d" | "icom_id52" | "kenwood_thd75" | "kenwood_thd75_opend74" => (false, false),
+                "yaesu_ft5d" | "icom_id52" | "kenwood_thd75" => (false, false),
+                // The TH-D75 on OpenD74: out of and into the clone image, and only the
+                // changed blocks in front of the memories are written.
+                "kenwood_thd75_opend74" => (true, true),
                 // FTM-300 (#48): the fourth card radio, same reason.
                 "yaesu_ftm300" => (false, false),
                 // FT-1D / FT2D / FT3D (#168): the FT5D's siblings, same card path.
@@ -412,6 +419,8 @@ mod tests {
                     | "yaesu_ft7900"
                     | "yaesu_ft8800"
                     | "yaesu_ft8900"
+                    | "icom_ic2730a"
+                    | "icom_ic2730e"
                     | "kenwood_thd72"
                     | "binteradio_bt9000"
                     | "icom_id5100"
