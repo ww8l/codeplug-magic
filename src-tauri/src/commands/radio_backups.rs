@@ -90,6 +90,7 @@ fn label_for(key: &str) -> String {
         "yaesu_ft3d" => "Yaesu FT3D",
         "id52" | "icom_id52" => "Icom ID-52",
         "thd75" | "kenwood_thd75" => "Kenwood TH-D75",
+        "kenwood_thd75_opend74" => "Kenwood TH-D75 (OpenD74)",
         "uv82" | "baofeng_uv82" => "Baofeng UV-82",
         "uv82hp" | "baofeng_uv82hp" => "Baofeng UV-82HP",
         "uv82x3" | "radioddity_uv82x3" => "Radioddity UV-82X3",

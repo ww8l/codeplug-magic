@@ -519,6 +519,22 @@ pub(crate) fn exclusion_reason(channel: &Channel, model: &RadioModel) -> Option<
     }
 }
 
+/// [`channel_fit`] for one memory of an expanded codeplug, which also asks the
+/// driver about its talkgroup. The preview and the write both use it, so what is
+/// left out is shown before the radio is touched.
+pub(crate) fn memory_fit(ec: &ExpandedChannel, model: &RadioModel) -> ChannelFit {
+    let fit = channel_fit(&ec.channel, model);
+    if matches!(fit, ChannelFit::Excluded(_)) {
+        return fit;
+    }
+    match crate::radios::registry::driver_for_model(model).and_then(|d| d.unstorable_memory(ec)) {
+        Some(why) => {
+            ChannelFit::Excluded(format!("The {} cannot store it: {why}", model.display_name))
+        }
+        None => fit,
+    }
+}
+
 /// The full verdict on one channel against one radio.
 pub(crate) fn channel_fit(channel: &Channel, model: &RadioModel) -> ChannelFit {
     // Mode compatibility. Nothing rescues a mode the radio cannot demodulate,
@@ -1096,7 +1112,7 @@ pub async fn export_preview(
     // of that set.
     let fits: Vec<ChannelFit> = expanded
         .iter()
-        .map(|ec| channel_fit(&ec.channel, &model))
+        .map(|ec| memory_fit(ec, &model))
         .collect();
     let mut included_names = expanded_names(
         expanded
@@ -1231,7 +1247,7 @@ pub async fn generate_codeplug(
 
     let included: Vec<&ExpandedChannel> = expanded
         .iter()
-        .filter(|ec| exclusion_reason(&ec.channel, &model).is_none())
+        .filter(|ec| !matches!(memory_fit(ec, &model), ChannelFit::Excluded(_)))
         .collect();
 
     // Bank/zone-capable formats need to know which channel list each channel

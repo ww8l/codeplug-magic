@@ -184,6 +184,13 @@ pub(crate) trait RadioDriver: Send + Sync {
         None
     }
 
+    /// [`unstorable_channel`](Self::unstorable_channel) for one memory of a
+    /// DMR-expanded codeplug: a talkgroup or timeslot this radio cannot call. The
+    /// channel alone does not say, since one repeater expands to many of them.
+    fn unstorable_memory(&self, _ec: &crate::commands::export::ExpandedChannel) -> Option<String> {
+        None
+    }
+
     /// How many characters of a zone's name the radio stores, on a radio whose
     /// zones are fixed blocks of memories. `None`: it knows them by number only,
     /// and the Program window has to say which list is which.

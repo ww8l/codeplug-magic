@@ -3112,6 +3112,46 @@ fn models() -> Vec<ModelSeed> {
             // ID-52's are.
             non_channel_settings_schema: THD75_SETTINGS_SCHEMA,
         },
+        // 6a. The same radio running OpenD74 — EXPERIMENTAL. The stock row
+        //     with DMR and Fusion on. NXDN and P25 stay off: the channel
+        //     library has no talkgroup for them, so they are programmed as
+        //     D-STAR channels with the target in Your Callsign. See
+        //     radios/kenwood_thd75_opend74/.
+        ModelSeed {
+            manufacturer: "Kenwood",
+            model: "TH-D75 (OpenD74)",
+            driver_key: Some("kenwood_thd75_opend74"),
+            programming_ui: Some("generic"),
+            display_name: "Kenwood TH-D75 (OpenD74)",
+            analog_capable: true,
+            dmr_capable: true,
+            dstar_capable: true,
+            ysf_capable: true,
+            nxdn_capable: false,
+            p25_capable: false,
+            m17_capable: false,
+            aprs_capable: true,
+            covers_hf: false,
+            covers_vhf: true,
+            covers_uhf: true,
+            covers_220: true,
+            covers_900: false,
+            freq_min: 144.0,
+            freq_max: 450.0,
+            tx_bands: Some("[[144.0,148.0],[222.0,225.0],[430.0,450.0]]"),
+            rx_bands: Some("[[0.1,524.0]]"),
+            memory_channels: 1000,
+            zones_supported: false,
+            max_zones: None,
+            channels_per_zone: None,
+            scan_lists_supported: false,
+            max_scan_lists: None,
+            banks_supported: true,
+            max_name_length: 16,
+            export_format: "kenwood_thd75_opend74_sd",
+            connection_type: "USB-C or microSD",
+            non_channel_settings_schema: THD75_SETTINGS_SCHEMA,
+        },
         // --------------------------------------------------------
         // 7. Kenwood TH-D72 — analog FM dual-band HT with APRS and a
         //    built-in GPS and TNC, 1000 memories in 10 groups,

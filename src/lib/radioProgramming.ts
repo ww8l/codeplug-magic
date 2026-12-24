@@ -241,6 +241,27 @@ const MEDIA_WRITES: Record<string, MediaWrite> = {
     carries:
       "your APRS and D-STAR call signs, your call sign history, your Bluetooth device name, and any APRS positions stored in the radio — beacon objects are held to 1/10000 of a minute, which for a home station is a street address",
   },
+  // The same radio and file, running OpenD74.
+  kenwood_thd75_opend74_sd: {
+    action: "Write to microSD…",
+    // As the stock radio's above: picking a file identifies the card, it does not nominate a file to
+    // overwrite — the write always creates a new save beside it, so the title
+    // says so rather than implying the picked file is about to be rewritten.
+    pickTitle:
+      "Select any config file from KENWOOD/TH-D75/SETTINGS/DATA/ on the radio’s microSD card — a new one will be written beside it",
+    filterName: "TH-D75 config file",
+    extensions: ["d75"],
+    before:
+      "The quick way is the USB cable: pick the port below and program the radio directly. To use its microSD card instead, save the radio’s configuration to the card first: Menu → Configuration → SD Card → Save Setting. Then put the card in this computer — or connect the radio over USB-C and switch it to SD card mode — and pick that file from KENWOOD/TH-D75/SETTINGS/DATA/ below.",
+    after:
+      "Put the card back in the radio and load it: Menu → Configuration → SD Card → Load Setting → pick the newest file. Then check that menu 993 still shows your DMR ID, and use DMR and Fusion memories on band B, or with a single band on screen: in dual display OpenD74 keeps band A to analog and D-STAR.",
+    found:
+      "It already holds a config file, so there is nothing to pick — just check it is current (the radio writes one with Menu → Configuration → SD Card → Save Setting).",
+    preserves:
+      "Channel lists become memory groups, and everything else in the file — APRS, your call sign history, the repeater list and every menu setting — is carried across untouched. Writing to the card creates a NEW config file named the way the radio names its own, built from the newest one there, so nothing you saved is modified at all.",
+    carries:
+      "your APRS and D-STAR call signs, your call sign history, your Bluetooth device name, and any APRS positions stored in the radio — beacon objects are held to 1/10000 of a minute, which for a home station is a street address",
+  },
   // The fourth card radio: one fixed file, patched in place like the FT5D's.
   // Menu path is the FTM-300 Advance Manual's (Setup Menu: SD CARD). ALL is
   // the backup the writer is measured against; what MEMORY alone reads back

@@ -243,6 +243,7 @@ const CARD_SETTINGS_READERS: Record<
   icom_id51_icf: api.readId51SettingsFromCard,
   icom_id52_icf: api.readId52SettingsFromCard,
   kenwood_thd75_sd: api.readThd75SettingsFromCard,
+  kenwood_thd75_opend74_sd: api.readThd75SettingsFromCard,
   yaesu_ftm300_sd: api.readFtm300SettingsFromBackup,
   yaesu_ftm400_sd: api.readFtm400SettingsFromBackup,
   yaesu_ftm510_sd: api.readFtm510SettingsFromBackup,

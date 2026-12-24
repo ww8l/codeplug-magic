@@ -48,7 +48,7 @@
 
 use crate::commands::export::{expanded_names, tx_frequency, CodeplugGroup, ExpandedChannel};
 use crate::models::RadioModel;
-use crate::radios::driver::{CardSettingsWriter, CodeplugExporter, ExportRequest};
+use crate::radios::driver::{CardSettingsWriter, CodeplugExporter, DecodedChannelSample, ExportRequest};
 use crate::util::{pack_dstar_call, truncate};
 
 use super::d75::D75File;
@@ -375,6 +375,67 @@ fn encode_record(ec: &ExpandedChannel) -> [u8; REC_LEN] {
     r
 }
 
+/// How many of the 1000 memories are in use.
+pub(crate) fn used_slots(body: &[u8]) -> usize {
+    (0..SLOTS).filter(|slot| body[FLAGS + slot * 4] != EMPTY).count()
+}
+
+/// The memories in use, for the list the Program dialog shows after a read or
+/// a write. A DV memory shows its UR call, which on OpenD74 is what it calls.
+pub(crate) fn decode_sample(body: &[u8]) -> Vec<DecodedChannelSample> {
+    let text = |b: &[u8]| String::from_utf8_lossy(b).trim_end_matches(['\0', ' ']).to_string();
+    (0..SLOTS)
+        .filter(|slot| body[FLAGS + slot * 4] != EMPTY)
+        .map(|slot| {
+            let r = &body[record_at(slot)..][..REC_LEN];
+            let mhz = |at: usize| {
+                f64::from(u32::from_le_bytes(r[at..at + 4].try_into().expect("4 bytes"))) / 1e6
+            };
+            let tone = |i: u8| {
+                TONES_DHZ.get(i as usize).map_or("?".into(), |t| format!("{:.1}", f64::from(*t) / 10.0))
+            };
+            DecodedChannelSample {
+                index: slot,
+                name: text(&body[NAMES + slot * NAME_LEN..][..NAME_LEN]),
+                rx_mhz: mhz(0),
+                shift: Some(match r[10] & (SPLIT_ON | 0b11) {
+                    DUPLEX_NONE => String::new(),
+                    DUPLEX_PLUS => format!("+{:.3}", mhz(4)),
+                    DUPLEX_MINUS => format!("\u{2212}{:.3}", mhz(4)),
+                    _ => format!("TX {:.4}", mhz(4)),
+                }),
+                tone: match r[10] {
+                    f if f & TONE_ON != 0 => format!("T {}", tone(r[11])),
+                    f if f & CTCSS_ON != 0 => format!("TSQL {}", tone(r[12] & 0x3F)),
+                    f if f & DTCS_ON != 0 => DTCS_CODES
+                        .get((r[13] & 0x7F) as usize)
+                        .map_or("DTCS".into(), |c| format!("DTCS {c:03}")),
+                    f if f & CROSS_ON != 0 => "Cross".into(),
+                    _ => "—".into(),
+                },
+                // Not stored per memory on this radio.
+                power: String::new(),
+                mode: Some(match (r[9] >> 4) & 0b111 {
+                    MODE_FM => "FM".into(),
+                    MODE_AM => "AM".into(),
+                    MODE_NFM => "NFM".into(),
+                    MODE_DV | MODE_DR => format!("DV {}", text(&r[15..23])),
+                    n => format!("mode {n}"),
+                }),
+            }
+        })
+        .collect()
+}
+
+/// Make memory `slot` plain **DV** where [`mode_of`] chose DR for having a shift.
+/// For OpenD74's modes, which it has been run with on a DV memory with a shift;
+/// DR also brings the radio's repeater routing, which means nothing to them.
+pub(crate) fn set_plain_dv(body: &mut [u8], slot: usize) {
+    let rec = record_at(slot);
+    body[rec + 9] = MODE_DV << 4;
+    body[rec + 14] = TAIL_ANALOG;
+}
+
 /// Mode and the narrow flag. D-STAR splits two ways on this radio: a memory with
 /// a repeater to work through is **DR**, the mode the radio's own screens name,
 /// and a simplex one is plain DV — which is exactly how Tim's radio stored his
@@ -392,7 +453,7 @@ fn mode_of(ec: &ExpandedChannel) -> (u8, bool) {
     }
 }
 
-fn is_dv(ec: &ExpandedChannel) -> bool {
+pub(crate) fn is_dv(ec: &ExpandedChannel) -> bool {
     ec.channel.dstar_capable
         || ec.channel.mode.as_deref().is_some_and(|m| {
             m.eq_ignore_ascii_case("dstar")
@@ -612,6 +673,20 @@ fn assign_groups(
     Ok((placements, group_names))
 }
 
+/// Settings ride in the same file as the memories, so a codeplug export is also a
+/// settings write — the same arrangement as the ID-52's `.icf`. Nothing happens
+/// if the profile has none.
+pub(crate) fn apply_profile(file: &mut D75File, req: &ExportRequest) -> Result<(), String> {
+    if let Some(json) = req.profile_settings {
+        let parsed: serde_json::Value = serde_json::from_str(json)
+            .map_err(|e| format!("This profile's settings are not valid JSON: {e}"))?;
+        if let Some(map) = parsed.as_object() {
+            super::settings::apply_settings(file.body_mut(), map);
+        }
+    }
+    Ok(())
+}
+
 impl CodeplugExporter for KenwoodThd75 {
     fn export_format(&self) -> &'static str {
         "kenwood_thd75_sd"
@@ -632,16 +707,7 @@ impl CodeplugExporter for KenwoodThd75 {
     fn export(&self, path: &str, req: &ExportRequest) -> Result<usize, String> {
         patch_d75(path, |file| {
             let written = write_codeplug(file, req.channels, req.groups, req.model)?;
-            // Settings ride in the same file as the memories, so a codeplug
-            // export is also a settings write — the same arrangement as the
-            // ID-52's `.icf`. Nothing happens if the profile has none.
-            if let Some(json) = req.profile_settings {
-                let parsed: serde_json::Value = serde_json::from_str(json)
-                    .map_err(|e| format!("This profile's settings are not valid JSON: {e}"))?;
-                if let Some(map) = parsed.as_object() {
-                    super::settings::apply_settings(file.body_mut(), map);
-                }
-            }
+            apply_profile(file, req)?;
             Ok(written)
         })
     }
@@ -757,7 +823,7 @@ fn next_config_file(dir: &std::path::Path) -> std::path::PathBuf {
 /// newest config the radio saved in `path`'s folder is the template, and the
 /// result is always a NEW file at `path` — the radio's own saves are never
 /// modified.
-fn patch_d75(
+pub(crate) fn patch_d75(
     path: &str,
     patch: impl FnOnce(&mut D75File) -> Result<usize, String>,
 ) -> Result<usize, String> {
