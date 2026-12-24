@@ -263,6 +263,29 @@ async fn replace_all_tables(
         }
     }
 
+    // A table newer than the backup whose rows point at other tables' rows: those
+    // were just replaced, so what is left would dangle or land on whatever now has
+    // the id. The backup had none of them. One that stands alone is left be.
+    let orphaned: Result<Vec<String>, _> = sqlx::query_scalar(
+        "SELECT m.name FROM main.sqlite_master m
+         WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%' AND m.name <> '_sqlx_migrations'
+           AND NOT EXISTS (SELECT 1 FROM restore_src.sqlite_master s
+                           WHERE s.type = 'table' AND s.name = m.name)
+           AND EXISTS (SELECT 1 FROM pragma_foreign_key_list(m.name))",
+    )
+    .fetch_all(&mut *conn)
+    .await;
+    let orphaned = match orphaned {
+        Ok(t) => t,
+        Err(e) => return rollback(conn, e.to_string()).await,
+    };
+    for table in orphaned {
+        let sql = format!("DELETE FROM main.\"{}\"", table.replace('"', "\"\""));
+        if let Err(e) = sqlx::query(sqlx::AssertSqlSafe(sql)).execute(&mut *conn).await {
+            return rollback(conn, format!("Could not clear {table}: {e}")).await;
+        }
+    }
+
     for (version, sql) in DATA_FIXUPS.iter().filter(|(v, _)| *v > backup_version) {
         if let Err(e) = run_script(conn, sql).await {
             return rollback(
@@ -402,6 +425,7 @@ const TABLE_FACTS: &[(&str, &str, Option<&str>)] = &[
     ("codeplug_channel_lists", "Codeplug channel lists", None),
     ("codeplug_scan_lists", "Codeplug scan lists", None),
     ("codeplug_channel_scan_lists", "Codeplug scan-list members", None),
+    ("codeplug_channel_options", "Codeplug per-memory options", None),
     ("scan_lists", "Scan lists", None),
     ("scan_list_entries", "Scan list members", None),
     ("talkgroups", "Talkgroups", None),
@@ -632,6 +656,48 @@ mod tests {
         let _ = std::fs::remove_file(&backup_path);
         let pool = crate::db::init_pool(&db_path).await.expect("init_pool");
         (pool, db_path, backup_path, dir)
+    }
+
+    /// A backup from before 0025 has no per-memory options table. The live rows must
+    /// not stay behind to dangle (the restore was refused, blaming the backup) or
+    /// to land on whatever channel now has the id.
+    #[tokio::test]
+    async fn a_backup_older_than_a_table_leaves_none_of_its_rows() {
+        for channel_in_backup in [true, false] {
+            let (pool, _, backup_path, dir) = live_and_backup(&format!("older_table_{channel_in_backup}")).await;
+            let add = [
+                "INSERT INTO channels (id, name_long, rx_freq, mode, source) VALUES (1, 'A', 14.2, 'USB', 'manual')",
+                "INSERT INTO codeplugs (id, name) VALUES (1, 'HF')",
+            ];
+            if channel_in_backup {
+                for sql in add {
+                    sqlx::query(sql).execute(&pool).await.unwrap();
+                }
+            }
+            export_impl(&pool, backup_path.to_string_lossy().to_string()).await.expect("backup");
+            let old = sqlx::SqlitePool::connect(&format!("sqlite://{}", backup_path.display())).await.unwrap();
+            sqlx::query("DROP TABLE codeplug_channel_options").execute(&old).await.unwrap();
+            sqlx::query("DELETE FROM _sqlx_migrations WHERE version >= 25").execute(&old).await.unwrap();
+            old.close().await;
+
+            if !channel_in_backup {
+                for sql in add {
+                    sqlx::query(sql).execute(&pool).await.unwrap();
+                }
+            }
+            sqlx::query("INSERT INTO codeplug_channel_options VALUES (1, 1, 'att', 'on')")
+                .execute(&pool)
+                .await
+                .unwrap();
+            import_impl(&pool, backup_path.to_string_lossy().to_string()).await.expect("restore");
+            let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM codeplug_channel_options")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            assert_eq!(left, 0);
+            pool.close().await;
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 
     /// Issue #74: a restore must leave a way back. It replaces every row in the

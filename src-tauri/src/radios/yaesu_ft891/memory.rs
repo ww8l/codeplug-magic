@@ -11,6 +11,7 @@
 //! Layouts are the CAT Operation Reference Book's, every field position checked
 //! against 68 real answers (41 characters each, exactly the book's count).
 
+use super::options::MemOptions;
 use crate::commands::export;
 use crate::models::Channel;
 
@@ -61,6 +62,15 @@ pub(crate) struct Ft891Memory {
     pub tag: String,
     /// The tone value the radio holds for this memory (`CT`/`CN` after `MC`).
     pub tone: ToneValue,
+    /// Narrow, noise blanker, IPO, attenuator, AGC — not in `MT` either; see `options.rs`.
+    pub opts: MemOptions,
+}
+
+impl Ft891Memory {
+    /// Whether this memory is on `freq_hz` in the library mode `mode`.
+    pub(crate) fn holds(&self, freq_hz: u32, mode: &str) -> bool {
+        self.freq_hz == freq_hz && decode_channel(self, None).mode.as_deref() == Some(mode)
+    }
 }
 
 /// What `CT0;` / `CN00;` / `CN01;` answered with the memory selected.
@@ -107,6 +117,7 @@ pub(crate) fn parse_mt(answer: &str) -> Result<Ft891Memory, String> {
         tag_on: ch(25) == '1',
         tag: b[26..38].to_string(),
         tone: ToneValue::NONE,
+        opts: MemOptions::default(),
     })
 }
 
@@ -333,10 +344,9 @@ pub(crate) fn encode_channel(
     };
     // Keep the radio's own variant (CW-R, RTTY, DATA, AM-N) when the library
     // mode is still what it decodes to — the library simply has no name for it.
-    let mode = match base {
-        Some(b) if decode_channel(b, None).mode.as_deref() == Some(want.as_str()) => b.mode,
-        _ => mode,
-    };
+    // Only for this same channel: another one's DATA is not this one's.
+    let own = base.filter(|b| b.holds(rx_hz, &want));
+    let mode = own.map_or(mode, |b| b.mode);
 
     let tx_hz = (export::tx_frequency(c) * 1e6).round() as i64;
     let dir = match c.duplex.as_deref() {
@@ -428,20 +438,26 @@ pub(crate) fn encode_channel(
         false
     } else {
         // The operator's choice of tag-or-frequency display survives a rewrite.
-        base.map(|b| b.tag_on).unwrap_or(true)
+        own.map(|b| b.tag_on).unwrap_or(true)
     };
+
+    // The slot's own options stay with it while it holds this same channel. A
+    // different channel gets none: the MT write resets them to the radio's
+    // defaults, rather than handing it the last tenant's attenuator.
+    let opts = own.map(|b| b.opts.for_mode(mode)).unwrap_or_default();
 
     Ok(Ft891Memory {
         freq_hz: rx_hz,
-        clar_dir: base.map(|b| b.clar_dir).unwrap_or('+'),
-        clar_hz: base.map(|b| b.clar_hz).unwrap_or(0),
-        clar_on: base.map(|b| b.clar_on).unwrap_or(false),
+        clar_dir: own.map(|b| b.clar_dir).unwrap_or('+'),
+        clar_hz: own.map(|b| b.clar_hz).unwrap_or(0),
+        clar_on: own.map(|b| b.clar_on).unwrap_or(false),
         mode,
         tone_mode,
         shift,
         tag_on,
         tag,
         tone,
+        opts,
     })
 }
 

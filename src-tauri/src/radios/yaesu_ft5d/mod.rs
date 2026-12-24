@@ -310,6 +310,7 @@ mod tests {
                 clears_unused_slots: true,
                 write_card_settings: true,
                 hardware_verified: true,
+                memory_options: &[],
             }
         );
     }

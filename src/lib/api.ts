@@ -52,6 +52,7 @@ import type {
   ScanList,
   ScanListSummary,
   ScanListSettings,
+  ChannelOptionChoice,
   ChannelScanListAssignment,
   Talkgroup,
   TalkgroupImportPreview,
@@ -355,6 +356,17 @@ export const api = {
     invoke<void>("set_channel_scan_list", { codeplugId, channelId, scanListId }),
   clearChannelScanList: (codeplugId: number, channelId: number) =>
     invoke<void>("clear_channel_scan_list", { codeplugId, channelId }),
+  // Settings a radio keeps per memory (the FT-891's noise blanker, AGC…).
+  getCodeplugChannelOptions: (codeplugId: number) =>
+    invoke<ChannelOptionChoice[]>("get_codeplug_channel_options", { codeplugId }),
+  /// `value` null clears the choice: the radio keeps what it has.
+  setCodeplugChannelOption: (
+    codeplugId: number,
+    channelIds: number[],
+    optionKey: string,
+    value: string | null,
+  ) =>
+    invoke<void>("set_codeplug_channel_option", { codeplugId, channelIds, optionKey, value }),
   // The radio's one user memory group (the FTM-300's M-GRP), chosen per channel.
   getCodeplugMemoryGroup: (codeplugId: number) =>
     invoke<number[]>("get_codeplug_memory_group", { codeplugId }),

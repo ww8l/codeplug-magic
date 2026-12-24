@@ -441,6 +441,8 @@ pub(crate) async fn codeplug_fingerprint(
     .await
     .estr()?;
 
+    let memory_options = crate::commands::codeplugs::codeplug_channel_options(pool, codeplug_id).await?;
+
     let channel = |c: &Channel| {
         let mut v = serde_json::to_value(c).unwrap_or_default();
         if let Some(m) = v.as_object_mut() {
@@ -457,7 +459,7 @@ pub(crate) async fn codeplug_fingerprint(
         .collect();
     overrides.sort_unstable();
 
-    let doc = serde_json::json!({
+    let mut doc = serde_json::json!({
         "model": resolved.model.id,
         "settings": settings,
         "groups": resolved.groups.iter().map(|g| serde_json::json!([
@@ -489,6 +491,11 @@ pub(crate) async fn codeplug_fingerprint(
         "scan_list_overrides": overrides,
         "memory_group": memory_group,
     });
+    // Only when there are any: a key that is always here would change every
+    // digest already stored and call every programmed codeplug out of date.
+    if !memory_options.is_empty() {
+        doc["memory_options"] = serde_json::to_value(&memory_options).unwrap_or_default();
+    }
     let digest = Md5::digest(doc.to_string().as_bytes());
     Ok(digest.iter().map(|b| format!("{b:02x}")).collect())
 }
@@ -3090,6 +3097,24 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
+        assert_eq!(codeplug_fingerprint(&pool, 1).await.unwrap(), original);
+
+        // A per-memory option counts, and clearing it puts the digest back. One
+        // for a channel no longer in the codeplug is not reported at all.
+        use crate::commands::codeplugs::{codeplug_channel_options, set_channel_option};
+        set_channel_option(&pool, 1, &[1], "att", Some("off")).await.unwrap();
+        set_channel_option(&pool, 1, &[1], "att", Some("on")).await.unwrap();
+        let rows = codeplug_channel_options(&pool, 1).await.unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!((rows[0].option_key.as_str(), rows[0].value.as_str()), ("att", "on"));
+        assert_ne!(codeplug_fingerprint(&pool, 1).await.unwrap(), original);
+        sqlx::query("DELETE FROM channel_list_entries").execute(&pool).await.unwrap();
+        assert!(codeplug_channel_options(&pool, 1).await.unwrap().is_empty());
+        sqlx::query("INSERT INTO channel_list_entries (channel_list_id, channel_id, position) VALUES (1, 1, 0)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        set_channel_option(&pool, 1, &[1], "att", None).await.unwrap();
         assert_eq!(codeplug_fingerprint(&pool, 1).await.unwrap(), original);
 
         sqlx::query("UPDATE channel_lists SET name = 'Home' WHERE id = 1")

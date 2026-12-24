@@ -296,6 +296,7 @@ fn program(model: &RadioModel, slots: &[SlotChannel], label: &str) {
         settings: None,
         banks: &[],
         zones: &[],
+        memory_options: &Default::default(),
         backup_dir: &dir,
         label,
     };

@@ -193,6 +193,7 @@ async fn ladder_program() {
         settings: None,
         banks: &[],
         zones: &[],
+        memory_options: &Default::default(),
         backup_dir: &dir,
         label: "ladder3",
     };
@@ -287,6 +288,7 @@ async fn ladder_band_probe() {
         settings: None,
         banks: &[],
         zones: &[],
+        memory_options: &Default::default(),
         backup_dir: &dir,
         label: "ladder4",
     };

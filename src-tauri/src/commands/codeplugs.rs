@@ -302,6 +302,92 @@ pub async fn clear_channel_scan_list(
     Ok(())
 }
 
+// ---- Per-memory options (the FT-891's noise blanker, attenuator, AGC…) ----
+// What a radio keeps in each memory beyond the channel library's fields. The
+// driver says which exist (`RadioDriver::memory_options`); these are the choices.
+#[derive(Debug, PartialEq, serde::Serialize, sqlx::FromRow)]
+pub struct ChannelOptionChoice {
+    pub channel_id: i64,
+    pub option_key: String,
+    pub value: String,
+}
+
+/// The choices for channels still IN the codeplug, like the memory group below:
+/// a row whose list was removed stays stored but is not reported.
+pub(crate) async fn codeplug_channel_options(
+    pool: &sqlx::SqlitePool,
+    codeplug_id: i64,
+) -> Result<Vec<ChannelOptionChoice>, String> {
+    sqlx::query_as::<_, ChannelOptionChoice>(
+        "SELECT o.channel_id, o.option_key, o.value FROM codeplug_channel_options o
+         WHERE o.codeplug_id = ?1
+           AND o.channel_id IN (
+               SELECT cle.channel_id FROM codeplug_channel_lists ccl
+               JOIN channel_list_entries cle ON cle.channel_list_id = ccl.channel_list_id
+               WHERE ccl.codeplug_id = ?1)
+         ORDER BY o.channel_id, o.option_key",
+    )
+    .bind(codeplug_id)
+    .fetch_all(pool)
+    .await
+    .estr()
+}
+
+#[tauri::command]
+pub async fn get_codeplug_channel_options(
+    state: State<'_, AppState>,
+    codeplug_id: i64,
+) -> Result<Vec<ChannelOptionChoice>, String> {
+    codeplug_channel_options(&state.pool, codeplug_id).await
+}
+
+/// Set one option on a batch of channels, or clear it (`value` None) so the
+/// radio keeps what it has.
+pub(crate) async fn set_channel_option(
+    pool: &sqlx::SqlitePool,
+    codeplug_id: i64,
+    channel_ids: &[i64],
+    option_key: &str,
+    value: Option<&str>,
+) -> Result<(), String> {
+    let mut tx = pool.begin().await.estr()?;
+    for channel_id in channel_ids {
+        match value {
+            Some(v) => sqlx::query(
+                "INSERT INTO codeplug_channel_options (codeplug_id, channel_id, option_key, value)
+                 VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT(codeplug_id, channel_id, option_key) DO UPDATE SET value = excluded.value",
+            )
+            .bind(codeplug_id)
+            .bind(channel_id)
+            .bind(option_key)
+            .bind(v),
+            None => sqlx::query(
+                "DELETE FROM codeplug_channel_options
+                 WHERE codeplug_id = ?1 AND channel_id = ?2 AND option_key = ?3",
+            )
+            .bind(codeplug_id)
+            .bind(channel_id)
+            .bind(option_key),
+        }
+        .execute(&mut *tx)
+        .await
+        .estr()?;
+    }
+    tx.commit().await.estr()
+}
+
+#[tauri::command]
+pub async fn set_codeplug_channel_option(
+    state: State<'_, AppState>,
+    codeplug_id: i64,
+    channel_ids: Vec<i64>,
+    option_key: String,
+    value: Option<String>,
+) -> Result<(), String> {
+    set_channel_option(&state.pool, codeplug_id, &channel_ids, &option_key, value.as_deref()).await
+}
+
 // ---- Memory group (the FTM-300's M-GRP, #48) ----
 // One user group a channel is either in or out of, chosen per codeplug.
 

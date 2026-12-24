@@ -1403,6 +1403,18 @@ pub async fn program_radio(
         // by a radio whose banks name arbitrary memories (the ID-5100).
         let banks = export::resolve_codeplug_banks(&state.pool, codeplug_id, &slots).await?;
 
+        // Per-memory options, only the ones this radio has: a codeplug moved here
+        // from another radio may still hold that one's.
+        let mut memory_options: std::collections::HashMap<i64, std::collections::BTreeMap<String, String>> =
+            std::collections::HashMap::new();
+        if !driver.memory_options().is_empty() {
+            for o in crate::commands::codeplugs::codeplug_channel_options(&state.pool, codeplug_id).await? {
+                if driver.memory_options().iter().any(|m| m.key == o.option_key) {
+                    memory_options.entry(o.channel_id).or_default().insert(o.option_key, o.value);
+                }
+            }
+        }
+
         // Label the pre-write backup with the codeplug name so several
         // codeplugs for one radio stay distinguishable when restoring.
         let label: String = sqlx::query_scalar("SELECT name FROM codeplugs WHERE id = ?1")
@@ -1437,6 +1449,7 @@ pub async fn program_radio(
                 banks: &banks,
                 zones: &zones,
                 settings: settings.as_ref().map(|(v, s)| (v, s.as_str())),
+                memory_options: &memory_options,
                 backup_dir: &backup_dir,
                 label: &label,
             };

@@ -16,6 +16,7 @@ import {
   ListChecks,
   Pencil,
   GripVertical,
+  SlidersHorizontal,
 } from "lucide-react";
 import clsx from "clsx";
 import { api, withToast } from "../lib/api";
@@ -46,7 +47,8 @@ import { programDialogFor } from "../components/codeplugs/programDialogs";
 import { AssignModal, type AssignItem } from "../components/codeplugs/AssignModal";
 import { ScanListAssignChannelsModal } from "../components/codeplugs/ScanListAssignChannelsModal";
 import { MemoryGroupModal } from "../components/codeplugs/MemoryGroupModal";
-import { memoryGroupFor } from "../lib/radioProgramming";
+import { MemoryOptionsModal } from "../components/codeplugs/MemoryOptionsModal";
+import { memoryGroupFor, useDriverCapabilities } from "../lib/radioProgramming";
 
 // ============================================================
 // Codeplug grid
@@ -213,6 +215,8 @@ export function CodeplugDetail() {
   const [addScanOpen, setAddScanOpen] = useState(false);
   const [memoryGroupCount, setMemoryGroupCount] = useState(0);
   const [memoryGroupOpen, setMemoryGroupOpen] = useState(false);
+  const [memoryOptionCount, setMemoryOptionCount] = useState(0);
+  const [memoryOptionsOpen, setMemoryOptionsOpen] = useState(false);
   const [assignScanList, setAssignScanList] = useState<ScanListSummary | null>(
     null,
   );
@@ -257,6 +261,9 @@ export function CodeplugDetail() {
   const ProgramDialog = programDialogFor(model?.programming_ui ?? null);
   // The radio's one user memory group (the FTM-300's M-GRP), if it has one.
   const memoryGroup = memoryGroupFor(model ?? null);
+  // Settings the radio keeps in each memory (the FT-891), if it has any.
+  const memoryOptions = useDriverCapabilities(model?.driver_key ?? null)?.memory_options ?? [];
+  const hasMemoryOptions = memoryOptions.length > 0;
   // An Experimental radio gets the approved warning popup once per model
   // before the first Program or Export (both end up on the radio).
   const programAck = useExperimentalAck(model, "program");
@@ -276,6 +283,14 @@ export function CodeplugDetail() {
     if (!memoryGroup) return;
     api.getCodeplugMemoryGroup(codeplugId).then((ids) => setMemoryGroupCount(ids.length));
   }, [memoryGroup, codeplugId, listIdsKey]);
+
+  const loadMemoryOptionCount = useCallback(async () => {
+    const rows = await api.getCodeplugChannelOptions(codeplugId);
+    setMemoryOptionCount(new Set(rows.map((r) => r.channel_id)).size);
+  }, [codeplugId]);
+  useEffect(() => {
+    if (hasMemoryOptions) loadMemoryOptionCount();
+  }, [hasMemoryOptions, loadMemoryOptionCount, listIdsKey]);
 
   const totalChannels = useMemo(
     () => channelLists.reduce((sum, l) => sum + l.channel_count, 0),
@@ -572,6 +587,30 @@ export function CodeplugDetail() {
             </SectionCard>
           )}
 
+          {hasMemoryOptions && (
+            <SectionCard
+              title="Memory Options"
+              icon={<SlidersHorizontal size={13} />}
+              action={
+                <Button onClick={() => setMemoryOptionsOpen(true)}>
+                  <SlidersHorizontal size={13} /> Set options
+                </Button>
+              }
+            >
+              <div className="px-4 py-3 text-xs">
+                <div className="font-medium text-slate-700 dark:text-slate-200">
+                  {memoryOptionCount === 0
+                    ? "No options set."
+                    : `Options set on ${memoryOptionCount} channel${memoryOptionCount === 1 ? "" : "s"}`}
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  {memoryOptions.map((o) => o.label).join(", ")} — kept by the radio in each
+                  memory, and written when you program this codeplug.
+                </p>
+              </div>
+            </SectionCard>
+          )}
+
           {/* Channel lists — full width */}
           <div className="lg:col-span-2">
             <SectionCard
@@ -735,6 +774,16 @@ export function CodeplugDetail() {
         scanLists={scanLists}
         onChanged={() => {}}
       />
+      {hasMemoryOptions && (
+        <MemoryOptionsModal
+          open={memoryOptionsOpen}
+          onClose={() => setMemoryOptionsOpen(false)}
+          options={memoryOptions}
+          codeplugId={codeplugId}
+          channelListIds={channelLists.map((l) => l.id)}
+          onChanged={loadMemoryOptionCount}
+        />
+      )}
       {memoryGroup && (
         <MemoryGroupModal
           open={memoryGroupOpen}
