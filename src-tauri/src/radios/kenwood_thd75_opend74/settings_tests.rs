@@ -82,6 +82,7 @@ fn a_refused_block_names_the_backup() {
     p.radio.refuse = Some(0x10);
     let e = write_on(&mut p, &json!({"tx-inhibit": true}), &b.0).expect_err("must fail");
     assert!(e.contains("opend74-settings-refused"), "{e}");
+    assert!(e.contains("Program Radio dialog") && !e.contains("this dialog"), "{e}");
     assert!(p.radio.ended);
 }
 

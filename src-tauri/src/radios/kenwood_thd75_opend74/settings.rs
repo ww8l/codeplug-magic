@@ -14,13 +14,16 @@ use crate::radios::driver::{
 };
 use crate::radios::kenwood_thd75::{d75::RADIO_BODY_LEN, settings as stock};
 
-use super::usb::{
-    connect, read_image, session, write_changes, BLOCK_LEN, MEMORY_BLOCKS, RESTORE_HOW,
-};
+use super::usb::{connect, read_image, session, write_changes, BLOCK_LEN, MEMORY_BLOCKS};
 use super::KenwoodThd75OpenD74;
 
 /// Every setting is in front of the memories.
 const SETTINGS_BLOCKS: std::ops::Range<usize> = 0..MEMORY_BLOCKS.start;
+
+/// A settings write also starts from the profile page, which has no restore of
+/// its own, so this names the dialog that does.
+const RESTORE_HOW: &str = "Put it back with \"Restore backup…\" in the Program Radio dialog: open a \
+                           codeplug for this radio under Codeplugs and pick that file.";
 
 fn read_on(p: &mut dyn SerialPort) -> Result<SettingsCapture, String> {
     session(p, |p, _| {

@@ -51,7 +51,7 @@ const ACK: u8 = 0x06;
 /// OpenD74's DMR ID, `{id, !id}` little-endian, in a gap of the settings page.
 const DMR_ID_AT: usize = 0x10F0;
 
-pub(super) const RESTORE_HOW: &str = "Put it back with \"Restore backup…\" in this dialog.";
+const RESTORE_HOW: &str = "Put it back with \"Restore backup…\" in this dialog.";
 
 // ============================================================
 // Protocol
