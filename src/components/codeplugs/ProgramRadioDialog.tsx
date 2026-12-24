@@ -411,14 +411,20 @@ export function ProgramRadioDialog({
       ? "This codeplug has no channels to program"
       : null;
 
-  const withSettings = caps?.programs_settings === true || media != null;
+  // Which writes take the settings along. A card file always does; the cable only
+  // when the driver says so, and a radio with both has to say which is which.
+  const cableWithSettings = caps?.programs_settings === true;
+  const channelsDetail =
+    media != null && canWriteOverCable && !cableWithSettings
+      ? "This codeplug's channels — full replace. The card write includes the profile's settings; the cable write leaves the radio's settings alone."
+      : cableWithSettings || media != null
+        ? "This codeplug's channels, with the profile's settings — full replace."
+        : "This codeplug's channels — full replace; the radio's settings are left alone.";
   const payloads: PayloadOption[] = [
     {
       id: "channels",
       label: "Channel set",
-      detail: withSettings
-        ? "This codeplug's channels, with the profile's settings — full replace."
-        : "This codeplug's channels — full replace; the radio's settings are left alone.",
+      detail: channelsDetail,
     },
   ];
   if (canWriteUserDb) {
