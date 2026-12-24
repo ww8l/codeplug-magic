@@ -8,6 +8,7 @@
 //! ID → ID0650;
 //! MT001 → MT016050000000+00000032000006CW 50.0    ;
 //! TN001 → CT02;CN00023;CN01000;
+//! MO001 → NA00;NB00;PA01;RA00;GT04;
 //! MT026 → ?;
 //! EX0101 → EX01010300;
 //! ```
@@ -15,13 +16,16 @@
 //! (`→` is a tab.) `MT` lines carry the answer exactly as the radio sent it (including its
 //! echo of the SELECTED channel, not the asked-for one), `?;` for an empty slot.
 //! `TN` lines exist only for programmed slots and carry what `CT0;`, `CN00;`
-//! and `CN01;` answered with that memory selected. `EX` lines are every menu.
+//! and `CN01;` answered with that memory selected. `MO` lines are the same for
+//! the memory's options (`options.rs`); a backup from before 2026-12-24 has none,
+//! and its options read as not known. `EX` lines are every menu.
 //! Text rather than bytes because it is the radio's own words — a backup is
 //! readable, and two of them `diff` meaningfully.
 
 use std::collections::BTreeMap;
 
 use super::memory::{parse_mt, Ft891Memory, ToneValue, CHANNEL_COUNT};
+use super::options::MemOptions;
 
 pub(crate) const HEADER: &str = "FT891-CAT 1";
 pub(crate) const ID_ANSWER: &str = "ID0650;";
@@ -32,6 +36,8 @@ pub(crate) struct Ft891Image {
     pub memories: BTreeMap<usize, Option<String>>,
     /// `TN<nnn>` — the raw `CT`/`CN00`/`CN01` answers for a programmed slot.
     pub tones: BTreeMap<usize, [String; 3]>,
+    /// `MO<nnn>` — the raw answers to `options::READS` for a programmed slot.
+    pub options: BTreeMap<usize, [String; 5]>,
     /// `EX<nnnn>` answers keyed by the 4-digit menu number.
     pub menus: BTreeMap<String, String>,
     /// `KM<n>` answers, the five CW keyer memory texts, keyed 1-5.
@@ -50,6 +56,10 @@ impl Ft891Image {
             if m.tone.ct == '3' {
                 m.tone_mode = '3';
             }
+        }
+        if let Some(o) = self.options.get(&slot) {
+            let o = MemOptions::parse(o).map_err(|e| format!("memory {:03} options: {e}", slot + 1))?;
+            m.opts = o.for_mode(m.mode);
         }
         Ok(Some(m))
     }
@@ -84,6 +94,9 @@ impl Ft891Image {
             s.push_str(&format!("MT{:03}\t{}\n", slot + 1, a.as_deref().unwrap_or("?;")));
             if let Some(t) = self.tones.get(slot) {
                 s.push_str(&format!("TN{:03}\t{}{}{}\n", slot + 1, t[0], t[1], t[2]));
+            }
+            if let Some(o) = self.options.get(slot) {
+                s.push_str(&format!("MO{:03}\t{}\n", slot + 1, o.concat()));
             }
         }
         for (n, a) in &self.menus {
@@ -140,6 +153,11 @@ impl Ft891Image {
                 let t: [String; 3] = parts.try_into().map_err(|_| bad())?;
                 parse_tone(&t).map_err(|e| format!("{}: {e}", bad()))?;
                 img.tones.insert(slot, t);
+            } else if let Some(n) = key.strip_prefix("MO") {
+                let slot = slot_of(n).ok_or_else(bad)?;
+                let o: [String; 5] = split_answers(val).try_into().map_err(|_| bad())?;
+                MemOptions::parse(&o).map_err(|e| format!("{}: {e}", bad()))?;
+                img.options.insert(slot, o);
             } else if let Some(n) = key.strip_prefix("KM") {
                 let n: u8 = n.parse().ok().filter(|n| (1..=5).contains(n)).ok_or_else(bad)?;
                 if !val.starts_with(&format!("KM{n}")) || !val.ends_with(';') {

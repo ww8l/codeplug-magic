@@ -14,17 +14,21 @@
 //!   its tone, DCS, and the band edges 0.030-56.000 MHz (outside them the radio
 //!   refuses the write; it never stores one silently). Tim's 68 memories and
 //!   every menu read back untouched afterwards;
+//! - a memory's own narrow, noise blanker, IPO, attenuator and AGC, and that
+//!   an `MT` write resets them (2026-12-24, [`options`]);
 //! - the tone protocol is NOT the book's — see [`memory::mt_set`] and
 //!   [`session::write_memories`];
 //! - CAT has **no command that erases a memory** (zero-frequency MW and MT are
 //!   both refused), so a program reports the slots it could not clear instead
 //!   of claiming it did;
-//! - a full codeplug program through the app itself has not run yet.
+//! - a codeplug programmed through the app itself, memory options included:
+//!   Tim, 2026-12-24, from a Mac.
 
 pub(crate) mod cat;
 mod ft891_settings_table;
 pub(crate) mod image;
 pub(crate) mod memory;
+pub(crate) mod options;
 #[cfg(test)]
 mod pc_db;
 pub(crate) mod program;
@@ -77,6 +81,10 @@ impl RadioDriver for YaesuFt891 {
     /// `memory.rs` writes each of these as itself (NFM = the radio's FM-N).
     fn analog_modes(&self) -> &'static [&'static str] {
         &["FM", "NFM", "AM", "USB", "LSB", "CW"]
+    }
+
+    fn memory_options(&self) -> &'static [crate::radios::driver::MemoryOption] {
+        options::OPTIONS
     }
 
     fn as_image_programmer(&self) -> Option<&dyn ImageProgrammer> {
@@ -166,13 +174,11 @@ impl ImageProgrammer for YaesuFt891 {
         // The skipped list only reaches the operator through program_codeplug's
         // report; this primitive returns the image alone, as the trait says.
         let base = Ft891Image::parse(base)?;
-        Ok(program::build_image(model, channels, &base)?.0.to_bytes())
+        Ok(program::build_image(model, channels, &base, &Default::default())?.0.to_bytes())
     }
 
     /// Read (the backup), patch, write the differences, read each one back —
     /// one CAT session.
-    ///
-    /// ⚠ The write half has never run against a radio. Ladder steps 1-3.
     fn program_codeplug(
         &self,
         port: &str,
@@ -196,7 +202,7 @@ impl ImageProgrammer for YaesuFt891 {
         std::fs::write(&backup_path, base.to_bytes())
             .map_err(|e| format!("could not write backup {}: {e}", backup_path.display()))?;
 
-        let (built, skipped) = program::build_image(req.model, req.channels, &base)?;
+        let (built, skipped) = program::build_image(req.model, req.channels, &base, req.memory_options)?;
 
         let out = session::write_memories(&mut *p, &base, &built, &mut |_, _| {}).map_err(|e| {
             with_restore_hint(

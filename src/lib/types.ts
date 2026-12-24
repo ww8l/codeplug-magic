@@ -223,6 +223,17 @@ export interface DriverCapabilities {
   /// read-back). False = built from research alone, e.g. a CHIRP port: the UI
   /// labels it "Experimental" and warns above every write button.
   hardware_verified: boolean;
+  /// Settings each memory holds beyond the channel's own fields, offered per
+  /// channel on the codeplug page (the FT-891). Empty for a radio with none.
+  memory_options: MemoryOption[];
+}
+
+export interface MemoryOption {
+  key: string;
+  label: string;
+  /// Channel modes it applies to; empty = all.
+  modes: string[];
+  choices: { value: string; label: string; modes: string[] }[];
 }
 
 // One field definition inside non_channel_settings_schema (JSON).
@@ -348,6 +359,13 @@ export interface ScanListSettings {
 
 /** A channel's explicit scan-list assignment within one codeplug (radio byte
  *  0x1B). Channels with no assignment program with no scan list. */
+/// One per-memory option chosen for a channel in a codeplug.
+export interface ChannelOptionChoice {
+  channel_id: number;
+  option_key: string;
+  value: string;
+}
+
 export interface ChannelScanListAssignment {
   channel_id: number;
   scan_list_id: number;

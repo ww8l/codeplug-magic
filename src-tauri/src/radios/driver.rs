@@ -163,6 +163,15 @@ pub(crate) trait RadioDriver: Send + Sync {
         &["FM", "NFM"]
     }
 
+    /// Settings each memory holds of its own that the channel library has no
+    /// field for (the FT-891's noise blanker, attenuator, name-or-frequency
+    /// display…). The codeplug page offers them per channel, and
+    /// [`ImageProgramRequest::memory_options`] carries the choices. List one only
+    /// once it is measured to stay with the memory.
+    fn memory_options(&self) -> &'static [MemoryOption] {
+        &[]
+    }
+
     /// Why this radio cannot store a memory at `rx_mhz`, or `None` when it can.
     ///
     /// For a frequency that is inside the receiver's coverage but on none of the
@@ -382,6 +391,10 @@ pub(crate) struct ImageProgramRequest<'a> {
     /// by one that can also store the zone's NAME (the Radtel RT-910 and
     /// RT-920, the Bajeton BJ7800); empty everywhere else.
     pub zones: &'a [crate::commands::export::ProgrammedZone],
+    /// The codeplug's choices for [`RadioDriver::memory_options`]: channel id →
+    /// option key → value. An option not chosen has no entry and keeps what the
+    /// radio holds.
+    pub memory_options: &'a std::collections::HashMap<i64, std::collections::BTreeMap<String, String>>,
     /// Where the mandatory pre-write backup goes; the driver names the file.
     pub backup_dir: &'a Path,
     /// Codeplug name, slugged into that filename so several codeplugs for one
@@ -848,6 +861,35 @@ pub(crate) trait DriverDiagnostics {
     fn dump_raw(&self, port: &str, start: u32, len: u32) -> Result<Vec<u8>, String>;
 }
 
+/// One per-memory setting a radio has beyond the channel library's fields; see
+/// [`RadioDriver::memory_options`]. `modes` are the library's mode names it
+/// applies to, empty for all of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct MemoryOption {
+    pub key: &'static str,
+    pub label: &'static str,
+    pub modes: &'static [&'static str],
+    pub choices: &'static [MemoryOptionChoice],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct MemoryOptionChoice {
+    pub value: &'static str,
+    pub label: &'static str,
+    /// Modes this one choice applies to, empty for all the option has.
+    pub modes: &'static [&'static str],
+}
+
+/// For tests that build an [`ImageProgramRequest`] without any options.
+#[cfg(test)]
+pub(crate) fn no_memory_options(
+) -> &'static std::collections::HashMap<i64, std::collections::BTreeMap<String, String>> {
+    static NONE: std::sync::LazyLock<
+        std::collections::HashMap<i64, std::collections::BTreeMap<String, String>>,
+    > = std::sync::LazyLock::new(Default::default);
+    &NONE
+}
+
 /// Frontend-facing capability flags, derived from a driver's `as_*` accessors.
 /// Serialized to the UI so dialogs enable actions from ground truth (the trait
 /// impls) rather than a hand-maintained list.
@@ -894,6 +936,8 @@ pub struct DriverCapabilities {
     /// [`RadioDriver::hardware_verified`]: `false` puts an "Experimental" notice
     /// above every write button for this radio.
     pub hardware_verified: bool,
+    /// [`RadioDriver::memory_options`]; empty for a radio that has none.
+    pub memory_options: &'static [MemoryOption],
 }
 
 impl DriverCapabilities {
@@ -934,6 +978,7 @@ impl DriverCapabilities {
                 .as_codeplug_exporter()
                 .is_some_and(|e| e.as_card_settings_writer().is_some()),
             hardware_verified: driver.hardware_verified(),
+            memory_options: driver.memory_options(),
         }
     }
 }

@@ -111,6 +111,7 @@ pub(crate) mod fake {
     //! committed when the radio leaves the channel; `MT` reads echo the selected
     //! channel and report P8 from the COMMITTED tone; an `MT` with P8 = 3 is
     //! refused. It still replays this module's belief about the wire format, so
+    //! (2026-12-24: the five memory options behave as the tone does.) So
     //! it proves the sequencing of a session, never the format (see `fake_port.rs`).
 
     use std::collections::BTreeMap;
@@ -118,6 +119,26 @@ pub(crate) mod fake {
     use crate::radios::fake_port::FakeRadio;
 
     pub(crate) type Tone = [String; 3];
+    pub(crate) type Opts = [String; 5];
+
+    /// What an MT write leaves (USB shown; AM's AGC resets to SLOW).
+    fn reset(mode: &str) -> Opts {
+        let fm = matches!(mode, "4" | "B");
+        let agc = match mode {
+            "4" | "B" => "1",
+            "5" | "D" => "3",
+            "3" | "7" => "4",
+            _ => "6",
+        };
+        let narrow = if matches!(mode, "B" | "D") { "1" } else { "0" };
+        [
+            format!("NA0{narrow};"),
+            if fm { "?;".into() } else { "NB00;".into() },
+            "PA01;".into(),
+            "RA00;".into(),
+            format!("GT0{agc};"),
+        ]
+    }
 
     fn no_tone() -> Tone {
         ["CT00;".into(), "CN00000;".into(), "CN01000;".into()]
@@ -129,6 +150,9 @@ pub(crate) mod fake {
         /// Committed tone per programmed channel ("029" → CT/CN00/CN01 answers).
         pub tones: BTreeMap<String, Tone>,
         pub live: Tone,
+        /// Committed / live options (`options::READS` answers), as the tone.
+        pub options: BTreeMap<String, Opts>,
+        pub live_options: Opts,
         pub selected: String,
         /// Every command received, in order.
         pub log: Vec<String>,
@@ -142,6 +166,8 @@ pub(crate) mod fake {
                 answers,
                 tones: BTreeMap::new(),
                 live: no_tone(),
+                options: BTreeMap::new(),
+                live_options: reset("2"),
                 selected: "016".into(),
                 log: Vec::new(),
                 refuse: Vec::new(),
@@ -150,6 +176,14 @@ pub(crate) mod fake {
 
         pub(crate) fn tone(&self, ch: &str) -> Tone {
             self.tones.get(ch).cloned().unwrap_or_else(no_tone)
+        }
+
+        fn mode(&self, ch: &str) -> String {
+            self.answers.get(&format!("MT{ch};")).filter(|a| a.len() == 41).map_or("2".into(), |a| a[21..22].into())
+        }
+
+        pub(crate) fn option(&self, ch: &str) -> Opts {
+            self.options.get(ch).cloned().unwrap_or_else(|| reset(&self.mode(ch)))
         }
 
         fn programmed(&self, ch: &str) -> bool {
@@ -161,10 +195,12 @@ pub(crate) mod fake {
             if ch != self.selected {
                 let left = self.selected.clone();
                 if self.programmed(&left) {
-                    self.tones.insert(left, self.live.clone());
+                    self.tones.insert(left.clone(), self.live.clone());
+                    self.options.insert(left, self.live_options.clone());
                 }
                 self.selected = ch.to_string();
                 self.live = self.tone(ch);
+                self.live_options = self.option(ch);
             }
         }
     }
@@ -205,8 +241,10 @@ pub(crate) mod fake {
                     self.answers.insert(format!("MT{ch};"), cmd.clone());
                     // The write selects the slot and wipes its tone.
                     self.select(&ch);
-                    self.tones.insert(ch, no_tone());
+                    self.tones.insert(ch.clone(), no_tone());
                     self.live = no_tone();
+                    self.live_options = reset(&self.mode(&ch));
+                    self.options.insert(ch, self.live_options.clone());
                 }
                 "CT" if body.len() == 1 => out.extend_from_slice(self.live[0].as_bytes()),
                 "CN" if body == "00" => out.extend_from_slice(self.live[1].as_bytes()),
@@ -214,6 +252,17 @@ pub(crate) mod fake {
                 "CT" => self.live[0] = cmd.clone(),
                 "CN" if body.starts_with("00") => self.live[1] = cmd.clone(),
                 "CN" => self.live[2] = cmd.clone(),
+                "NA" | "NB" | "PA" | "RA" | "GT" => {
+                    let i = ["NA", "NB", "PA", "RA", "GT"].iter().position(|c| *c == &cmd[..2]).unwrap();
+                    let fm = matches!(self.mode(&self.selected).as_str(), "4" | "B");
+                    if body.len() == 1 {
+                        out.extend_from_slice(self.live_options[i].as_bytes());
+                    } else if fm && i == 1 {
+                        out.extend_from_slice(b"?;");
+                    } else if !(fm && i == 4) {
+                        self.live_options[i] = cmd.replace("GT04", "GT06");
+                    }
+                }
                 _ => {
                     let a = self.answers.get(&cmd).cloned().unwrap_or_else(|| "?;".into());
                     out.extend_from_slice(a.as_bytes());

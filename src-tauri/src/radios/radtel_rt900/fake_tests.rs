@@ -181,6 +181,7 @@ fn program(
         settings: settings.as_ref().map(|s| (s, crate::seed::rt900_family_schema(v.key))),
         banks: &[],
         zones,
+        memory_options: &Default::default(),
         backup_dir: &dir,
         label: "Test",
     };

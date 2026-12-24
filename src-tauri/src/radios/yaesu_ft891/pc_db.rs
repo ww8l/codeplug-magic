@@ -110,7 +110,7 @@ async fn build_the_windows_test_database() {
     // against the radio's own read. Only 026 may differ.
     let (model, slots) = crate::commands::export::resolve_codeplug_slots(&pool, codeplug).await.unwrap();
     assert_eq!(slots.len(), 69);
-    let (built, skipped) = build_image(&model, &slots, &img).unwrap();
+    let (built, skipped) = build_image(&model, &slots, &img, &Default::default()).unwrap();
     assert!(skipped.is_empty(), "{skipped:?}");
     for slot in 0..CHANNEL_COUNT {
         let (a, b) = (img.memory(slot).unwrap(), built.memory(slot).unwrap());

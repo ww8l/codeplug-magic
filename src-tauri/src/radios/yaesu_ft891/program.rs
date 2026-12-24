@@ -1,7 +1,10 @@
 //! Codeplug → target image, and image → the download sanity sample.
 
+use std::collections::HashMap;
+
 use super::image::Ft891Image;
-use super::memory::{decode_channel, encode_channel, mode_text, mt_set, CHANNEL_COUNT};
+use super::memory::{decode_channel, encode_channel, mode_text, mt_set, pad_tag, Ft891Memory, CHANNEL_COUNT};
+use super::options::{self, Choices};
 use super::session::tone_answers;
 use crate::commands::export::SlotChannel;
 use crate::models::RadioModel;
@@ -14,6 +17,8 @@ use crate::radios::driver::{DecodedChannelSample, SkippedChannel};
 /// empty in the target. ⚠ CAT cannot erase a memory, so the write reports such
 /// slots instead of clearing them. Menus are carried through untouched.
 ///
+/// `choices` are the codeplug's per-channel memory options, by channel id.
+///
 /// A channel the radio cannot hold — an offset or DCS polarity other than the
 /// radio's single setting for it, a split, a shift off 10 m / 6 m — is SKIPPED
 /// with its reason and its slot left empty in the target, rather than refusing
@@ -23,6 +28,7 @@ pub(crate) fn build_image(
     model: &RadioModel,
     channels: &[SlotChannel],
     base: &Ft891Image,
+    choices: &HashMap<i64, Choices>,
 ) -> Result<(Ft891Image, Vec<SkippedChannel>), String> {
     let capacity = model
         .memory_channels
@@ -40,7 +46,9 @@ pub(crate) fn build_image(
     for slot in 0..CHANNEL_COUNT {
         out.memories.insert(slot, None);
         out.tones.remove(&slot);
+        out.options.remove(&slot);
     }
+    let held = (0..CHANNEL_COUNT).map(|s| base.memory(s)).collect::<Result<Vec<_>, _>>()?;
     for sc in channels {
         if sc.slot >= capacity {
             return Err(format!(
@@ -49,8 +57,13 @@ pub(crate) fn build_image(
                 sc.slot + 1
             ));
         }
-        let was = base.memory(sc.slot)?;
-        let m = match encode_channel(&sc.channel, &sc.name, was.as_ref(), &menus) {
+        let m = encode_channel(&sc.channel, &sc.name, memory_before(&held, sc, channels), &menus).and_then(|mut m| {
+            if let Some(c) = choices.get(&sc.channel.id) {
+                options::apply(&mut m, c)?;
+            }
+            Ok(m)
+        });
+        let m = match m {
             Ok(m) => m,
             Err(e) => {
                 skipped.push(SkippedChannel {
@@ -62,8 +75,39 @@ pub(crate) fn build_image(
         };
         out.memories.insert(sc.slot, Some(mt_set(sc.slot, &m)));
         out.tones.insert(sc.slot, tone_answers(&m.tone));
+        out.options.insert(sc.slot, m.opts.answers());
     }
     Ok((out, skipped))
+}
+
+/// The memory `sc` was in before this write, whose radio-side state it keeps. It
+/// may have moved: one channel added at the top shifts every other down a slot.
+///
+/// Frequency and mode alone do not name a channel (two repeaters share 29.68 FM),
+/// so a memory with its tag wins; its own slot under another tag is a rename,
+/// unless that tag is another channel's in this codeplug.
+fn memory_before<'a>(
+    held: &'a [Option<Ft891Memory>],
+    sc: &SlotChannel,
+    channels: &[SlotChannel],
+) -> Option<&'a Ft891Memory> {
+    let key = |c: &SlotChannel| {
+        let mode = c.channel.mode.as_deref().unwrap_or("FM").to_ascii_uppercase();
+        ((c.channel.rx_freq * 1e6).round() as u32, mode, pad_tag(&c.name))
+    };
+    let (hz, mode, tag) = key(sc);
+    let here = held.get(sc.slot).and_then(|m| m.as_ref());
+    let tagged = |m: &&Ft891Memory| m.holds(hz, &mode) && m.tag == tag;
+    if let Some(m) = here.filter(tagged).or_else(|| held.iter().flatten().find(tagged)) {
+        return Some(m);
+    }
+    here.filter(|m| {
+        !m.holds(hz, &mode)
+            || !channels.iter().any(|o| {
+                let (ohz, omode, otag) = key(o);
+                o.slot != sc.slot && m.holds(ohz, &omode) && m.tag == otag
+            })
+    })
 }
 
 /// The memories an image holds, for the "is this read real?" table.

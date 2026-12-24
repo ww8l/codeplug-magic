@@ -86,6 +86,7 @@ fn a_program_backs_up_then_writes_channels_banks_and_settings_and_verifies() {
             banks: &banks,
             zones: &[],
             label: "My Codeplug",
+            memory_options: &Default::default(),
             backup_dir: &dir,
         };
         let report = program(m, &mut link, &req, NO_WAIT).unwrap();
@@ -149,6 +150,7 @@ fn a_refused_clone_names_the_backup() {
         banks: &[],
         zones: &[],
         label: "",
+        memory_options: &Default::default(),
         backup_dir: &dir,
     };
     let e = program(&IC2730A, &mut link, &req, NO_WAIT).unwrap_err();
