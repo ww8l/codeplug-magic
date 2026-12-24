@@ -10,6 +10,7 @@ use crate::radios::kenwood_thd75_opend74::DRIVER;
 pub(in super::super) struct FakeD75 {
     pub image: Vec<u8>,
     id: &'static str,
+    pub fv: &'static str,
     /// Goes into program mode without saying so.
     mute_entry: bool,
     /// Answers the first `ID` with a late `?`.
@@ -29,6 +30,7 @@ impl FakeD75 {
         FakePort::new(Self {
             image,
             id: "ID TH-D75",
+            fv: "FV 1.03",
             mute_entry: false,
             late: false,
             program: false,
@@ -48,7 +50,7 @@ impl FakeRadio for FakeD75 {
             out.extend_from_slice(match &req[..end] {
                 b"ID" if std::mem::take(&mut self.late) => b"?",
                 b"ID" => self.id.as_bytes(),
-                b"FV" => b"FV 1.03",
+                b"FV" => self.fv.as_bytes(),
                 b"0M PROGRAM" => {
                     self.program = true;
                     if self.mute_entry {

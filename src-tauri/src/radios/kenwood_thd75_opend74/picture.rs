@@ -18,7 +18,7 @@ use std::path::Path;
 use serialport::SerialPort;
 
 use crate::error::MapErrString;
-use crate::radios::driver::StartupPictureWriter;
+use crate::radios::driver::{RadioIdentity, StartupPictureWriter};
 
 use super::usb::{connect, read_image, session, write_changes, BLOCK_LEN};
 use super::KenwoodThd75OpenD74;
@@ -72,22 +72,44 @@ fn encode(file: &[u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// The picture first, and the switch only once it has read back right: a write
-/// that fails half way must not turn on half a picture.
+/// The addresses come from V1.03 and nothing in the image says whether they hold on
+/// another version, so only that one is written.
+fn has_slot(ident: &RadioIdentity) -> bool {
+    ident
+        .ident_ascii
+        .as_deref()
+        .and_then(|id| id.strip_prefix("TH-D75 FV 1.03"))
+        .is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_digit()))
+}
+
+/// The picture with its switch off, and the switch on only once it has read back
+/// right: a write that fails half way must not show half a picture, and a radio that
+/// already has one of the owner's starts with the switch on.
 fn write_on(p: &mut dyn SerialPort, pixels: &[u8], backup: &Path) -> Result<(), String> {
-    session(p, |p, _| {
+    session(p, |p, ident| {
+        if !has_slot(&ident) {
+            return Err(format!(
+                "The startup picture can only be sent to firmware 1.03, and this radio answered \
+                 {:?}. Nothing was written.",
+                ident.ident_ascii.as_deref().unwrap_or_default()
+            ));
+        }
         let base = read_image(p)?;
         std::fs::write(backup, &base)
             .map_err(|e| format!("could not write {}: {e}", backup.display()))?;
 
-        let mut pictured = base.clone();
+        let mut off = base.clone();
+        off[SWITCH_AT] = 0;
+        let mut pictured = off.clone();
         pictured[PICTURE_AT..][..PICTURE_LEN].copy_from_slice(pixels);
         let mut switched = pictured.clone();
         switched[SWITCH_AT] = 1;
 
-        for (from, to, allowed) in
-            [(&base, &pictured, PICTURE_BLOCKS), (&pictured, &switched, 0..1)]
-        {
+        for (from, to, allowed) in [
+            (&base, &off, 0..1),
+            (&off, &pictured, PICTURE_BLOCKS),
+            (&pictured, &switched, 0..1),
+        ] {
             let (blocks, bad) = write_changes(p, from, to, allowed)
                 .map_err(|e| format!("{e}. Send the picture again; the channels were not touched"))?;
             if !bad.is_empty() {
@@ -101,6 +123,31 @@ fn write_on(p: &mut dyn SerialPort, pixels: &[u8], backup: &Path) -> Result<(), 
         }
         Ok(())
     })
+}
+
+/// Put a backup's picture back, for a restore: the body it writes holds the switch
+/// but not the pixels. `base` is the radio as it was read.
+pub(super) fn restore_slot(
+    p: &mut dyn SerialPort,
+    ident: &RadioIdentity,
+    base: &[u8],
+    image: &[u8],
+) -> Result<(), String> {
+    // Nothing here writes a picture to such a radio, so there is none to undo.
+    if !has_slot(ident) {
+        return Ok(());
+    }
+    let slot = PICTURE_AT..PICTURE_AT + PICTURE_LEN;
+    let mut target = base.to_vec();
+    target[slot.clone()].copy_from_slice(&image[slot]);
+    let failed = |e: String| {
+        format!("The channels and settings were restored, but the startup picture was not: {e}. Try the restore again.")
+    };
+    let (blocks, bad) = write_changes(p, base, &target, PICTURE_BLOCKS).map_err(failed)?;
+    if !bad.is_empty() {
+        return Err(failed(format!("{} of {} blocks read back differently", bad.len(), blocks.len())));
+    }
+    Ok(())
 }
 
 impl StartupPictureWriter for KenwoodThd75OpenD74 {

@@ -1,5 +1,5 @@
 use super::super::usb::tests::{image, FakeD75};
-use super::super::usb::IMAGE_LEN;
+use super::super::usb::{restore_on, IMAGE_LEN};
 use super::*;
 use crate::radios::driver::{ImageReader, RadioDriver};
 use crate::radios::kenwood_thd75_opend74::DRIVER;
@@ -93,8 +93,40 @@ fn a_picture_that_did_not_arrive_is_not_switched_on() {
         let file = backup(if refused { "refused" } else { "forgot" });
         let e = write_on(&mut p, &pixels, &file).expect_err("must fail");
         assert!(e.contains("Send"), "{e}");
-        assert!(!p.radio.writes.contains(&0) && p.radio.ended);
+        // `image()` starts switched on, as a radio with a picture already does.
+        assert!(image()[SWITCH_AT] != 0 && p.radio.image[SWITCH_AT] == 0);
+        assert!(p.radio.ended);
         let _ = std::fs::remove_file(file);
+    }
+}
+
+#[test]
+fn a_restore_brings_the_old_picture_back() {
+    let before = image();
+    let mut p = FakeD75::port(before.clone());
+    let file = backup("restore");
+    write_on(&mut p, &encode(&rgb()).unwrap(), &file).unwrap();
+    restore_on(&mut p, &std::fs::read(&file).unwrap()).unwrap();
+    assert!(p.radio.image == before);
+    let _ = std::fs::remove_file(file);
+}
+
+/// The addresses are only known for V1.03.
+#[test]
+fn another_firmware_version_is_not_written() {
+    for fv in ["FV 1.02", "FV 1.030", "FV 2.00"] {
+        let mut p = FakeD75::port(image());
+        p.radio.fv = fv;
+        let file = backup("version");
+        let e = write_on(&mut p, &encode(&rgb()).unwrap(), &file).expect_err(fv);
+        assert!(e.contains("1.03") && p.radio.writes.is_empty(), "{e}");
+
+        // Its channels still restore, and the slot is left alone.
+        let mut other = image();
+        other[PICTURE_AT] ^= 0xFF;
+        other[0x1001] ^= 0xFF;
+        restore_on(&mut p, &other).unwrap();
+        assert_eq!(p.radio.writes, [0x10], "{fv}");
     }
 }
 
