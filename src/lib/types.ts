@@ -185,6 +185,8 @@ export interface DriverCapabilities {
   /// Can put one of its own backups back on the radio. NOT implied by
   /// `program_image`, which only means a backup can be taken.
   restore_image: boolean;
+  /// Can take a picture to show while it starts (the TH-D75).
+  startup_picture: boolean;
   read_settings: boolean;
   write_settings: boolean;
   write_channels: boolean;

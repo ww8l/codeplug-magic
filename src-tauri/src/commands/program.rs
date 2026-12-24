@@ -1516,6 +1516,37 @@ pub struct RestoreResult {
     pub source: String,
 }
 
+/// Put a picture on the radio for it to show while it starts. Returns the path of
+/// the backup taken first. The file is checked before the port is opened.
+#[tauri::command]
+pub async fn write_startup_picture(
+    app: AppHandle,
+    driver_key: String,
+    port: String,
+    path: String,
+) -> Result<String, String> {
+    let driver = driver(&driver_key)?;
+    let writer = driver.as_startup_picture_writer().ok_or_else(|| {
+        format!("{} has no startup picture this app can write.", driver.display_name())
+    })?;
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+    let backup = app
+        .path()
+        .app_data_dir()
+        .estr()?
+        .join("radio-backups")
+        .join(format!("{driver_key}-{stamp}.img"));
+    tauri::async_runtime::spawn_blocking(move || {
+        let file = std::fs::read(&path).map_err(|e| format!("could not read {path}: {e}"))?;
+        writer.check_picture(&file)?;
+        let _port_guard = crate::radios::port_lock::claim(&port)?;
+        writer.write_picture(&port, &file, &backup)?;
+        Ok(backup.to_string_lossy().into_owned())
+    })
+    .await
+    .estr()?
+}
+
 /// Restore a previously-saved backup image to the radio — the recovery path
 /// after a bad write.
 ///

@@ -48,6 +48,9 @@ nusb = "0.2"
 # 0.13 moved `RequestBuilder::query` behind its own feature; it was implicit
 # before. Used by the Nominatim geocoder in commands/channels.rs.
 reqwest = { version = "0.13", features = ["json", "stream", "query"] }
+# The TH-D75's startup picture. Already in the tree as a dependency of Tauri's
+# icons, so naming it here adds no new code to the build.
+png = "0.18"
 # Icom `.icf` files carry an MD5 over their own contents (`#CD=`); the radio
 # rejects a file whose digest does not match. Already in the tree as a
 # transitive dependency, so naming it here adds no new code to the build.

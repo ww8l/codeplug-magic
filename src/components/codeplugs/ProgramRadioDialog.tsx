@@ -12,6 +12,7 @@ import {
   Undo2,
   MemoryStick,
   Ear,
+  Image as ImageIcon,
 } from "lucide-react";
 import { api } from "../../lib/api";
 import type {
@@ -120,7 +121,7 @@ export function ProgramRadioDialog({
   const canWriteAnything = canWriteOverCable || media != null;
   const [preview, setPreview] = useState<ExportPreview | null>(null);
   const [busy, setBusy] = useState<
-    null | "identify" | "download" | "program" | "restore" | "media" | "settings" | "userdb"
+    null | "identify" | "download" | "program" | "restore" | "picture" | "media" | "settings" | "userdb"
   >(null);
   // What the write sends: the codeplug's channels, or the profile's settings.
   // The same choice the AnyTone dialog offers, for every radio that takes its
@@ -233,7 +234,7 @@ export function ProgramRadioDialog({
   }, [open]);
 
   const run = async (
-    kind: "identify" | "download" | "program" | "restore" | "media" | "settings" | "userdb",
+    kind: "identify" | "download" | "program" | "restore" | "picture" | "media" | "settings" | "userdb",
     fn: () => Promise<void>,
   ) => {
     setError(null);
@@ -370,6 +371,28 @@ export function ProgramRadioDialog({
       const { toast } = await import("sonner");
       toast.success(
         `Restored ${res.bytes.toLocaleString()} bytes to the radio. Power-cycle it to check.`,
+      );
+    });
+  };
+
+  const doStartupPicture = async () => {
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const picked = await open({
+      title: "Choose a startup picture",
+      multiple: false,
+      filters: [{ name: "PNG picture", extensions: ["png"] }],
+    });
+    if (typeof picked !== "string") return;
+    await run("picture", async () => {
+      setConfirming(false);
+      setDownload(null);
+      setProgram(null);
+      setIdent(null);
+      const backup = await api.writeStartupPicture(driverKey, port, picked);
+      const { toast } = await import("sonner");
+      toast.success(
+        `Startup picture written and verified. Switch the radio off and on to see it. Backup: ${backup}`,
+        { duration: 12000 },
       );
     });
   };
@@ -619,6 +642,16 @@ export function ProgramRadioDialog({
                   >
                     {busy === "restore" ? <Spinner className="h-3.5 w-3.5" /> : <Undo2 size={14} />}
                     Restore backup…
+                  </Button>
+                )}
+                {showCable && caps?.startup_picture && (
+                  <Button
+                    onClick={doStartupPicture}
+                    disabled={!port || busy !== null}
+                    title="Show a 240 × 180 PNG of yours while the radio starts. A backup is saved first; channels are not touched."
+                  >
+                    {busy === "picture" ? <Spinner className="h-3.5 w-3.5" /> : <ImageIcon size={14} />}
+                    Startup picture…
                   </Button>
                 )}
                 <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -1052,6 +1085,15 @@ export function ProgramRadioDialog({
                   Writing the backup back to the radio… keep the radio on and the
                   cable connected.
                   {caps?.after_write && <strong> {caps.after_write}</strong>}
+                </span>
+              </div>
+            )}
+            {busy === "picture" && (
+              <div className="mx-5 mb-4 flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300">
+                <Spinner className="h-3.5 w-3.5" />
+                <span>
+                  Backing up → writing the picture → verifying… keep the radio on and the
+                  cable connected.
                 </span>
               </div>
             )}

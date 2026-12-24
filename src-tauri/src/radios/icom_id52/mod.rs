@@ -194,6 +194,7 @@ mod tests {
                 download_image: false,
                 program_image: false,
                 restore_image: false,
+                startup_picture: false,
                 read_settings: false,
                 write_settings: false,
                 write_channels: false,

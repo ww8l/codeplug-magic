@@ -37,7 +37,8 @@ pub(super) const IMAGE_LEN: usize = 0x7A300;
 /// Flags, records and names: all that programming a codeplug may change.
 pub(super) const MEMORY_BLOCKS: std::ops::Range<usize> = 0x20..0x150;
 /// What a restore puts back: what the radio's own Load Setting does. The rest
-/// (the repeater list, the startup picture) nothing here has ever written.
+/// is the startup pictures; the one `picture.rs` writes is put back by
+/// `picture::restore_slot`.
 const BODY_BLOCKS: std::ops::Range<usize> = 0..RADIO_BODY_LEN / BLOCK_LEN;
 
 const BAUD_CLONE: u32 = 57600;
@@ -370,8 +371,8 @@ fn program_on(
 }
 
 /// [`ImageRestorer::restore_image`] on an open port.
-fn restore_on(p: &mut dyn SerialPort, image: &[u8]) -> Result<(), String> {
-    session(p, |p, _| {
+pub(super) fn restore_on(p: &mut dyn SerialPort, image: &[u8]) -> Result<(), String> {
+    session(p, |p, ident| {
         let base = read_image(p)?;
         let mut target = base.clone();
         target[..RADIO_BODY_LEN].copy_from_slice(&image[..RADIO_BODY_LEN]);
@@ -384,7 +385,7 @@ fn restore_on(p: &mut dyn SerialPort, image: &[u8]) -> Result<(), String> {
                 blocks.len()
             ));
         }
-        Ok(())
+        super::picture::restore_slot(p, &ident, &base, image)
     })
 }
 

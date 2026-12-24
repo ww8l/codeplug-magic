@@ -214,6 +214,9 @@ pub(crate) trait RadioDriver: Send + Sync {
     fn as_image_restorer(&self) -> Option<&dyn ImageRestorer> {
         None
     }
+    fn as_startup_picture_writer(&self) -> Option<&dyn StartupPictureWriter> {
+        None
+    }
     fn as_settings_reader(&self) -> Option<&dyn SettingsReader> {
         None
     }
@@ -701,6 +704,23 @@ pub(crate) trait ImageRestorer: Send + Sync {
     }
 }
 
+/// Radios that can show a picture of the owner's while they start (TH-D75).
+/// `Send + Sync` for the same `spawn_blocking` reason as the others.
+pub(crate) trait StartupPictureWriter: Send + Sync {
+    /// Whether this picture file has the size and format the radio needs. Pure, and
+    /// run before the port is opened.
+    fn check_picture(&self, file: &[u8]) -> Result<(), String>;
+
+    /// Save the radio's image to `backup`, then write the picture, verify it and
+    /// switch it on.
+    fn write_picture(
+        &self,
+        port: &str,
+        file: &[u8],
+        backup: &std::path::Path,
+    ) -> Result<(), String>;
+}
+
 /// Radios with an on-board DMR contacts / call-sign database (AnyTone D890UV).
 /// `Send + Sync` for the same `spawn_blocking` reason as the other capabilities.
 pub(crate) trait CallsignDbWriter: Send + Sync {
@@ -839,6 +859,8 @@ pub struct DriverCapabilities {
     /// Can put one of its own backups back on the radio — NOT implied by
     /// `program_image`.
     pub restore_image: bool,
+    /// Can take a picture to show while it starts ([`StartupPictureWriter`]).
+    pub startup_picture: bool,
     pub read_settings: bool,
     pub write_settings: bool,
     pub write_channels: bool,
@@ -883,6 +905,7 @@ impl DriverCapabilities {
             download_image: driver.as_image_reader().is_some(),
             program_image: driver.as_image_programmer().is_some(),
             restore_image: driver.as_image_restorer().is_some(),
+            startup_picture: driver.as_startup_picture_writer().is_some(),
             read_settings: driver.as_settings_reader().is_some(),
             write_settings: driver.as_settings_writer().is_some(),
             write_channels: driver.as_channel_writer().is_some(),
