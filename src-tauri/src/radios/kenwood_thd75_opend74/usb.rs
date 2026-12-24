@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 
 use serialport::{ClearBuffer, SerialPort};
 
-use crate::commands::export::{channel_fit, expanded_name, ChannelFit, ExpandedChannel};
+use crate::commands::export::{expanded_name, memory_fit, ChannelFit, ExpandedChannel};
 use crate::error::MapErrString;
 use crate::radios::driver::{
     with_restore_hint, CodeplugPayload, CodeplugPreview, CodeplugProgrammer, DecodedChannelSample,
@@ -268,7 +268,7 @@ fn fitting<'a>(payload: &CodeplugPayload<'a>) -> (Vec<&'a ExpandedChannel>, Vec<
     let mut rows = Vec::new();
     let mut skipped = Vec::new();
     for ec in payload.channels {
-        match channel_fit(&ec.channel, payload.model) {
+        match memory_fit(ec, payload.model) {
             ChannelFit::Excluded(reason) => {
                 skipped.push(SkippedChannel { name: expanded_name(ec, payload.model), reason });
             }
@@ -313,6 +313,16 @@ fn program_on(
     }
     session(p, |p, _| {
         let base = read_image(p)?;
+        // Stock firmware answers `ID` and `FV` the same way. The DMR ID is the one
+        // thing in the image that only OpenD74 puts there, so without it these
+        // memories are not written: a stock radio would call `TG91` over D-STAR.
+        if rows.iter().any(|ec| super::needs_opend74(ec)) && !has_dmr_id(&base) {
+            return Err("This radio has no DMR ID in OpenD74's menu 993, and this codeplug has \
+                        channels that only work on OpenD74 (DMR, Fusion, NXDN or P25). Set the DMR \
+                        ID and program again. If the radio has no menu 993 it is running Kenwood's \
+                        own firmware: use the Kenwood TH-D75 model instead. Nothing was written."
+                .into());
+        }
         let mut image = base.clone();
         let (written, notes) = apply(&mut image, payload, &rows)?;
         for (path, bytes) in [(backup, &base), (expected, &image)] {
@@ -325,13 +335,6 @@ fn program_on(
         let mut warnings = Vec::new();
         if !notes.is_empty() {
             warnings.push(format!("Not written: {}.", notes.join("; ")));
-        }
-        if rows.iter().any(|e| e.tg_number.is_some()) && !has_dmr_id(&base) {
-            warnings.push(
-                "This radio has no DMR ID in OpenD74's menu 993. Set one before transmitting on \
-                 DMR; if there is no menu 993, it is not running OpenD74."
-                    .into(),
-            );
         }
         Ok(ProgramReport {
             channels_written: written,
@@ -418,7 +421,11 @@ impl ImageReader for KenwoodThd75OpenD74 {
 impl CodeplugProgrammer for KenwoodThd75OpenD74 {
     fn preview(&self, payload: &CodeplugPayload) -> Result<CodeplugPreview, String> {
         let (rows, skipped) = fitting(payload);
-        let (channels, warnings) = apply(&mut vec![0xFF; RADIO_BODY_LEN], payload, &rows)?;
+        let (channels, warnings) = if rows.is_empty() {
+            (0, Vec::new())
+        } else {
+            apply(&mut vec![0xFF; RADIO_BODY_LEN], payload, &rows)?
+        };
         Ok(CodeplugPreview {
             radio: payload.model.display_name.clone(),
             channels,

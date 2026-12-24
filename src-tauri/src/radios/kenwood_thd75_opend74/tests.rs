@@ -1,5 +1,5 @@
 use super::*;
-use crate::commands::export::{channel_fit, ChannelFit, CodeplugGroup};
+use crate::commands::export::{channel_fit, memory_fit, ChannelFit, CodeplugGroup};
 use crate::radios::kenwood_thd75::d75::{D75File, RADIO_BODY_LEN};
 
 fn model() -> RadioModel {
@@ -162,6 +162,65 @@ fn a_long_name_gives_way_to_its_color_code() {
     assert_ne!(names[0], names[1]);
     assert_eq!(names[2], "Hotspot World");
     assert_eq!((ur(&body, 0), ur(&body, 1)), ("TG3108".into(), "TG91/1".into()));
+}
+
+/// The stock writer marks equal names by cutting into their ends, which would take
+/// the color code with it and leave the radio transmitting on 1.
+#[test]
+fn a_name_that_is_already_taken_keeps_its_color_code() {
+    let analog = row("Longmont No CC12", "FM", 446.12);
+    let (body, _) = write_all(&[analog, dmr("Longmont", 91, "No", 2, Some(12))]);
+    assert_eq!(name(&body, 0), "Longmont No CC12");
+    let got = name(&body, 1);
+    assert_ne!(got, "Longmont No CC12");
+    assert_eq!(name_cc(&got), Some(12), "{got}");
+
+    // On the default code, with another code already in a full-length name.
+    let (body, _) = write_all(&[
+        row("CC1 CC5 Longmont", "FM", 446.12),
+        dmr("CC5 Longmont Rpt", 91, "", 2, Some(1)),
+    ]);
+    let got = name(&body, 1);
+    assert_ne!(got, name(&body, 0));
+    assert_eq!(name_cc(&got), Some(1), "{got}");
+}
+
+/// Writing nothing would empty all 1000 memories.
+#[test]
+fn a_codeplug_with_nothing_left_in_it_is_refused() {
+    let rows = [dmr("Too Long", 310_000, "X", 1, None), row("Bare DMR", "DMR", 438.8)];
+    let refs: Vec<&ExpandedChannel> = rows.iter().collect();
+    let m = model();
+    let mut f = file();
+    let before = f.body().to_vec();
+    for channels in [&refs[..], &[]] {
+        let req = ExportRequest {
+            channels,
+            groups: &[],
+            model: &m,
+            profile_settings: None,
+            memory_group: &[],
+        };
+        let e = write(f.body_mut(), &req).expect_err("must be refused");
+        assert!(e.contains("nothing was written"), "{e}");
+        assert!(f.body() == before);
+    }
+}
+
+/// The preview asks this, so a talkgroup that cannot be called is listed before the
+/// write and not after it.
+#[test]
+fn a_talkgroup_that_does_not_fit_is_excluded_before_the_write() {
+    let m = RadioModel { tx_bands: Some("[[430.0,450.0]]".into()), ..model() };
+    for (ec, want) in [
+        (dmr("a", 310_000, "X", 1, None), "TG310000"),
+        (row("b", "DMR", 438.8), "needs a talkgroup"),
+        (dmr("c", 91, "X", 2, Some(16)), "color code 16"),
+    ] {
+        let ChannelFit::Excluded(why) = memory_fit(&ec, &m) else { panic!("{want}") };
+        assert!(why.contains(want), "{why}");
+    }
+    assert_eq!(memory_fit(&dmr("d", 91, "X", 2, Some(3)), &m), ChannelFit::Included);
 }
 
 /// A repeater keeps its shift but is plain DV, and carries no analog tone.
