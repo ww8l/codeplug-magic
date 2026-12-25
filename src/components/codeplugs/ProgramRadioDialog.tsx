@@ -193,6 +193,8 @@ export function ProgramRadioDialog({
   const [mediaWritten, setMediaWritten] = useState<{
     count: number;
     path: string;
+    /// The file took the profile's settings along with the channels.
+    withSettings: boolean;
   } | null>(null);
   const [cardSettings, setCardSettings] = useState<CardSettingsWritten | null>(null);
   const [cards, setCards] = useState<MemoryCard[] | null>(null);
@@ -341,8 +343,16 @@ export function ProgramRadioDialog({
       // Report the path the exporter WROTE, not the one we asked it to write:
       // handed a card folder it creates the file and names it, and that name is
       // what the operator has to find on the radio's own Load screen.
+      const profile = profileId == null ? null : await api.getRadioProfile(profileId);
       const written = await api.generateCodeplug(codeplugId, to);
-      setMediaWritten({ count: written.channels, path: written.path });
+      setMediaWritten({
+        count: written.channels,
+        path: written.path,
+        // An empty profile writes none, and a memory CSV has nowhere to put them.
+        withSettings:
+          !savedSettingsEmpty(profile?.non_channel_settings) &&
+          !written.path.toLowerCase().endsWith(".csv"),
+      });
       // Settings left out of the file because they are outside the range the
       // schema declares — the card was still written (#87).
       if (written.note) {
@@ -443,10 +453,18 @@ export function ProgramRadioDialog({
       : cableWithSettings || media != null
         ? "This codeplug's channels, with the profile's settings — full replace."
         : "This codeplug's channels — full replace; the radio's settings are left alone.";
+  // On a card radio one file carries both, and "Channel set | Profile" read as
+  // either/or — as if the settings could not go along (ID-52, 2026-12-25). The
+  // combined name is used only when EVERY write this dialog offers takes them.
+  const channelsLabel =
+    media != null && (!canWriteOverCable || cableWithSettings)
+      ? "Channels + settings"
+      : "Channel set";
+  const profileLabel = media != null ? "Settings only" : "Profile";
   const payloads: PayloadOption[] = [
     {
       id: "channels",
-      label: "Channel set",
+      label: channelsLabel,
       detail: channelsDetail,
     },
   ];
@@ -460,7 +478,7 @@ export function ProgramRadioDialog({
   if (canWriteProfile) {
     payloads.push({
       id: "profile",
-      label: "Profile",
+      label: profileLabel,
       detail: "Radio menu settings from the profile — channels untouched.",
     });
   }
@@ -791,7 +809,7 @@ export function ProgramRadioDialog({
                     <>
                       {" "}
                       This radio’s settings are written separately — choose{" "}
-                      <strong>Profile</strong> below.
+                      <strong>{profileLabel}</strong> below.
                     </>
                   )}
                   {caps?.after_write && (
@@ -1113,12 +1131,14 @@ export function ProgramRadioDialog({
                     <CheckCircle2 size={14} className="shrink-0" />
                     <span>
                       Wrote {mediaWritten.count} channel
-                      {mediaWritten.count === 1 ? "" : "s"} and your profile’s
-                      settings into{" "}
+                      {mediaWritten.count === 1 ? "" : "s"}
+                      {mediaWritten.withSettings ? " and your profile’s settings" : ""} into{" "}
                       <span className="font-mono">
                         {mediaWritten.path.split("/").pop()}
                       </span>
                       .
+                      {!mediaWritten.withSettings &&
+                        " No profile settings were written."}
                     </span>
                   </div>
                   <div className="pl-6 text-emerald-800 dark:text-emerald-200">
