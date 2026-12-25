@@ -8,7 +8,7 @@
 //! CH CSV — the radio's own `Load Setting` menu says "ALL: Loads all Memory
 //! channels, settings on the MENU screen, and the Repeater List".
 //!
-//! ## Six structures, not one
+//! ## Seven structures, not one
 //!
 //! A memory record says nothing about which group it is in, whether it is
 //! skipped, or what channel number it wears. All of that lives in tables beside
@@ -24,6 +24,7 @@
 //! | `0x03CF58` | 100 x 19 | group table: `[ordinal][u16 BE head slot][16-char name]` |
 //! | `0x03D6C4` | 1000 x u16 BE | `next[slot]`, `FFFF` ends a chain |
 //! | `0x03DE94` | 100 x 13 | per-group channel-number map, LSB-first, `0` = occupied |
+//! | `0x03E3A9` | 2 x u16 BE | the free chain's head slot, then its tail slot |
 //!
 //! Every one of those addresses was measured, never inferred from CHIRP's
 //! `id31.py` — that driver describes 500 memories in 26 banks where this radio
@@ -50,12 +51,15 @@
 //! reproduces that canonical shape: memories take slots `0..n`, the free chain
 //! is `n..1000`, and channel numbers within a group run `0..count`.
 //!
-//! Where the free chain's *head* is stored is still unknown — searching for it
-//! near the group table found nothing, and the block at `0x03CF45` that looked
-//! like a candidate is a run of zeros. It does not block writing, because a full
-//! program leaves the free chain in the one shape the radio would itself
-//! produce, but it is why this module rewrites the chains wholesale rather than
-//! trying to splice a single memory into an existing file.
+//! The free chain's own head and tail sit just past the position maps
+//! ([`FREE_HEAD`], [`FREE_TAIL`]). They went unfound for four months and were
+//! left as the template had them, which worked only while the template's tail
+//! happened to be 999 — where this writer's chain also ends. The radio appends a
+//! freed slot to the TAIL, so a radio that has had memories deleted has a free
+//! chain like `53..999, 40..52`: on that template the stale tail pointed into
+//! the middle of the new chain, and the radio reported a data error on loading
+//! the file (2026-12-25). Ascending order is therefore this writer's choice, not
+//! something the radio guarantees.
 //!
 //! ## Patch, don't generate
 //!
@@ -74,7 +78,7 @@ use super::icf::IcfFile;
 use super::IcomId52;
 use super::memory_csv::{
     assign_groups, call_signs, dtcs_polarity, duplex_and_offset, mode_of, tone_columns, truncate,
-    tune_step, MAX_MEMORIES, MAX_NAME,
+    tune_step, MAX_NAME,
 };
 
 /// One memory record, and how many of them the pool holds for user memories.
@@ -110,6 +114,22 @@ const NEXT_TABLE: usize = 0x03D6C4;
 const POSMAP: usize = 0x03DE94;
 const POSMAP_LEN: usize = 13;
 const GROUPS: usize = 100;
+
+/// First and last slot of the free chain, u16 BE each. Located from the radio's
+/// own saves: head 4 / tail 999 with 80 memories, head 53 / tail 52 with 40, and
+/// in every radio-written capture walking `next[]` from one to the other visits
+/// exactly the unused slots.
+const FREE_HEAD: usize = 0x03E3A9;
+const FREE_TAIL: usize = 0x03E3AB;
+
+/// The most memories an `.icf` write accepts: one short of the radio's 1000.
+///
+/// With every slot used there is no free chain, and what the radio stores in
+/// [`FREE_HEAD`] and [`FREE_TAIL`] then has never been measured. A wrong pair
+/// makes the radio refuse the whole file, so the case is refused here instead.
+/// A save from a completely full radio would settle it and lift this to
+/// [`SLOTS`]. The Memory CH CSV carries no pointers and keeps the full 1000.
+const MAX_ICF_MEMORIES: usize = SLOTS - 1;
 
 /// End of a chain, and the value an empty group's head carries.
 const NO_SLOT: u16 = 0xFFFF;
@@ -203,12 +223,13 @@ pub(crate) fn write_memories(
             image.len()
         ));
     }
-    if channels.len() > MAX_MEMORIES {
+    if channels.len() > MAX_ICF_MEMORIES {
         return Err(format!(
-            "This codeplug has {} channels; the ID-52 holds {MAX_MEMORIES}. \
+            "This codeplug has {} channels; this app writes at most {MAX_ICF_MEMORIES} \
+             to an ID-52 settings file, because a completely full radio is untested. \
              Remove {} before programming.",
             channels.len(),
-            channels.len() - MAX_MEMORIES
+            channels.len() - MAX_ICF_MEMORIES
         ));
     }
 
@@ -274,12 +295,14 @@ pub(crate) fn write_memories(
         );
     }
 
-    // The free chain: every unused slot, ascending, which is how the radio's own
-    // file had it. Its head is not stored anywhere we have found, so a full
-    // rewrite is the only shape we can be confident in.
-    for slot in used..SLOTS.saturating_sub(1) {
+    // The free chain: every unused slot, ascending, with its head and tail
+    // pointers to match. Those two must never be left as the template had them —
+    // see the module docs. [`MAX_ICF_MEMORIES`] guarantees at least one free slot.
+    for slot in used..SLOTS - 1 {
         link(image, slot, slot as u16 + 1);
     }
+    image[FREE_HEAD..FREE_HEAD + 2].copy_from_slice(&(used as u16).to_be_bytes());
+    image[FREE_TAIL..FREE_TAIL + 2].copy_from_slice(&(SLOTS as u16 - 1).to_be_bytes());
 
     Ok(used)
 }
@@ -924,6 +947,7 @@ mod tests {
             (POOL..POOL + SLOTS * REC_LEN).contains(&i)
                 || (SKIP_BITMAP..UNKNOWN_BITMAP + BITMAP_LEN).contains(&i)
                 || (GROUP_TABLE..POSMAP + GROUPS * POSMAP_LEN).contains(&i)
+                || (FREE_HEAD..FREE_TAIL + 2).contains(&i)
         };
         let moved: Vec<usize> = (0..before.len())
             .filter(|&i| before[i] != after[i] && !owned(i))
@@ -969,6 +993,21 @@ mod tests {
         out
     }
 
+    fn pointer(img: &[u8], at: usize) -> u16 {
+        u16::from_be_bytes([img[at], img[at + 1]])
+    }
+
+    /// Walk the free chain from its stored head.
+    fn free_chain(img: &[u8]) -> Vec<u16> {
+        let mut out = Vec::new();
+        let mut slot = pointer(img, FREE_HEAD);
+        while (slot as usize) < SLOTS && out.len() <= SLOTS {
+            out.push(slot);
+            slot = next(img, slot as usize);
+        }
+        out
+    }
+
     /// The channel numbers a group's members occupy.
     fn positions(img: &[u8], g: usize) -> Vec<usize> {
         let blk = &img[POSMAP + g * POSMAP_LEN..POSMAP + (g + 1) * POSMAP_LEN];
@@ -1004,18 +1043,20 @@ mod tests {
             "the chained slots are not exactly the occupied ones"
         );
 
-        let mut free = Vec::new();
-        let mut slot = used as u16;
-        while (slot as usize) < SLOTS {
-            free.push(slot);
-            let n = next(img, slot as usize);
-            if n == NO_SLOT {
-                break;
-            }
-            assert_eq!(n, slot + 1, "the free chain must ascend");
-            slot = n;
-        }
-        assert_eq!(free.len(), SLOTS - used, "the free chain must cover the rest");
+        // Walked from the head the FILE stores, not from where we know the chain
+        // starts: this check once began at `used`, and so could not see that the
+        // stored pointers were stale.
+        let free = free_chain(img);
+        assert_eq!(
+            free,
+            (used as u16..SLOTS as u16).collect::<Vec<_>>(),
+            "the free chain must cover exactly the unused slots"
+        );
+        assert_eq!(
+            pointer(img, FREE_TAIL),
+            free.last().copied().unwrap_or(NO_SLOT),
+            "the stored tail must be where the free chain ends"
+        );
     }
 
     /// The ordinary case, byte for byte against the measured layout: an output
@@ -1307,20 +1348,44 @@ mod tests {
         assert_invariants(&img, 1);
     }
 
-    /// A full pool is the case where an off-by-one in the free chain or the
-    /// channel-number map would actually bite.
+    /// The file that broke on a real radio (2026-12-25). Its template came from a
+    /// radio with deleted memories, whose free chain ran `53..999, 40..52`; the
+    /// writer rebuilt the chain and left the stored head 53 and tail 52 alone, so
+    /// the tail was mid-chain and the radio refused the file.
     #[test]
-    fn a_full_pool_leaves_no_free_chain_and_still_balances() {
-        let all: Vec<ExpandedChannel> = (0..MAX_MEMORIES as i64)
+    fn a_template_with_a_fragmented_free_chain_gets_its_pointers_rewritten() {
+        let mut img = blank();
+        img[FREE_HEAD..FREE_HEAD + 2].copy_from_slice(&53u16.to_be_bytes());
+        img[FREE_TAIL..FREE_TAIL + 2].copy_from_slice(&52u16.to_be_bytes());
+        let channels: Vec<ExpandedChannel> = (0..35)
+            .map(|i| expand(chan(i, "x", 146.0 + i as f64 / 100.0)))
+            .collect();
+        let refs: Vec<&ExpandedChannel> = channels.iter().collect();
+
+        write_memories(&mut img, &refs, &[], &model()).unwrap();
+
+        assert_eq!(pointer(&img, FREE_HEAD), 35);
+        assert_eq!(pointer(&img, FREE_TAIL), 999);
+        assert_eq!(img[FREE_HEAD - 1], 0x5A, "the byte before is not ours");
+        assert_eq!(img[FREE_TAIL + 2], 0x5A, "nor the one after");
+        assert_invariants(&img, 35);
+    }
+
+    /// The fullest pool allowed is where an off-by-one in the free chain or the
+    /// channel-number map would actually bite: one free slot, both its head and
+    /// its tail.
+    #[test]
+    fn the_fullest_pool_leaves_one_free_slot_and_still_balances() {
+        let all: Vec<ExpandedChannel> = (0..MAX_ICF_MEMORIES as i64)
             .map(|i| expand(chan(i, "x", 146.0 + i as f64 / 1000.0)))
             .collect();
         let refs: Vec<&ExpandedChannel> = all.iter().collect();
-        // 1000 memories cannot fit one group of 100, so give them 10 lists.
+        // 999 memories cannot fit one group of 100, so give them 10 lists.
         let groups: Vec<CodeplugGroup> = (0..10)
             .map(|g| CodeplugGroup {
                 list_id: g,
                 list_name: format!("List {g}"),
-                channels: all[g as usize * 100..(g as usize + 1) * 100]
+                channels: all[g as usize * 100..((g as usize + 1) * 100).min(all.len())]
                     .iter()
                     .map(|ec| ec.channel.clone())
                     .collect(),
@@ -1328,7 +1393,8 @@ mod tests {
             .collect();
 
         let img = write(&refs, &groups);
-        assert_invariants(&img, MAX_MEMORIES);
+        assert_invariants(&img, MAX_ICF_MEMORIES);
+        assert_eq!((pointer(&img, FREE_HEAD), pointer(&img, FREE_TAIL)), (999, 999));
         assert_eq!(positions(&img, 0).len(), 100);
         assert_eq!(
             &img[POSMAP + 12..POSMAP + 13],
@@ -1341,13 +1407,16 @@ mod tests {
     /// from the radio, after copying a card, is not.
     #[test]
     fn too_many_channels_is_refused_by_name() {
-        let all: Vec<ExpandedChannel> = (0..=MAX_MEMORIES as i64)
+        let all: Vec<ExpandedChannel> = (0..=MAX_ICF_MEMORIES as i64)
             .map(|i| expand(chan(i, "x", 146.0 + i as f64 / 1000.0)))
             .collect();
         let refs: Vec<&ExpandedChannel> = all.iter().collect();
         let mut img = blank();
         let err = write_memories(&mut img, &refs, &[], &model()).unwrap_err();
-        assert!(err.contains("1000"), "{err}");
+        assert!(err.contains("has 1000 channels"), "{err}");
+        assert!(err.contains("at most 999"), "{err}");
+        assert!(err.contains("Remove 1 "), "{err}");
+        assert!(img == blank(), "a refused write must touch nothing");
     }
 
     /// `#MapRev` turns out to be an author fingerprint, not just a firmware
@@ -1392,8 +1461,8 @@ mod tests {
     /// The safety argument for patching an operator's own file: **only** the
      /// Byte indices the memory writer changed that it does NOT claim.
     ///
-    /// The claim is the memory pool, the three bitmaps and the group/position
-    /// tables. Everything else in the file — every MENU setting, the repeater
+    /// The claim is the memory pool, the three bitmaps, the group/position
+    /// tables and the free chain's two pointers. Everything else in the file — every MENU setting, the repeater
     /// list, the call channels, the 100 records at slots 1010-1109 that nothing
     /// has identified — is the operator's and must come back byte for byte.
     fn strays_outside_the_memory_pool(before: &[u8], after: &[u8]) -> Vec<usize> {
@@ -1403,6 +1472,7 @@ mod tests {
                 || (PSKIP_BITMAP..PSKIP_BITMAP + BITMAP_LEN).contains(&i)
                 || (UNKNOWN_BITMAP..UNKNOWN_BITMAP + BITMAP_LEN).contains(&i)
                 || (GROUP_TABLE..POSMAP + GROUPS * POSMAP_LEN).contains(&i)
+                || (FREE_HEAD..FREE_TAIL + 2).contains(&i)
         };
         (0..before.len())
             .filter(|&i| before[i] != after[i] && !allowed(i))
