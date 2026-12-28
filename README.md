@@ -98,6 +98,7 @@ including programming several different radios from the same codeplug.
 | **Yaesu FT-817ND** | Experimental (CHIRP-based) | Analog FM/AM/SSB/CW | HF / 6 m / 2 m / 70 cm TX, 0.1–56 / 76–154 / 420–470 MHz RX | Data cable to the ACC jack — read, write, settings | 200 memories with 8-character tags, including USB, LSB, CW and AM; 61 settings — 47 of the manual's 57 menus, EMERGENCY (menu 28, US radios), the six antenna selections, TX power and the panel's VOX, BK, KYR, AGC, NB, meter and ARTS. The per-VFO menus, memory tags and the two DIG menus the sources disagree on are left to the radio. A US radio also sends its 60 m channels, which the app keeps as they are. The radio says which kind it is, so US and export are one model here |
 | **Yaesu FT-818ND** | Experimental (CHIRP-based) | Analog FM/AM/SSB/CW | HF / 6 m / 2 m / 70 cm TX, 0.1–56 / 76–154 / 420–470 MHz RX | Data cable to the ACC jack — read, write, settings | The FT-817ND's settings and memories on the FT-818's layout (one more VFO band moves everything after it). US and export, as on the FT-817ND |
 | **Yaesu FT-60** | Experimental (CHIRP-based) | Analog FM/NFM/AM | 2 m / 70 cm TX, 108–520 / 700–999.99 MHz RX (US cellular blocked) | Programming cable to the MIC/SP jack — read, write, settings | 1000 memories with 6-character names; each channel list becomes one of the 10 banks (a channel in two lists goes in the first one's bank); 50 settings — 32 of the manual's 56 Set Mode menus, the nine DTMF autodialer memories and each bank's link-scan switch. The per-memory menus (tone, shift, step) come from the channels, and a memory written back over itself keeps its scan skip and clock shift; busy-channel lock-out (the sources disagree on its bit) and the CW ID, pager, password, EAI and emergency menus are left to the radio. The clone is started from the radio's own front panel, and the app tells you when to press [PTT] and [MONI]. Checked against KC8UNJ's FT-60 Commander, a programmer for this radio, which read and wrote the app's images. See [docs/radios/yaesu-ft60.md](docs/radios/yaesu-ft60.md) |
+| **Yaesu FT-70D** | Experimental (CHIRP-based) | C4FM (System Fusion) + Analog FM/NFM/AM | 2 m / 70 cm TX, 108–579.995 MHz RX | USB cable to the DATA jack — read, write, settings | 900 memories with 6-character names; each channel list becomes one of the 24 named banks (a channel in two lists goes in the first one's bank); 72 settings — 48 of the 64 Set Mode menus, the ten DTMF memories, the P1/P2 keys and the DG-IDs. AMS, attenuator, RF squelch, bell, clock shift and name/frequency display are per-memory options on the codeplug page. The radio has no transmit inhibit, so a receive-only channel is stored as simplex. The clone is started from the radio's own keys, and the app tells you when to press [BAND] and [MODE]. Checked against Yaesu's own ADMS-10, which read the app's memories and settings as written. See [docs/radios/yaesu-ft70d.md](docs/radios/yaesu-ft70d.md) |
 | **Yaesu FT-7800** | Experimental (CHIRP-based) | Analog FM/NFM/AM | 2 m / 70 cm TX, 108–520 / 700–999.99 MHz RX (US cellular blocked) | Programming cable to the DATA jack — read, write, settings | 999 memories with 6-character names; each channel list becomes one of the 20 banks (a channel in two lists goes in the first one's bank); 54 settings — 38 of the manual's 48 Set Mode menus, including the sixteen DTMF memories and the CW identifier. The other ten are per memory and come from the channels. The microphone keys' RPTR choice is left out (the sources disagree on its value). The clone is started from the radio's own front panel, and the app tells you which key to press and when. Checked against G4HFQ's FTB7800, which showed the app's memories and settings as written. |
 | **Yaesu FT-7900** | Experimental (CHIRP-based) | Analog FM/NFM/AM | 2 m / 70 cm TX, 108–520 / 700–999.99 MHz RX (US cellular blocked) | Programming cable to the DATA jack — read, write, settings | The FT-7800's memories, banks and settings: the two radios send the same model code and hold the same map, so the app cannot tell one from the other on the cable. Checked against G4HFQ's FTB7900. |
 | **Yaesu FT-8800** | Experimental (CHIRP-based) | Analog FM/NFM/AM | 2 m / 70 cm TX, 108–520 / 700–999.99 MHz RX (US cellular blocked) | Programming cable to the DATA jack — read, write, settings | The radio keeps 512 memories for its left band and 512 for its right, and neither side can recall the other's, so the codeplug (up to 512 channels) is written to **both**, with the same channel lists in each side's 10 banks. 52 settings — 34 of the manual's 47 menus. The clone is started from the radio's own front panel, and the app tells you which key to press and when. Checked against G4HFQ's FTB8800, which also showed where CHIRP's map of the right-side banks is wrong. |
@@ -121,7 +122,9 @@ and FT-818ND, G4HFQ's FTBasicMMO read and wrote the app's clone images and showe
 as written; it does not edit settings, so those rest on CHIRP and Yaesu's manuals. Where it and CHIRP
 read a memory differently (a repeater shift with one flag clear), the app follows FTBasicMMO. For the Yaesu
 FT-60, KC8UNJ's FT-60 Commander read and wrote the app's clone images; where it and CHIRP disagree on a
-setting and a second source sides with it (RF squelch, internet link), the app follows it. For the Yaesu FT-7800,
+setting and a second source sides with it (RF squelch, internet link), the app follows it. For the Yaesu FT-70D,
+Yaesu's own ADMS-10 read the app's memories, banks and settings back as written; where it and CHIRP disagree
+(standby beep, two DTMF characters, one byte that follows the tuning step), the app follows Yaesu. For the Yaesu FT-7800,
 FT-7900, FT-8800 and FT-8900, G4HFQ's FTB7800, FTB7900, FTB8800 and FTB8900 were used to measure the
 settings and showed the app's memories as written; where they and CHIRP disagree, the app follows them.
 For the Radtel RT-900 family, Radtel's own RT-900, RT-910 and RT-920 programmers read and re-encoded the app's
@@ -141,6 +144,7 @@ for the TIDRADIO TD-H8 family and the Radtel RT-730,
 [docs/radios/baofeng-uv6r.md](docs/radios/baofeng-uv6r.md) for the Baofeng UV-6R, and
 [docs/radios/yaesu-ft817-family.md](docs/radios/yaesu-ft817-family.md) for the Yaesu FT-817,
 FT-817ND and FT-818ND, [docs/radios/yaesu-ft60.md](docs/radios/yaesu-ft60.md) for the Yaesu FT-60,
+[docs/radios/yaesu-ft70d.md](docs/radios/yaesu-ft70d.md) for the Yaesu FT-70D,
 [docs/radios/yaesu-ft7800-family.md](docs/radios/yaesu-ft7800-family.md) for the FT-7800, FT-7900, FT-8800 and FT-8900,
 [docs/radios/icom-ic2730.md](docs/radios/icom-ic2730.md) for the Icom IC-2730A and IC-2730E,
 and [docs/radios/kenwood-tmd710g-tmv71.md](docs/radios/kenwood-tmd710g-tmv71.md)
@@ -148,7 +152,7 @@ for the Kenwood TM-D710G and TM-V71.
 
 Direct USB and cable programming reads the radio's current image, applies your changes, backs up
 the original, writes, and can verify the result byte-for-byte. On the Baofeng UV-5R and UV-17Pro
-families, the TD-H8 family, the FT-817 family, the FT-60, the FT-7800 family and the IC-2730 a backup can also be put back whole, and that includes a `.img` saved by CHIRP, which is accepted only for
+families, the TD-H8 family, the FT-817 family, the FT-60, the FT-70D, the FT-7800 family and the IC-2730 a backup can also be put back whole, and that includes a `.img` saved by CHIRP, which is accepted only for
 the model CHIRP's own metadata in the file names. The Kenwood TM-D710, TM-D710G and TM-V71 and the Yaesu
 FT-891 have no image to clone here: they are programmed live, one memory at a time, and each memory is
 read back after it is written. The ID-5100 clones its whole
@@ -206,7 +210,7 @@ bench. If you own one of these and want to help measure or test it, say so on it
   and the MaxTalker P15 and MT-5RM; TIDRADIO TD-H3 and TD-H3 Plus, and as Experimental models the TD-H8, TD-H8 HAM,
   TD-H8 3rd Gen and 3rd Gen HAM, the Radtel RT-730, RT-900, RT-900 BT, RT-910, RT-910 BT and RT-920, the
   Radioddity GS-10B and the Bajeton BJ7800; as Experimental models the BTECH UV-5X3,
-  MTC UV-5R-3 and Baofeng UV-6R; as Experimental models the Yaesu FT-817, FT-817ND, FT-818ND, FT-60, FT-7800, FT-7900, FT-8800 and FT-8900;
+  MTC UV-5R-3 and Baofeng UV-6R; as Experimental models the Yaesu FT-817, FT-817ND, FT-818ND, FT-60, FT-70D, FT-7800, FT-7900, FT-8800 and FT-8900;
   AnyTone D890UV, D578UV and D868UV, Binteradio BT-9000, Icom ID-5100, Kenwood TH-D72 and TM-D710,
   as Experimental models the Icom IC-2730A and IC-2730E and the Kenwood TM-D710G and TM-V71,
   Quansheng UV-K5 (stock and egzumer), TYT MD-380, Yaesu FT-857D / FT-897 and FT-891) with backup, write, and
@@ -308,7 +312,7 @@ UV-5R-family models (from `uv5r.py`, and from `baofeng_wp970i.py` and `baofeng_c
 BF-A58 / UV-9R class: idents, power levels, bands and per-model settings); the BTECH UV-5X3 and
 MTC UV-5R-3 clone session, memory map and settings (from `uv5x3.py` and `baofeng_common.py`); the Baofeng UV-6R clone session, memory map and settings
 (from `uv6r.py` and `baofeng_common.py`); the Yaesu FT-817, FT-817ND and FT-818ND clone session, memory map and settings (from `ft817.py` and
-`ft818.py`); the Radtel RT-900 family's memory and settings map (from `radtel_rt900.py`); the Yaesu FT-60 clone session, memory, bank and settings map (from `ft60.py`); the Yaesu FT-7800, FT-7900, FT-8800 and FT-8900 clone session and memory map (from `ft7800.py`); the FT5D settings map and the
+`ft818.py`); the Radtel RT-900 family's memory and settings map (from `radtel_rt900.py`); the Yaesu FT-60 clone session, memory, bank and settings map (from `ft60.py`); the Yaesu FT-70D clone session, memory, bank and settings map (from `ft70.py`); the Yaesu FT-7800, FT-7900, FT-8800 and FT-8900 clone session and memory map (from `ft7800.py`); the FT5D settings map and the
 FT-1D, FT2D and FT3D memory and settings maps (from `ft1d.py` and `ft2d.py`); the Icom `.icf` container format and the Icom clone protocol (from `icf.py`); the
 ID-5100 memory, bank and bitmap layout (from `id5100.py`); the IC-2730A and IC-2730E clone session, memory, bank and settings map (from `ic2730.py`); the ID-51 Plus memory, bank and
 bitmap layout (from `id51plus.py`); and the TH-D75 channel memory layout (from `thd74.py`).

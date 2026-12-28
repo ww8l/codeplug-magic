@@ -51,7 +51,7 @@ pub(crate) const PATIENCE: Patience = Patience {
     after_block: Duration::from_millis(50),
 };
 
-pub(crate) use crate::radios::yaesu_ft60::protocol::{open_port, read_header};
+pub(crate) use crate::radios::yaesu_ft60::protocol::{broke_off, open_port, read_header};
 
 fn read_n(p: &mut dyn SerialPort, n: usize, patience: Duration) -> Result<Vec<u8>, String> {
     let mut buf = Vec::with_capacity(n);
@@ -103,7 +103,7 @@ pub(crate) fn read_clone(v: &Variant, p: &mut dyn SerialPort, t: Patience) -> Re
     let mut image = Vec::with_capacity(l.image_len);
     for (n, (_, len)) in pieces(l).enumerate() {
         let got = if n == 0 {
-            read_header(p, l.model_code, t.first, t.block)?
+            read_header(p, l.model_code, HEADER_LEN, t.first, t.block)?
         } else {
             read_n(p, len, t.block)?
         };
@@ -146,8 +146,8 @@ pub(crate) fn write_clone(v: &Variant, p: &mut dyn SerialPort, image: &[u8], t: 
     let total = l.blocks() + 2;
     let _ = p.clear(serialport::ClearBuffer::Input);
     for (n, (at, len)) in pieces(l).enumerate() {
-        send(p, &image[at..at + len], t)?;
-        match read_n(p, 1, t.block)?.first() {
+        send(p, &image[at..at + len], t).map_err(|e| broke_off(e, n))?;
+        match read_n(p, 1, t.block).map_err(|e| broke_off(e, n))?.first() {
             Some(&ACK) => std::thread::sleep(t.after_block),
             None if n == 0 => {
                 return Err(format!(
@@ -156,15 +156,10 @@ pub(crate) fn write_clone(v: &Variant, p: &mut dyn SerialPort, image: &[u8], t: 
                 ))
             }
             None => {
-                return Err(format!(
-                    "The radio stopped answering at block {n} of {total}. Its memory is now partly written."
-                ))
+                return Err(broke_off(format!("The radio stopped answering at block {n} of {total}"), n))
             }
             Some(b) => {
-                return Err(format!(
-                    "The radio refused block {n} of {total} (replied {b:02X}). Its memory may now be partly \
-                     written."
-                ))
+                return Err(broke_off(format!("The radio refused block {n} of {total} (replied {b:02X})"), n))
             }
         }
     }

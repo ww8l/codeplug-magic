@@ -57,6 +57,8 @@ pub(crate) struct MockRadio {
     pub writes: usize,
     pub refuse_block: Option<usize>,
     pub die_at: Option<usize>,
+    /// The cable stops echoing from this piece of a write on.
+    mute_at: Option<usize>,
     /// Bytes the host sent while no key was pressed.
     pub ignored: usize,
     /// What the line carries before the header.
@@ -75,6 +77,7 @@ impl MockRadio {
             writes: 0,
             refuse_block: None,
             die_at: None,
+            mute_at: None,
             ignored: 0,
             noise: Vec::new(),
             echo: true,
@@ -94,7 +97,8 @@ impl MockRadio {
     }
 
     fn hear(&mut self, bytes: &[u8]) {
-        if self.echo {
+        let muted = matches!((&self.mode, self.mute_at), (Mode::Receiving { n, .. }, Some(at)) if *n >= at);
+        if self.echo && !muted {
             self.inbox.extend(bytes.iter().copied());
         }
         let p = pieces();
@@ -438,13 +442,28 @@ fn nothing_is_sent_until_rx_is_asked_for_and_a_silent_radio_writes_nothing() {
     let e = r.session().program(&request(&model, &chs, &[], None, dir.path())).unwrap_err();
     assert!(e.contains("did not answer") && e.contains("Nothing was written"), "{e}");
     assert!(e.contains("ft60-prewrite-"), "the backup is named: {e}");
+    assert!(e.contains("The radio is as it was") && !e.contains("a mix"), "{e}");
     assert!(r.mem() == mem);
 
     let mut r = rig(mem);
     r.panel.cancel = true;
     let e = r.session().program(&request(&model, &chs, &[], None, dir.path())).unwrap_err();
     assert!(e.contains("Cancelled"), "{e}");
+    assert!(e.contains("The radio is as it was") && !e.contains("a mix"), "{e}");
     assert_eq!(r.radio.lock().unwrap().ignored, 0);
+
+    // A header the radio or the cable turns down has written nothing either.
+    for (refuse, mute) in [(Some(0), None), (None, Some(0))] {
+        let mut r = rig(img("chirp-ft60.img"));
+        {
+            let mut radio = r.radio.lock().unwrap();
+            radio.refuse_block = refuse;
+            radio.mute_at = mute;
+        }
+        let e = r.session().program(&request(&model, &chs, &[], None, dir.path())).unwrap_err();
+        assert!(e.contains("Nothing was written") && !e.contains("partly"), "{e}");
+        assert!(e.contains("The radio is as it was") && !e.contains("a mix"), "{e}");
+    }
 }
 
 #[test]
@@ -452,15 +471,16 @@ fn a_refused_or_dropped_block_stops_the_write_and_points_at_the_backup() {
     let dir = TempDir::new("refused");
     let model = crate::seed::test_model("FT-60");
     let chs = slots(&[(146.52, "FM", "CALL")]);
-    for (refuse, die) in [(Some(7), None), (None, Some(200))] {
+    for (refuse, die, mute) in [(Some(7), None, None), (None, Some(200), None), (None, None, Some(9))] {
         let mut r = rig(img("chirp-ft60.img"));
         {
             let mut radio = r.radio.lock().unwrap();
             radio.refuse_block = refuse;
             radio.die_at = die;
+            radio.mute_at = mute;
         }
         let e = r.session().program(&request(&model, &chs, &[], None, dir.path())).unwrap_err();
-        assert!(e.contains("partly written") && e.contains("Restore backup"), "{e}");
+        assert!(e.contains("partly written") && e.contains("a mix") && e.contains("Restore backup"), "{e}");
         assert_eq!(r.radio.lock().unwrap().writes, 0);
     }
 }
@@ -479,6 +499,13 @@ fn a_settings_write_that_changes_nothing_asks_for_nothing_more() {
     assert_eq!(r.presses(), "PTT PTT MONI PTT");
     assert_eq!((rep.verified, rep.fields_written), (Some(true), 1));
     assert_eq!(r.mem()[0x24], 3);
+
+    // Broken off half way. The profile editor shows this, and the Restore
+    // button is not there but in the Program Radio window.
+    r.radio.lock().unwrap().die_at = Some(200);
+    let e = r.session().write_settings(&json!({"apo": "2.0 h"}), schema(), dir.path()).unwrap_err();
+    assert!(e.contains("partly written") && e.contains("-presettings-"), "{e}");
+    assert!(e.contains("\"Restore backup…\" in the Program Radio window") && !e.contains("this dialog"), "{e}");
 }
 
 #[test]
