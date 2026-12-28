@@ -70,6 +70,16 @@ including programming several different radios from the same codeplug.
 | **Bajeton BJ7800** | Experimental (CHIRP-based) | Analog FM/NFM/AM | 18–65 / 137–1000 MHz TX, 18–1000 MHz RX | Programming cable — read, write, settings | 960 channels in 15 fixed zones of 64, one channel list per zone, with the zone names; 83 settings, including the AM / SSB receiver's. Its own programmer could not be downloaded, so this one rests on CHIRP and on the RT-920 |
 | **BTECH UV-5X3** | Experimental (CHIRP-based) | Analog FM/NFM | 144–148 / 222–225 / 420–450 MHz TX, 130–180 / 220–226 / 400–521 MHz RX | Programming cable — read, write, settings | Tri-band, 128 channels with 7-character names, High / Low power; 101 settings — 34 of the manual's 38 settings menus (the four VFO tone menus are not reachable) plus the DTMF and PTT-ID codes, the DTMF decode (stun, kill), the power-on message, the band limits, both VFOs and the FM preset. TX bands are BTECH's US spec; a channel outside them is programmed receive-only. No programmer other than CHIRP exists for it, so CHIRP and the BTECH manual are the only sources; the four places they differ follow the manual (see the radio's notes) |
 | **MTC UV-5R-3** | Experimental (CHIRP-based) | Analog FM/NFM | 136–174 / 200–260 / 400–521 MHz | Programming cable — read, write, settings | The UV-5X3's memory map with its own ident and firmware, and CHIRP's wider bands (no spec sheet was found). 128 channels, High / Low power; the UV-5X3's 101 settings, with the band-limit ranges CHIRP gives this firmware. There is no sample image from this radio at all, and it has not been checked against any MTC programmer: CHIRP is its only source |
+| **BTECH UV-25X2** | Experimental (CHIRP-based) | Analog FM/NFM | 144–148 / 420–450 MHz TX, 130–180 / 400–521 MHz RX | Programming cable to the DATA jack — read, write, settings | First generation. 200 channels with 8-character names, High / Low power; 152 settings — 56 of the manual's 62 menus, including the screen colors, all four VFOs and their tones, plus the power-on message, ANI and PTT codes, the DTMF codes and remote control. Checked against BTECH's own programmer. TX bands are BTECH's US spec; a channel outside them is programmed receive-only. See [docs/radios/btech-uv25x2-family.md](docs/radios/btech-uv25x2-family.md) |
+| **BTECH UV-25X2 Gen 2** | Experimental (CHIRP-based) | Analog FM/NFM | 144–148 / 420–450 MHz TX, 130–180 / 400–521 MHz RX | Programming cable to the DATA jack — read, write, settings | The second generation, with its own fingerprint: 154 settings — 58 of the manual's 63 menus, adding VOX, earphone output and auto keypad lock. Checked against BTECH's Gen 2 programmer |
+| **BTECH UV-25X4** | Experimental (CHIRP-based) | Analog FM/NFM | 144–148 / 222–225 / 420–450 MHz TX, 130–180 / 200–271 / 350–391 / 400–521 MHz RX | Programming cable to the DATA jack — read, write, settings | The UV-25X2 with 220 and 350 MHz bands. 200 channels, 152 settings |
+| **BTECH UV-25X4 Gen 2** | Experimental (CHIRP-based) | Analog FM/NFM | 144–148 / 222–225 / 420–450 MHz TX, 130–180 / 200–271 / 350–391 / 400–521 MHz RX | Programming cable to the DATA jack — read, write, settings | The UV-25X2 Gen 2 with 220 and 350 MHz bands. 200 channels, 154 settings |
+| **BTECH UV-50X2** | Experimental (CHIRP-based) | Analog FM/NFM | 144–148 / 420–450 MHz TX, 130–180 / 400–521 MHz RX | Programming cable to the DATA jack — read, write, settings | The 50 W UV-25X2. 200 channels, 152 settings. Pick the right generation: both answer the computer alike, so the app cannot tell. Menu 31 says LANGUA on this one, VOX on the Gen 2 |
+| **BTECH UV-50X2 Gen 2** | Experimental (CHIRP-based) | Analog FM/NFM | 144–148 / 420–450 MHz TX, 130–180 / 400–521 MHz RX | Programming cable to the DATA jack — read, write, settings | The 50 W UV-25X2 Gen 2. 200 channels, 154 settings. Its menu 31 is VOX |
+| **QYT KT7900D** | Experimental (CHIRP-based) | Analog FM/NFM | 136–174 / 220–260 / 350–390 / 400–480 MHz TX, 136–175 / 200–271 / 350–391 / 400–481 MHz RX | Programming cable to the DATA jack — read, write, settings | Quad-band. 200 channels with 8-character names, High / Low power; 149 settings — 54 of the manual's 58 menus; the other four are channel name, store, delete and reset. Checked against QYT's own programmer. See [docs/radios/btech-uv25x2-family.md](docs/radios/btech-uv25x2-family.md) |
+| **QYT KT8900D** | Experimental (CHIRP-based) | Analog FM/NFM | 136–174 / 400–480 MHz | Programming cable to the DATA jack — read, write, settings | The dual-band KT7900D: 200 channels, 149 settings |
+| **QYT KT8900** | Experimental (CHIRP-based) | Analog FM/NFM | 136–174 / 400–480 MHz | Programming cable to the DATA jack — read, write, settings | Two channels on a mono screen. 200 channels with 6-character names; 135 settings, including the 16 FM presets and the backlight colors. CHIRP has no sample image from this radio, so it is checked on the MINI-8900's, which shares its map, and against QYT's KT8900 programmer |
+| **WACCOM MINI-8900** | Experimental (CHIRP-based) | Analog FM/NFM | 136–174 / 400–480 MHz | Programming cable to the DATA jack — read, write, settings | The KT8900's map, and the Juentai JT-6188 Mini's twin. 200 channels with 6-character names, 131 settings. Checked against Juentai's programmer |
 | **Baofeng UV-6R** | Experimental (CHIRP-based) | Analog FM/NFM | 136–174 / 400–520 MHz | Programming cable — read, write, settings | 128 channels with 7-character names, High / Low power; 80 settings — all 38 of the manual's settings menus, including the VFO tones, VFO BCL and band that CHIRP does not offer, plus the PTT-ID and ANI codes, the DTMF group code, the power-on message, the band limits, both VFOs and the FM preset. Checked against Baofeng's own programmer (UV6R.exe), which speaks CHIRP's handshake; where they differ the app follows Baofeng (Tone Burst 2100 Hz, DTMF `*`, the menus' real ranges). That programmer reads DTMF letters back differently from how it writes them, so a PTT-ID or ANI code is digits and `*` only (see the radio's notes) |
 | **AnyTone AT-D890UV** | ✓ | DMR + Analog | VHF / UHF | Direct USB — channels, zones, scan lists, settings, call-sign DB | 4000 channels; full DMR: zones, talkgroups, 308k-entry caller-ID database |
 | **AnyTone AT-D578UV** | ✓ | DMR + Analog mobile | 2 m / 1.25 m / 70 cm | Direct USB — channels, zones, scan lists, talkgroups, settings, call-sign DB | 4000 channels in 250 zones; 264 menu settings including the FM and DMR APRS setup; 500k-entry caller-ID database. AM channels in 108–136 MHz go to the air-band memory, which only the D578UV **PLUS** receives — that part is written to the published map but has not been checked on a PLUS. Same protocol as the D890UV over a different memory map |
@@ -132,15 +142,18 @@ channels, and Radtel's published firmware source set how the radio is written; s
 CHIRP disagree on the address are left out. No Bajeton programmer could be found for the BJ7800.
 For the Icom IC-2730A and IC-2730E, Icom's own CS-2730 read the app's images back as written and was used to
 measure the settings CHIRP lacks; where it and CHIRP store a memory or a key differently (6.25 kHz and airband
-memories, the T-CALL key), the app follows Icom.
-Save a backup from the radio before writing to one.
+memories, the T-CALL key), the app follows Icom. For the BTECH UV-25X2, UV-25X4 and UV-50X2 (both generations), the QYT
+KT7900D, KT8900D and KT8900 and the WACCOM MINI-8900, the makers' own programmers opened CHIRP's images and
+measured the settings, and all but the MINI-8900's wrote this app's codeplug to a simulated radio; where they and CHIRP disagree on a setting,
+the app follows the maker's program or manual, or leaves it out. Save a backup from the radio before writing to one.
 If you own one, an issue saying what works and what doesn't is what moves it to ✓. See
 [docs/radios/baofeng-uv5r-family.md](docs/radios/baofeng-uv5r-family.md) and
 [docs/radios/baofeng-uv17pro-family.md](docs/radios/baofeng-uv17pro-family.md) for the Baofeng
 families' evidence, and [docs/radios/tidradio-tdh8-family.md](docs/radios/tidradio-tdh8-family.md)
 for the TIDRADIO TD-H8 family and the Radtel RT-730,
 [docs/radios/radtel-rt900-family.md](docs/radios/radtel-rt900-family.md) for the Radtel RT-900 family, the GS-10B and the BJ7800, and
-[docs/radios/btech-uv5x3.md](docs/radios/btech-uv5x3.md) for the BTECH UV-5X3 and MTC UV-5R-3, and
+[docs/radios/btech-uv5x3.md](docs/radios/btech-uv5x3.md) for the BTECH UV-5X3 and MTC UV-5R-3,
+[docs/radios/btech-uv25x2-family.md](docs/radios/btech-uv25x2-family.md) for the BTECH mobiles, the QYT KT7900D, KT8900D and KT8900 and the WACCOM MINI-8900, and
 [docs/radios/baofeng-uv6r.md](docs/radios/baofeng-uv6r.md) for the Baofeng UV-6R, and
 [docs/radios/yaesu-ft817-family.md](docs/radios/yaesu-ft817-family.md) for the Yaesu FT-817,
 FT-817ND and FT-818ND, [docs/radios/yaesu-ft60.md](docs/radios/yaesu-ft60.md) for the Yaesu FT-60,
@@ -210,7 +223,8 @@ bench. If you own one of these and want to help measure or test it, say so on it
   and the MaxTalker P15 and MT-5RM; TIDRADIO TD-H3 and TD-H3 Plus, and as Experimental models the TD-H8, TD-H8 HAM,
   TD-H8 3rd Gen and 3rd Gen HAM, the Radtel RT-730, RT-900, RT-900 BT, RT-910, RT-910 BT and RT-920, the
   Radioddity GS-10B and the Bajeton BJ7800; as Experimental models the BTECH UV-5X3,
-  MTC UV-5R-3 and Baofeng UV-6R; as Experimental models the Yaesu FT-817, FT-817ND, FT-818ND, FT-60, FT-70D, FT-7800, FT-7900, FT-8800 and FT-8900;
+  MTC UV-5R-3 and Baofeng UV-6R; as Experimental models the BTECH UV-25X2, UV-25X4 and UV-50X2 (both generations),
+  the QYT KT7900D, KT8900D and KT8900 and the WACCOM MINI-8900; as Experimental models the Yaesu FT-817, FT-817ND, FT-818ND, FT-60, FT-70D, FT-7800, FT-7900, FT-8800 and FT-8900;
   AnyTone D890UV, D578UV and D868UV, Binteradio BT-9000, Icom ID-5100, Kenwood TH-D72 and TM-D710,
   as Experimental models the Icom IC-2730A and IC-2730E and the Kenwood TM-D710G and TM-V71,
   Quansheng UV-K5 (stock and egzumer), TYT MD-380, Yaesu FT-857D / FT-897 and FT-891) with backup, write, and
@@ -310,7 +324,8 @@ Every borrowing is also cited at its use site in the source. This section is the
 encode/decode routines for the Baofeng and TIDRADIO drivers, including the sixteen Experimental
 UV-5R-family models (from `uv5r.py`, and from `baofeng_wp970i.py` and `baofeng_common.py` for the
 BF-A58 / UV-9R class: idents, power levels, bands and per-model settings); the BTECH UV-5X3 and
-MTC UV-5R-3 clone session, memory map and settings (from `uv5x3.py` and `baofeng_common.py`); the Baofeng UV-6R clone session, memory map and settings
+MTC UV-5R-3 clone session, memory map and settings (from `uv5x3.py` and `baofeng_common.py`); the BTECH UV-25X2, UV-25X4 and UV-50X2, QYT KT7900D, KT8900D and KT8900
+and WACCOM MINI-8900 clone session, memory map and settings (from `btech.py`); the Baofeng UV-6R clone session, memory map and settings
 (from `uv6r.py` and `baofeng_common.py`); the Yaesu FT-817, FT-817ND and FT-818ND clone session, memory map and settings (from `ft817.py` and
 `ft818.py`); the Radtel RT-900 family's memory and settings map (from `radtel_rt900.py`); the Yaesu FT-60 clone session, memory, bank and settings map (from `ft60.py`); the Yaesu FT-70D clone session, memory, bank and settings map (from `ft70.py`); the Yaesu FT-7800, FT-7900, FT-8800 and FT-8900 clone session and memory map (from `ft7800.py`); the FT5D settings map and the
 FT-1D, FT2D and FT3D memory and settings maps (from `ft1d.py` and `ft2d.py`); the Icom `.icf` container format and the Icom clone protocol (from `icf.py`); the

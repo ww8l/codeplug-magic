@@ -313,6 +313,8 @@ export function ProgramRadioDialog({
       setConfirming(false);
       setDownload(null);
       setIdent(null);
+      // A failed write must not leave the last one's "verified" on screen.
+      setProgram(null);
       setProgram(
         await api.programRadio(
           codeplugId,
