@@ -23,7 +23,7 @@ use crate::models::RadioModel;
 /// Every driver compiled into the app. Order is not significant — lookups are
 /// by `key()`, which is unique. (A static array rather than a slice literal:
 /// references to statics aren't const-promotable inside a returned temporary.)
-static DRIVERS: [&dyn RadioDriver; 84] = [
+static DRIVERS: [&dyn RadioDriver; 94] = [
     &super::baofeng_uv5r::DRIVER,
     &super::baofeng_uv82::DRIVER,
     &super::baofeng_uv82hp::DRIVER,
@@ -73,6 +73,16 @@ static DRIVERS: [&dyn RadioDriver; 84] = [
     &super::btech_uv5x3::DRIVER,
     &super::mtc_uv5r3::DRIVER,
     &super::baofeng_uv6r::DRIVER,
+    &super::btech_uv25x2::DRIVER,
+    &super::btech_uv25x2g2::DRIVER,
+    &super::btech_uv25x4::DRIVER,
+    &super::btech_uv25x4g2::DRIVER,
+    &super::btech_uv50x2::DRIVER,
+    &super::btech_uv50x2g2::DRIVER,
+    &super::qyt_kt7900d::DRIVER,
+    &super::qyt_kt8900d::DRIVER,
+    &super::qyt_kt8900::DRIVER,
+    &super::waccom_mini8900::DRIVER,
     &super::yaesu_ft817::DRIVER_FT817,
     &super::yaesu_ft817::DRIVER_FT817ND,
     &super::yaesu_ft817::DRIVER_FT818ND,
@@ -163,6 +173,16 @@ mod tests {
             "btech_uv5x3",
             "mtc_uv5r3",
             "baofeng_uv6r",
+            "btech_uv25x2",
+            "btech_uv25x2g2",
+            "btech_uv25x4",
+            "btech_uv25x4g2",
+            "btech_uv50x2",
+            "btech_uv50x2g2",
+            "qyt_kt7900d",
+            "qyt_kt8900d",
+            "qyt_kt8900",
+            "waccom_mini8900",
             "yaesu_ft817",
             "yaesu_ft817nd",
             "yaesu_ft818nd",
@@ -413,6 +433,16 @@ mod tests {
                     | "btech_uv5x3"
                     | "mtc_uv5r3"
                     | "baofeng_uv6r"
+                    | "btech_uv25x2"
+                    | "btech_uv25x2g2"
+                    | "btech_uv25x4"
+                    | "btech_uv25x4g2"
+                    | "btech_uv50x2"
+                    | "btech_uv50x2g2"
+                    | "qyt_kt7900d"
+                    | "qyt_kt8900d"
+                    | "qyt_kt8900"
+                    | "waccom_mini8900"
                     | "yaesu_ft817"
                     | "yaesu_ft817nd"
                     | "yaesu_ft818nd"

@@ -109,6 +109,16 @@ pub(crate) mod bajeton_bj7800;
 pub(crate) mod btech_uv5x3;
 pub(crate) mod mtc_uv5r3;
 pub(crate) mod baofeng_uv6r;
+pub(crate) mod btech_uv25x2;
+pub(crate) mod btech_uv25x2g2;
+pub(crate) mod btech_uv25x4;
+pub(crate) mod btech_uv25x4g2;
+pub(crate) mod btech_uv50x2;
+pub(crate) mod btech_uv50x2g2;
+pub(crate) mod qyt_kt7900d;
+pub(crate) mod qyt_kt8900d;
+pub(crate) mod qyt_kt8900;
+pub(crate) mod waccom_mini8900;
 pub(crate) mod tyt_md380;
 #[cfg(test)]
 mod wiring;
