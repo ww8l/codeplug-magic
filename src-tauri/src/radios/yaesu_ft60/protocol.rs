@@ -71,7 +71,7 @@ pub(crate) fn open_port(port: &str) -> Result<Box<dyn SerialPort>, String> {
     Ok(p)
 }
 
-fn read_n(p: &mut dyn SerialPort, n: usize, patience: Duration) -> Result<Vec<u8>, String> {
+pub(crate) fn read_n(p: &mut dyn SerialPort, n: usize, patience: Duration) -> Result<Vec<u8>, String> {
     let mut buf = Vec::with_capacity(n);
     let start = Instant::now();
     let mut chunk = [0u8; 128];
@@ -86,7 +86,7 @@ fn read_n(p: &mut dyn SerialPort, n: usize, patience: Duration) -> Result<Vec<u8
     Ok(buf)
 }
 
-/// The 8-byte clone header, starting at `code`. The app is already listening
+/// The `len`-byte clone header, starting at `code`. The app is already listening
 /// while the operator switches the radio on, so a stray byte on the line before
 /// the header is skipped, not taken for its start. Gives back the last bytes
 /// that came (none, if nothing did) when `code` never arrives: after `first`,
@@ -94,6 +94,7 @@ fn read_n(p: &mut dyn SerialPort, n: usize, patience: Duration) -> Result<Vec<u8
 pub(crate) fn read_header(
     p: &mut dyn SerialPort,
     code: &[u8],
+    len: usize,
     first: Duration,
     quiet: Duration,
 ) -> Result<Vec<u8>, String> {
@@ -102,11 +103,11 @@ pub(crate) fn read_header(
     loop {
         if buf.ends_with(code) {
             let mut header = code.to_vec();
-            header.extend(read_n(p, HEADER_LEN - code.len(), quiet)?);
+            header.extend(read_n(p, len - code.len(), quiet)?);
             return Ok(header);
         }
-        if start.elapsed() >= first || (buf.len() >= HEADER_LEN && last.elapsed() >= quiet) {
-            return Ok(buf.split_off(buf.len().saturating_sub(HEADER_LEN)));
+        if start.elapsed() >= first || (buf.len() >= len && last.elapsed() >= quiet) {
+            return Ok(buf.split_off(buf.len().saturating_sub(len)));
         }
         for b in read_n(p, 1, Duration::from_millis(1))? {
             buf.push(b);
@@ -151,7 +152,7 @@ pub(crate) fn read_clone(
     let mut image = Vec::with_capacity(IMAGE_LEN);
     for (n, (_, len)) in pieces().enumerate() {
         let got = if n == 0 {
-            read_header(p, MODEL_CODE, patience.first, patience.block)?
+            read_header(p, MODEL_CODE, HEADER_LEN, patience.first, patience.block)?
         } else {
             read_n(p, len, patience.block)?
         };
@@ -185,6 +186,20 @@ pub(crate) fn read_clone(
     Ok(image)
 }
 
+/// In the error of a write that broke off after the header was taken.
+pub(crate) const PARTLY_WRITTEN: &str = "partly written";
+
+/// The error of a write that broke off at piece `n`, saying what that leaves in
+/// the radio. Piece 0 is the header, which carries no memory.
+pub(crate) fn broke_off(e: String, n: usize) -> String {
+    let e = e.trim_end_matches('.');
+    if n == 0 {
+        format!("{e}. Nothing was written.")
+    } else {
+        format!("{e}. The radio's memory may now be {PARTLY_WRITTEN}.")
+    }
+}
+
 /// Send `image` to a radio waiting in --RX--. The operator presses [MONI]
 /// **before** this is called.
 pub(crate) fn write_clone(
@@ -196,8 +211,8 @@ pub(crate) fn write_clone(
     check_image(image)?;
     let _ = p.clear(serialport::ClearBuffer::Input);
     for (n, (at, len)) in pieces().enumerate() {
-        send(p, &image[at..at + len], patience.block)?;
-        let reply = read_n(p, 1, patience.block)?;
+        send(p, &image[at..at + len], patience.block).map_err(|e| broke_off(e, n))?;
+        let reply = read_n(p, 1, patience.block).map_err(|e| broke_off(e, n))?;
         match reply.first() {
             Some(&ACK) => {}
             None if n == 0 => {
@@ -207,15 +222,12 @@ pub(crate) fn write_clone(
                 ))
             }
             None => {
-                return Err(format!(
-                    "The radio stopped answering at block {n} of {PIECES}. Its memory is now \
-                     partly written."
-                ))
+                return Err(broke_off(format!("The radio stopped answering at block {n} of {PIECES}"), n))
             }
             Some(b) => {
-                return Err(format!(
-                    "The radio refused block {n} of {PIECES} (replied {b:02X}). Its memory may \
-                     now be partly written."
+                return Err(broke_off(
+                    format!("The radio refused block {n} of {PIECES} (replied {b:02X})"),
+                    n,
                 ))
             }
         }

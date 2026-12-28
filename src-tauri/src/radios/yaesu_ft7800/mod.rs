@@ -47,11 +47,11 @@ use crate::commands::export::SlotChannel;
 use crate::models::RadioModel;
 use crate::radios::baofeng_uv5r::{chirp_metadata_model, CHIRP_METADATA_MAGIC};
 use crate::radios::driver::{
-    with_restore_hint, CodeplugProgramReport, DecodedChannelSample, ImageProgramRequest, ImageProgrammer,
+    CodeplugProgramReport, DecodedChannelSample, ImageProgramRequest, ImageProgrammer,
     ImageReader, ImageRestorer, RadioDriver, RadioIdentity, SettingsCapture, SettingsReader, SettingsWriteReport,
     SettingsWriter,
 };
-use crate::radios::yaesu_ft60::{OperatorPanel, Panel};
+use crate::radios::yaesu_ft60::{write_failed, OperatorPanel, Panel};
 use layout::{check_image, fix_checksum, Layout, HEADER_LEN};
 use protocol::{Patience, PATIENCE};
 use settings_table::Field;
@@ -297,14 +297,7 @@ impl Session<'_> {
         };
         fix_checksum(self.v.layout, &mut image);
 
-        self.write(&image, "Programming, step 2 of 3 — the write").map_err(|e| {
-            with_restore_hint(
-                e,
-                &backup_path,
-                "Keep that file. \"Restore backup…\" in this dialog sends it back over the same \
-                 cable — it is the only copy of what was on the radio before this write.",
-            )
-        })?;
+        self.write(&image, "Programming, step 2 of 3 — the write").map_err(|e| write_failed(e, &backup_path))?;
         let (verified, note) = self.verify(&image, "Programming, step 3 of 3 — checking the write");
 
         Ok(CodeplugProgramReport {
@@ -357,14 +350,7 @@ impl Session<'_> {
             });
         }
 
-        self.write(&image, "Writing settings, step 2 of 3 — the write").map_err(|e| {
-            with_restore_hint(
-                e,
-                &backup_path,
-                "Keep that file — it is the radio as it was read, and \"Restore backup…\" sends it \
-                 back over the same cable.",
-            )
-        })?;
+        self.write(&image, "Writing settings, step 2 of 3 — the write").map_err(|e| write_failed(e, &backup_path))?;
         let (verified, note) = self.verify(&image, "Writing settings, step 3 of 3 — checking the write");
         notes.extend(note);
         Ok(SettingsWriteReport {

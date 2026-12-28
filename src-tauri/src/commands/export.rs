@@ -1570,6 +1570,9 @@ fn render_chirp_csv(channels: &[&ExpandedChannel], model: &RadioModel) -> Result
             "LSB" => "LSB",
             "CW" => "CW",
             "DSTAR" => "DV",
+            // CHIRP has one C4FM mode; which of the two voice rates is not in
+            // its CSV.
+            "YSF" | "YSF-VW" => "DN",
             "NFM" => "NFM",
             _ => "FM",
         };
@@ -2674,6 +2677,22 @@ mod tests {
         assert!(row.contains("split,147.000000"), "got: {row}");
         let row = lines.next().unwrap();
         assert!(row.contains("-,0.600000"), "got: {row}");
+    }
+
+    /// The FT-70D is the first Fusion radio whose file export is this CSV: its
+    /// C4FM channels went out as FM.
+    #[test]
+    fn a_chirp_row_carries_the_fusion_mode() {
+        for (mode, want) in [("YSF", "DN"), ("YSF-VW", "DN"), ("FM", "FM"), ("NFM", "NFM"), ("AM", "AM")] {
+            let ec = ExpandedChannel {
+                channel: Channel { rx_freq: 446.5, mode: Some(mode.into()), ..Default::default() },
+                ..expanded("F", "F", None)
+            };
+            let csv = render_chirp_csv(&[&ec], &crate::seed::test_model("FT-70D")).unwrap();
+            let mut rdr = csv::Reader::from_reader(csv.as_bytes());
+            let at = rdr.headers().unwrap().iter().position(|h| h == "Mode").unwrap();
+            assert_eq!(&rdr.records().next().unwrap().unwrap()[at], want, "{mode}");
+        }
     }
 
     /// A radio model with just the fields the name/exclusion rules read.

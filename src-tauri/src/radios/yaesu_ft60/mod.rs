@@ -45,7 +45,7 @@ use crate::radios::driver::{
 };
 use crate::radios::operator;
 use layout::{check_image, fix_checksum, CHANNEL_COUNT, HEADER_LEN, IMAGE_LEN};
-use protocol::{Patience, CLONE_MODE_STEP, PATIENCE, RCV_STEP, SEND_STEP};
+use protocol::{Patience, CLONE_MODE_STEP, PARTLY_WRITTEN, PATIENCE, RCV_STEP, SEND_STEP};
 
 /// The models CHIRP writes in an `.img`'s metadata for this radio.
 const CHIRP_MODELS: &[&str] = &["FT-60"];
@@ -222,14 +222,7 @@ impl Session<'_> {
         };
         fix_checksum(&mut image);
 
-        self.write(&image, "Programming, step 2 of 3 — the write").map_err(|e| {
-            with_restore_hint(
-                e,
-                &backup_path,
-                "Keep that file. \"Restore backup…\" in this dialog sends it back over the same \
-                 cable — it is the only copy of what was on the radio before this write.",
-            )
-        })?;
+        self.write(&image, "Programming, step 2 of 3 — the write").map_err(|e| write_failed(e, &backup_path))?;
         let (verified, note) = self.verify(&image, "Programming, step 3 of 3 — checking the write");
 
         Ok(CodeplugProgramReport {
@@ -282,14 +275,7 @@ impl Session<'_> {
             });
         }
 
-        self.write(&image, "Writing settings, step 2 of 3 — the write").map_err(|e| {
-            with_restore_hint(
-                e,
-                &backup_path,
-                "Keep that file — it is the radio as it was read, and \"Restore backup…\" sends it \
-                 back over the same cable.",
-            )
-        })?;
+        self.write(&image, "Writing settings, step 2 of 3 — the write").map_err(|e| write_failed(e, &backup_path))?;
         let (verified, note) = self.verify(&image, "Writing settings, step 3 of 3 — checking the write");
         notes.extend(note);
         Ok(SettingsWriteReport {
@@ -333,6 +319,22 @@ pub(crate) fn backup_filename(kind: &str, label: &str, stamp: &impl std::fmt::Di
     } else {
         format!("ft60-{kind}-{slug}-{stamp}.img")
     }
+}
+
+/// A write that stopped, with the backup's name. The restore advice only when
+/// something reached the radio: a refused header or a Cancel changed nothing.
+/// The profile editor shows this too, and has no Restore button of its own, so
+/// the advice names the window that has it.
+pub(crate) fn write_failed(e: String, backup: &Path) -> String {
+    if e.contains(PARTLY_WRITTEN) {
+        return with_restore_hint(
+            e,
+            backup,
+            "Keep that file. \"Restore backup…\" in the Program Radio window sends it back over the \
+             same cable — it is the only copy of what was on the radio before this write.",
+        );
+    }
+    format!("{e}\n\nThe radio is as it was. The backup just read from it is:\n\n    {}", backup.display())
 }
 
 /// A file picked for restore, as an FT-60 image: CHIRP's metadata trailer is

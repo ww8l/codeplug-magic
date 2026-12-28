@@ -173,7 +173,7 @@ pub struct RadioIdent {
 /// so the caller must say which radio it expects.
 ///
 /// The operator sink is installed for radios with no handshake of their own
-/// (the FT-60), whose identify is a clone read the operator starts from the
+/// (the FT-60, the FT-70D), whose identify is a clone read the operator starts from the
 /// radio's panel; every other driver never calls it.
 #[tauri::command]
 pub async fn identify_radio(app: AppHandle, driver_key: String, port: String) -> Result<RadioIdent, String> {

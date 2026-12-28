@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   RadioTower,
   Search,
@@ -199,6 +199,18 @@ export function ProgramRadioDialog({
   const [cardSettings, setCardSettings] = useState<CardSettingsWritten | null>(null);
   const [cards, setCards] = useState<MemoryCard[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // What came of the last operation is at the end of the body, under lists that
+  // may fill it: bring it into view, or a finished or failed write looks like
+  // nothing happened.
+  const results = useRef<HTMLDivElement>(null);
+  const hasResult =
+    [error, ident, download, program, settingsResult, callsignResult, mediaWritten, cardSettings].some(
+      (r) => r !== null,
+    );
+  useEffect(() => {
+    if (busy === null && hasResult) results.current?.scrollIntoView({ block: "start" });
+  }, [busy, hasResult]);
 
   // A radio that IS the USB device (the MD-380) has no port to pick. The
   // driver finds it by id; the token still keys the backend's one-operation-
@@ -501,6 +513,11 @@ export function ProgramRadioDialog({
               {/* An experimental radio: said above every write button, in every
                   mode, before the operator reaches any of them. */}
               <ExperimentalWriteNotice driverKey={driverKey} className="mb-3" />
+
+              {/* What to do at the radio, mid-session. Pinned: while it is up it
+                  is the only thing that moves the session on, and a long
+                  receive-only list pushed it, and its Continue, below the fold. */}
+              <OperatorStepBox active={busy !== null} className="mb-3" />
 
               {/* Confirm a user DB write (the User DB payload) */}
               {confirming && userDbMode && (
@@ -1071,10 +1088,6 @@ export function ProgramRadioDialog({
             )}
 
 
-            {/* What to do at the radio, mid-session. Above the progress notes:
-                while it is up, it is the only thing that moves the session on. */}
-            <OperatorStepBox active={busy !== null} className="mx-5 mb-4" />
-
             {/* Progress note while programming */}
             {busy === "program" && (
               <div className="mx-5 mb-4 flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300">
@@ -1117,11 +1130,11 @@ export function ProgramRadioDialog({
             )}
 
             {/* Status / results */}
-            <div className="px-5 pb-5 pt-3">
+            <div ref={results} className="px-5 pb-5 pt-3">
               {error && (
                 <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
                   <XCircle size={14} className="mt-px shrink-0" />
-                  <span>{error}</span>
+                  <span className="min-w-0 whitespace-pre-wrap break-words">{error}</span>
                 </div>
               )}
 

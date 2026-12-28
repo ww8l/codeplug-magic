@@ -439,12 +439,16 @@ pub(crate) fn encode_channel(c: &Channel, base: Option<&[u8; ENTRY_LEN]>) -> Res
     Ok(m)
 }
 
-fn encode_tone(c: &Channel, m: &mut [u8; ENTRY_LEN]) -> Result<(), String> {
+/// What a channel's tone fields come to on a Yaesu with one CTCSS tone and one
+/// DCS code per memory and split tone types: this radio's `tmode`, then the
+/// tone's and the code's table index where the mode has one. The FT-70D stores
+/// the same table under its own mode numbers.
+pub(crate) fn tone_parts(c: &Channel) -> Result<(u8, Option<u8>, Option<u8>), String> {
     let need_tone = |hz: Option<f64>| hz.ok_or("a CTCSS tone mode with no tone".to_string()).and_then(tone_index);
     let need_dcs = |code: Option<&str>| code.ok_or("a DCS tone mode with no code".to_string()).and_then(dcs_index);
 
     let mode = c.tone_mode.as_deref().unwrap_or("off");
-    let (tmode, tone, dcs) = if mode.eq_ignore_ascii_case("Tone") {
+    Ok(if mode.eq_ignore_ascii_case("Tone") {
         (TMODE_TONE, Some(need_tone(c.ctcss_uplink.or(c.ctcss_downlink))?), None)
     } else if mode.eq_ignore_ascii_case("TSQL") {
         if let (Some(u), Some(d)) = (c.ctcss_uplink, c.ctcss_downlink) {
@@ -500,7 +504,11 @@ fn encode_tone(c: &Channel, m: &mut [u8; ENTRY_LEN]) -> Result<(), String> {
         (TMODE_OFF, None, None)
     } else {
         return Err(format!("tone mode {mode} has no form on this radio"));
-    };
+    })
+}
+
+fn encode_tone(c: &Channel, m: &mut [u8; ENTRY_LEN]) -> Result<(), String> {
+    let (tmode, tone, dcs) = tone_parts(c)?;
     set_tmode(m, tmode);
     if let Some(t) = tone {
         set_tone(m, t);

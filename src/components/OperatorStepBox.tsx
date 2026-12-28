@@ -7,13 +7,14 @@ import { Button } from "./ui";
 
 /**
  * What the operator must do at the radio right now, sent by the backend in the
- * middle of a radio session (`radio-operator-step`). Only the FT-857D/897 sends
- * any: its clone is started from the radio's own front panel, so a read asks
- * for SEND and a write waits — Continue/Cancel — for RCV, which the radio cannot
- * announce on its own.
+ * middle of a radio session (`radio-operator-step`). The radios whose clone is
+ * started from their own front panel send them (the FT-857D/897, FT-60, FT-70D…):
+ * a read asks for the radio's send key, and a write waits — Continue/Cancel —
+ * for its receive key, which the radio cannot announce on its own.
  *
  * Render it wherever a radio command can be running; it draws nothing while
- * `active` is false or no step is pending.
+ * `active` is false or no step is pending. Never in a scrolling body: it can be
+ * the only thing that moves the session on.
  */
 export function OperatorStepBox({ active, className }: { active: boolean; className?: string }) {
   const [step, setStep] = useState<OperatorStep | null>(null);
