@@ -23,7 +23,7 @@ use crate::models::RadioModel;
 /// Every driver compiled into the app. Order is not significant — lookups are
 /// by `key()`, which is unique. (A static array rather than a slice literal:
 /// references to statics aren't const-promotable inside a returned temporary.)
-static DRIVERS: [&dyn RadioDriver; 94] = [
+static DRIVERS: [&dyn RadioDriver; 105] = [
     &super::baofeng_uv5r::DRIVER,
     &super::baofeng_uv82::DRIVER,
     &super::baofeng_uv82hp::DRIVER,
@@ -83,6 +83,17 @@ static DRIVERS: [&dyn RadioDriver; 94] = [
     &super::qyt_kt8900d::DRIVER,
     &super::qyt_kt8900::DRIVER,
     &super::waccom_mini8900::DRIVER,
+    &super::radtel_rt470::DRIVER,
+    &super::radtel_rt470l::DRIVER,
+    &super::radtel_rt470x::DRIVER,
+    &super::radtel_rt470xbt::DRIVER,
+    &super::hiroyasu_hi8811::DRIVER,
+    &super::radtel_rt630::DRIVER,
+    &super::radtel_rt495::DRIVER,
+    &super::anysecu_uva37::DRIVER,
+    &super::abbree_ar730::DRIVER,
+    &super::talkpod_a36plus::DRIVER,
+    &super::talkpod_a36plus8w::DRIVER,
     &super::yaesu_ft817::DRIVER_FT817,
     &super::yaesu_ft817::DRIVER_FT817ND,
     &super::yaesu_ft817::DRIVER_FT818ND,
@@ -183,6 +194,17 @@ mod tests {
             "qyt_kt8900d",
             "qyt_kt8900",
             "waccom_mini8900",
+            "radtel_rt470",
+            "radtel_rt470l",
+            "radtel_rt470x",
+            "radtel_rt470xbt",
+            "hiroyasu_hi8811",
+            "radtel_rt630",
+            "radtel_rt495",
+            "anysecu_uva37",
+            "abbree_ar730",
+            "talkpod_a36plus",
+            "talkpod_a36plus8w",
             "yaesu_ft817",
             "yaesu_ft817nd",
             "yaesu_ft818nd",
@@ -443,6 +465,17 @@ mod tests {
                     | "qyt_kt8900d"
                     | "qyt_kt8900"
                     | "waccom_mini8900"
+                    | "radtel_rt470"
+                    | "radtel_rt470l"
+                    | "radtel_rt470x"
+                    | "radtel_rt470xbt"
+                    | "hiroyasu_hi8811"
+                    | "radtel_rt630"
+                    | "radtel_rt495"
+                    | "anysecu_uva37"
+                    | "abbree_ar730"
+                    | "talkpod_a36plus"
+                    | "talkpod_a36plus8w"
                     | "yaesu_ft817"
                     | "yaesu_ft817nd"
                     | "yaesu_ft818nd"
