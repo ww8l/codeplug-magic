@@ -1,7 +1,7 @@
 name: CI
 
-# Build the frontend and check/test/lint the Rust backend. No app bundling —
-# that lives in release.yml.
+# Build the frontend and check/test/lint the Rust backend on Linux and Windows.
+# macOS is in ci-macos.yml. No app bundling — that lives in release.yml.
 #
 # This file used to be shaped by the free tier's 2,000 quota-minute cap: no
 # push trigger, no macOS leg, no runs on Dependabot's PRs. The repo is public
@@ -32,13 +32,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS is the development and primary release target and was the one
-        # platform with no hosted check at all — scripts/ci-local.sh in the
-        # pre-push hook stood in for it. That hook runs whatever toolchain the
-        # Mac happens to have, and on 2026-08-22 that was Rust 1.96 while CI
-        # resolved 1.98: the hook passed, main was red, and nobody knew until a
-        # dependency PR ran. A hosted leg removes that single point of failure.
-        platform: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS runs in ci-macos.yml, on main only: GitHub is often short of
+        # Macs, and a job no runner picks up would fail every pull request.
+        platform: [ubuntu-latest, windows-latest]
 
     steps:
       - uses: actions/checkout@v7

@@ -50,18 +50,25 @@ That installs a pre-push hook running `npm run ci` (`scripts/ci-local.sh`): the 
 `cargo check` / `test` / `clippy` — the same steps as `.github/workflows/ci.yml`, on your own
 machine. Run it by hand any time with `npm run ci`; bypass a single push with `git push --no-verify`.
 
-**Install the hook — it is load-bearing, not a convenience.** The free Actions allowance is metered
-in quota-minutes (wall-clock × runner multiplier: macOS 10x, Windows 2x), so CI is trimmed to what
-this hook cannot cover:
+**Install the hook — it is load-bearing, not a convenience.** On a Mac it is the only macOS check a
+branch gets before it reaches `main`:
 
-- CI runs **only on pull requests**, not on pushes to `main` — `main` is only reached by merging a
-  PR that already passed.
-- The CI matrix is **`ubuntu-latest` + `windows-latest` only**. There is no hosted macOS job; this
-  hook *is* the macOS check. (`release.yml` still bundles macOS on every tag.)
+- `ci.yml` runs on every pull request and every push to `main`, on **Linux and Windows only**.
+- `ci-macos.yml` runs on pushes to `main`, or by hand on any branch in this repo
+  (`gh workflow run ci-macos.yml --ref <branch>`). It is separate because GitHub is often short of
+  Macs, and a job that never got one was failing pull requests. If it is cancelled after 15 minutes
+  without running a step, no Mac was free: re-run it.
+- `release.yml` still bundles macOS on every tag.
 
 So a push to a branch with no open PR triggers no remote CI at all — push freely, the hook keeps
-checking. Keep the hook's step list and `ci.yml` in sync when either changes, and if the primary
-dev platform ever stops being macOS, revisit which matrix leg is the redundant one.
+checking. The hook also warns when your Rust is behind the current stable, which is what CI uses.
+Keep the hook's step list and `ci.yml` in sync when either changes.
+
+With `git config codeplug.postMacStatus true` and a signed-in `gh`, a pass on a Mac also shows on the
+pull request as a **macOS (local)** check. It is reported only when the working tree is exactly the
+commit being pushed. The Mac tells GitHub; GitHub never runs anything on the Mac. Do not register a
+self-hosted runner instead: this repo is public, and a fork's pull request can edit the workflow to
+run its own code on it.
 
 ## Project layout
 

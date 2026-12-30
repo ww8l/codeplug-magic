@@ -40,10 +40,12 @@ substantial work under `src-tauri/src/radios/`.
   separate `.dev` app identifier, so dev never shares the production database.
 - **CI is free and unmetered.** The repo went public on 2026-08-22, so standard
   runners cost nothing. Don't shape work around saving Actions minutes; the old
-  rules here did, and they cost verification instead. CI now runs on pull
-  requests, on pushes to `main`, and across all three OSes including macOS.
-- **Open a PR for finished work.** One branch, one PR — CI checks it on all
-  three OSes before it lands, which is the point: a branch that has never been
+  rules here did, and they cost verification instead. CI runs on
+  pull requests and pushes to `main`, on Linux and Windows. macOS is its own
+  workflow (`ci-macos.yml`), on `main` or by hand, because GitHub often has no
+  Mac free and that was failing pull requests. Never put it back in `ci.yml`.
+- **Open a PR for finished work.** One branch, one PR — CI checks it on
+  Linux and Windows before it lands, which is the point: a branch that has never been
   verified anywhere but the author's Mac should not reach `main`. This reverses
   the old rule, which existed only because a PR cost metered minutes.
 - **⚠ A radio model is finished work only when the whole model is done.** Keep
@@ -56,9 +58,11 @@ substantial work under `src-tauri/src/radios/`.
   has shipped bugs that existed nowhere else. Landing by local merge is still
   possible and still safe for something trivial, but the PR is the default.
 - **The pre-push hook is still worth having.** `npm run ci` gives you the answer
-  in 40 seconds instead of waiting on runners, but it is no longer the *only*
-  macOS check, so a local toolchain that has drifted from CI's `stable` is no
-  longer silently authoritative. `rustup update stable` when they disagree.
+  in 40 seconds instead of waiting on runners, but it is also the only
+  macOS check before `main`. It warns when the local Rust is behind the `stable`
+  CI uses; run `rustup update stable` when it does. On Tim's Mac a pass is posted
+  to the pull request as "macOS (local)", but only from a clean tree. Never
+  register a self-hosted runner: the repo is public and forks could use it.
 - **Never run `cargo fmt`.** It reformats 44 files and nothing in CI or the hook
   checks formatting. Hand-format new code to match its surroundings.
 - **Migrations are immutable once applied.** Editing one panics the app at
