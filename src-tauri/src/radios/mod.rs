@@ -119,6 +119,17 @@ pub(crate) mod qyt_kt7900d;
 pub(crate) mod qyt_kt8900d;
 pub(crate) mod qyt_kt8900;
 pub(crate) mod waccom_mini8900;
+pub(crate) mod radtel_rt470;
+pub(crate) mod radtel_rt470l;
+pub(crate) mod radtel_rt470x;
+pub(crate) mod radtel_rt470xbt;
+pub(crate) mod hiroyasu_hi8811;
+pub(crate) mod radtel_rt630;
+pub(crate) mod radtel_rt495;
+pub(crate) mod anysecu_uva37;
+pub(crate) mod abbree_ar730;
+pub(crate) mod talkpod_a36plus;
+pub(crate) mod talkpod_a36plus8w;
 pub(crate) mod tyt_md380;
 #[cfg(test)]
 mod wiring;
