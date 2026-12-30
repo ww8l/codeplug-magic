@@ -4,6 +4,10 @@
 #
 #     git config core.hooksPath .githooks
 #
+# To also report a pass to GitHub as a "macOS (local)" check (needs `gh`):
+#
+#     git config codeplug.postMacStatus true
+#
 # Bypass a single push with `git push --no-verify` when you know the checks are
 # irrelevant (docs-only change, WIP branch you're just parking).
 
@@ -11,12 +15,14 @@ set -euo pipefail
 
 zero='0000000000000000000000000000000000000000'
 pushing_something=false
+pushed_shas=""
 
 # stdin: <local ref> <local sha> <remote ref> <remote sha>, one line per ref.
 while read -r local_ref local_sha remote_ref remote_sha; do
   [ "$local_sha" = "$zero" ] && continue   # branch deletion — nothing to check
   case "$local_ref" in refs/tags/*) continue ;; esac  # release tags: let them fly
   pushing_something=true
+  pushed_shas="$pushed_shas $local_sha"
 done
 
 if [ "$pushing_something" = false ]; then
@@ -24,4 +30,38 @@ if [ "$pushing_something" = false ]; then
 fi
 
 repo_root="$(git rev-parse --show-toplevel)"
-exec "$repo_root/scripts/ci-local.sh"
+
+# The checks run on the working tree, so a pass says something about the pushed
+# commit only when the two are identical: HEAD is what is being pushed, and
+# nothing is modified or untracked, both before and after the run.
+tree_is() { [ "$(git rev-parse HEAD)" = "$1" ] && [ -z "$(git status --porcelain)" ]; }
+
+head="$(git rev-parse HEAD)"
+post=false
+if [ "$(uname)" = Darwin ] && [ "$(git config --bool codeplug.postMacStatus || true)" = true ]; then
+  case " $pushed_shas " in *" $head "*) tree_is "$head" && post=true ;; esac
+  [ "$post" = true ] || why="the working tree is not exactly the commit being pushed"
+fi
+
+"$repo_root/scripts/ci-local.sh"
+
+if [ "$post" = true ] && ! tree_is "$head"; then
+  post=false
+  why="the working tree changed during the checks"
+fi
+# $2 is the URL being pushed to: git@github.com:owner/repo.git or https://…
+repo="$(printf '%s' "${2:-}" | sed -nE 's#^(https://([^@/]*@)?github\.com/|(ssh://)?git@github\.com[:/])([^/]+/[^/]+)$#\4#p')"
+repo="${repo%.git}"
+if [ "$post" = true ] && { [ -z "$repo" ] || ! command -v gh >/dev/null 2>&1; }; then
+  post=false
+  why="this is not a push to GitHub, or gh is not installed"
+fi
+
+if [ "$post" = true ]; then
+  log="$(git rev-parse --absolute-git-dir)/mac-status.log"
+  # Fully detached, or `git push` could wait on it while it waits on the push.
+  nohup "$repo_root/scripts/post-mac-status.sh" "$repo" "$head" </dev/null >>"$log" 2>&1 &
+  echo "Reporting \"macOS (local)\" to GitHub once the push lands (log: $log)"
+elif [ -n "${why:-}" ]; then
+  echo "Not reporting \"macOS (local)\" to GitHub: $why."
+fi

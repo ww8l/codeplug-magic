@@ -125,7 +125,7 @@ in any of them means a capability is missing from the trait.
 
 ## Verification
 
-- `npm run ci` (the pre-push hook — there is no macOS CI leg, so this is it).
+- `npm run ci` (the pre-push hook — the only macOS check before `main`).
 - No `cargo fmt`.
 - Unit: byte-identical re-encode; round-trip; table↔schema agreement; an
   `rx_bands`-excludes-what-the-radio-cannot-tune test carrying the reason.

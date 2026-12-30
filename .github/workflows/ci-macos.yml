@@ -1,0 +1,60 @@
+name: CI (macOS)
+
+# The macOS half of CI, kept apart from ci.yml because GitHub often has no Mac
+# to give: in late December 2026 half of all CI runs were marked failed by a
+# macOS job that no runner ever picked up. Here a missing Mac fails only this
+# workflow, never a pull request or the Linux and Windows results.
+#
+# A run cancelled at 15 minutes with no steps means no runner was available, not
+# that the code is broken. Re-run it, or start it by hand on any branch:
+#
+#     gh workflow run ci-macos.yml --ref <branch>
+#
+# Pull requests are not checked on macOS before they merge. The pre-push hook
+# covers branches pushed from a Mac, and can report that as "macOS (local)". To check a fork's pull request, read it,
+# push it to a branch in this repo, and start this on that branch: that tests it
+# on GitHub's machine rather than yours.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: macos-latest
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      # The same script as the pre-push hook, so there is no third copy of the
+      # step list to keep in sync.
+      - name: Run the CI checks
+        run: npm run ci
