@@ -242,12 +242,14 @@ bench. If you own one of these and want to help measure or test it, say so on it
   MTC UV-5R-3 and Baofeng UV-6R; as Experimental models the BTECH UV-25X2, UV-25X4 and UV-50X2 (both generations),
   the QYT KT7900D, KT8900D and KT8900 and the WACCOM MINI-8900; as Experimental models the Yaesu FT-817, FT-817ND, FT-818ND, FT-60, FT-70D, FT-7800, FT-7900, FT-8800 and FT-8900;
   AnyTone D890UV, D578UV and D868UV, Binteradio BT-9000, Icom ID-5100, Kenwood TH-D72 and TM-D710,
-  as Experimental models the Icom IC-2730A and IC-2730E and the Kenwood TM-D710G and TM-V71,
+  as Experimental models the Icom IC-2730A and IC-2730E, the Kenwood TM-D710G and TM-V71, and the
+  Kenwood TH-D75 running the OpenD74 firmware,
   Quansheng UV-K5 (stock and egzumer), TYT MD-380, Yaesu FT-857D / FT-897 and FT-891) with backup, write, and
   read-back verify.
 - **microSD programming** for radios that take a card instead of a cable (Yaesu FT5D, FT-1D, FT2D, FT3D, FTM-300DR,
-  FTM-400 and FTM-510DR, Icom ID-51 Plus and ID-52, Kenwood TH-D75), patching the radio's own
+  FTM-400 and FTM-510DR, Icom ID-51 Plus and ID-52, Kenwood TH-D75, with or without OpenD74), patching the radio's own
   backup/settings file so its menus and memories come back together.
+- **Startup picture** — put your own power-on picture on a Kenwood TH-D75 running OpenD74, over USB.
 - **D-STAR call signs** — per-channel URCALL / RPT1 / RPT2, so a D-STAR repeater channel carries
   its own routing; left blank, it falls back to deriving them from the repeater's call sign.
 - **Radio profiles** — every radio's menu settings are read out of the radio (or its card file),
@@ -306,7 +308,7 @@ Builds are currently **unsigned**, so the OS will warn on first launch:
 
 ## Build from source
 
-**Prerequisites (all platforms):** [Node.js](https://nodejs.org) 18+, [Rust](https://rustup.rs)
+**Prerequisites (all platforms):** [Node.js](https://nodejs.org) 20.19+ or 22.12+, [Rust](https://rustup.rs)
 (stable), and the [Tauri v2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS:
 
 - **Linux:** `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev` (plus a C toolchain)
@@ -339,14 +341,19 @@ Every borrowing is also cited at its use site in the source. This section is the
 **[CHIRP](https://chirpmyradio.com)** — GPLv3, compatible. Struct layouts, tone tables, and
 encode/decode routines for the Baofeng and TIDRADIO drivers, including the sixteen Experimental
 UV-5R-family models (from `uv5r.py`, and from `baofeng_wp970i.py` and `baofeng_common.py` for the
-BF-A58 / UV-9R class: idents, power levels, bands and per-model settings); the BTECH UV-5X3 and
+BF-A58 / UV-9R class: idents, power levels, bands and per-model settings); the UV-17Pro family's clone
+session, memory map and settings (from `baofeng_uv17Pro.py`); the TIDRADIO TD-H3 and TD-H8 family and Radtel
+RT-730 clone session, memory map and settings (from `tdh8.py`); the BTECH UV-5X3 and
 MTC UV-5R-3 clone session, memory map and settings (from `uv5x3.py` and `baofeng_common.py`); the BTECH UV-25X2, UV-25X4 and UV-50X2, QYT KT7900D, KT8900D and KT8900
 and WACCOM MINI-8900 clone session, memory map and settings (from `btech.py`); the Baofeng UV-6R clone session, memory map and settings
 (from `uv6r.py` and `baofeng_common.py`); the Yaesu FT-817, FT-817ND and FT-818ND clone session, memory map and settings (from `ft817.py` and
 `ft818.py`); the Radtel RT-900 family's memory and settings map (from `radtel_rt900.py`); the Radtel RT-470 family's clone session, memory map and settings (from `mml_jc8810.py`); the Yaesu FT-60 clone session, memory, bank and settings map (from `ft60.py`); the Yaesu FT-70D clone session, memory, bank and settings map (from `ft70.py`); the Yaesu FT-7800, FT-7900, FT-8800 and FT-8900 clone session and memory map (from `ft7800.py`); the FT5D settings map and the
 FT-1D, FT2D and FT3D memory and settings maps (from `ft1d.py` and `ft2d.py`); the Icom `.icf` container format and the Icom clone protocol (from `icf.py`); the
 ID-5100 memory, bank and bitmap layout (from `id5100.py`); the IC-2730A and IC-2730E clone session, memory, bank and settings map (from `ic2730.py`); the ID-51 Plus memory, bank and
-bitmap layout (from `id51plus.py`); and the TH-D75 channel memory layout (from `thd74.py`).
+bitmap layout (from `id51plus.py`); the Yaesu
+FT-857D / FT-897 memory and settings map (from `ft857.py`); the Quansheng UV-K5 memory layout (from `uvk5.py`);
+the Kenwood TH-D72 memory map (from `thd72.py`); the TM-D710G and TM-V71 (from `tmd710.py` and `kenwood_live.py`);
+and the TH-D75 channel memory layout (from `thd74.py`).
 
 **[qdmr](https://github.com/hmatuschek/qdmr)** — GPLv3, © Hannes Matuschek DM3MAT; compatible.
 The AnyTone AT-D890UV driver takes its call-sign database per-field length limits from qdmr's

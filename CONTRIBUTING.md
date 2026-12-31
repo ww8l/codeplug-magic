@@ -15,7 +15,7 @@ By contributing, you agree that your contributions are licensed under the projec
 
 ## Development setup
 
-You need [Node.js](https://nodejs.org) 18+, a stable [Rust](https://rustup.rs) toolchain, and the
+You need [Node.js](https://nodejs.org) 20.19+ or 22.12+, a stable [Rust](https://rustup.rs) toolchain, and the
 platform-specific [Tauri v2 prerequisites](https://v2.tauri.app/start/prerequisites/):
 
 ### Linux
