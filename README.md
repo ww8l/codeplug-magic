@@ -130,53 +130,13 @@ including programming several different radios from the same codeplug.
 | **Binteradio BT-9000** | ✓ | Analog FM/NFM | 18–64 / 136–174 / 200–260 / 400–520 MHz TX, 18–520 MHz RX | Direct USB — read, write, settings | 960 channels in 15 fixed zones; 42 menu settings. Also sold as the Radtel RT-950 Pro, Bajeton BJ-9000 and Tenway TP-900 Pro — the radio reports itself as `RT-950` |
 
 **Verified** ✓ means the radio's support is hardware verified: programmed on a real radio, then
-read back. A radio marked **Experimental** was built from published research and the open-source
-CHIRP project and checked byte for byte against CHIRP's own output, but has not yet been tested on
-a real radio by this project. Where the manufacturer's own programming software was available, it
-was also used to open the app's images (the Baofeng UV-82, UV-82HP, BF-F8HP, GT-3WP and UV-9R);
-where it disagreed with CHIRP, the app follows the manufacturer. For the UV-17Pro family, Baofeng's own
-programmers decoded and re-encoded the app's channel records, and their settings maps were checked against
-the app's; the differences are listed in the family's notes. No manufacturer programmer exists for the
-BTECH UV-5X3, so it was checked against CHIRP and BTECH's own manual only. Baofeng's own UV-6R
-programmer read the app's UV-6R channels and settings back as written. For the Yaesu FT-817, FT-817ND
-and FT-818ND, G4HFQ's FTBasicMMO read and wrote the app's clone images and showed the app's channels
-as written; it does not edit settings, so those rest on CHIRP and Yaesu's manuals. Where it and CHIRP
-read a memory differently (a repeater shift with one flag clear), the app follows FTBasicMMO. For the Yaesu
-FT-60, KC8UNJ's FT-60 Commander read and wrote the app's clone images; where it and CHIRP disagree on a
-setting and a second source sides with it (RF squelch, internet link), the app follows it. For the Yaesu FT-70D,
-Yaesu's own ADMS-10 read the app's memories, banks and settings back as written; where it and CHIRP disagree
-(standby beep, two DTMF characters, one byte that follows the tuning step), the app follows Yaesu. For the Yaesu FT-7800,
-FT-7900, FT-8800 and FT-8900, G4HFQ's FTB7800, FTB7900, FTB8800 and FTB8900 were used to measure the
-settings and showed the app's memories as written; where they and CHIRP disagree, the app follows them.
-For the Radtel RT-900 family, Radtel's own RT-900, RT-910 and RT-920 programmers read and re-encoded the app's
-channels, and Radtel's published firmware source set how the radio is written; settings where Radtel and
-CHIRP disagree on the address are left out. No Bajeton programmer could be found for the BJ7800.
-For the Icom IC-2730A and IC-2730E, Icom's own CS-2730 read the app's images back as written and was used to
-measure the settings CHIRP lacks; where it and CHIRP store a memory or a key differently (6.25 kHz and airband
-memories, the T-CALL key), the app follows Icom. For the BTECH UV-25X2, UV-25X4 and UV-50X2 (both generations), the QYT
-KT7900D, KT8900D and KT8900 and the WACCOM MINI-8900, the makers' own programmers opened CHIRP's images and
-measured the settings, and all but the MINI-8900's wrote this app's codeplug to a simulated radio; where they and CHIRP disagree on a setting,
-the app follows the maker's program or manual, or leaves it out. For the Radtel RT-470 family, the Hiroyasu HI-8811,
-Anysecu UV-A37, Abbree AR-730 and both Talkpod A36plus, eight of the makers' programmers read this app's
-codeplugs from a simulated radio with every memory correct, and images from owners' radios read as CHIRP reads them;
-the Radtel programmers always show their own ANI codes instead of the radio's. Save a backup from the radio before writing to one.
-If you own one, an issue saying what works and what doesn't is what moves it to ✓. See
-[docs/radios/baofeng-uv5r-family.md](docs/radios/baofeng-uv5r-family.md) and
-[docs/radios/baofeng-uv17pro-family.md](docs/radios/baofeng-uv17pro-family.md) for the Baofeng
-families' evidence, and [docs/radios/tidradio-tdh8-family.md](docs/radios/tidradio-tdh8-family.md)
-for the TIDRADIO TD-H8 family and the Radtel RT-730,
-[docs/radios/radtel-rt900-family.md](docs/radios/radtel-rt900-family.md) for the Radtel RT-900 family, the GS-10B and the BJ7800,
-[docs/radios/radtel-rt470-family.md](docs/radios/radtel-rt470-family.md) for the Radtel RT-470 family, the HI-8811, UV-A37, AR-730 and A36plus, and
-[docs/radios/btech-uv5x3.md](docs/radios/btech-uv5x3.md) for the BTECH UV-5X3 and MTC UV-5R-3,
-[docs/radios/btech-uv25x2-family.md](docs/radios/btech-uv25x2-family.md) for the BTECH mobiles, the QYT KT7900D, KT8900D and KT8900 and the WACCOM MINI-8900, and
-[docs/radios/baofeng-uv6r.md](docs/radios/baofeng-uv6r.md) for the Baofeng UV-6R, and
-[docs/radios/yaesu-ft817-family.md](docs/radios/yaesu-ft817-family.md) for the Yaesu FT-817,
-FT-817ND and FT-818ND, [docs/radios/yaesu-ft60.md](docs/radios/yaesu-ft60.md) for the Yaesu FT-60,
-[docs/radios/yaesu-ft70d.md](docs/radios/yaesu-ft70d.md) for the Yaesu FT-70D,
-[docs/radios/yaesu-ft7800-family.md](docs/radios/yaesu-ft7800-family.md) for the FT-7800, FT-7900, FT-8800 and FT-8900,
-[docs/radios/icom-ic2730.md](docs/radios/icom-ic2730.md) for the Icom IC-2730A and IC-2730E,
-and [docs/radios/kenwood-tmd710g-tmv71.md](docs/radios/kenwood-tmd710g-tmv71.md)
-for the Kenwood TM-D710G and TM-V71.
+read back. An **Experimental** radio has not been tested on a real one by this project. Most were
+built from the open-source CHIRP project, compared byte for byte with CHIRP's own output, and
+checked with the maker's programming software where it could be found.
+
+Before writing to an Experimental radio, save a backup from it. If you own one, an issue saying what
+works and what doesn't is what moves it to ✓. [How each radio was checked](docs/radios/README.md)
+lists the evidence and the notes for each one.
 
 Direct USB and cable programming reads the radio's current image, applies your changes, backs up
 the original, writes, and can verify the result byte-for-byte. On the Baofeng UV-5R and UV-17Pro

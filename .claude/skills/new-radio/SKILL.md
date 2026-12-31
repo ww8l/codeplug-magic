@@ -302,6 +302,7 @@ once before the first program. Tim wants **high confidence it works** anyway, so
   - refuse an identify string that isn't on the known list
   - read back and compare after every write
 - **Step 7 is skipped. Say so,** in the commit and in the README notes.
+- **Testing evidence goes in the radio's own `docs/radios/` file,** with a one-line row in `docs/radios/README.md`. Keep it out of the prose under the main README's radio table.
 - **Promotion to `true`** happens only when someone (Tim, a friend or a user who opens an issue) runs the ladder through at least a write plus read-back on a real radio. Name who ran it in the commit. Never flip it because tests, CHIRP or a second tool agreed.
 
 ---
