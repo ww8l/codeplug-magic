@@ -18,25 +18,25 @@
     "manual": "node docs/manual/build.mjs"
   },
   "dependencies": {
-    "@tanstack/react-virtual": "^3.14.28",
+    "@tanstack/react-virtual": "^3.15.5",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
     "clsx": "^2.1.1",
-    "lucide-react": "^1.83.0",
+    "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7",
+    "react-router-dom": "^7.18.8",
     "sonner": "^2.0.8"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/cli": "^2",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "tailwindcss": "^4.3.1",
-    "typescript": "~7.0.2",
-    "vite": "^8.4.0"
+    "typescript": "~7.1.2",
+    "vite": "^8.4.6"
   }
 }
